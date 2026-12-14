@@ -50,9 +50,9 @@ With `backend: local` (the default), behaviour is byte-for-byte what it is today
 - **No reward noise from the sandbox.** Under the RL repo's own sandbox benchmark (`pts.bench.m5_sandbox`), every reference solution passed at every load level through the remote sandbox (`ref_pass_rate` 1.0).
 - **Grading code is the RL repo's.** The harness and runner that grade programs are the RL repo's own files, sent into the sandbox as before; the sandbox only executes them.
 
-## Known cost
+## Speed
 
-On equal cores, the remote sandbox is currently slower than the local one: about 41 against 57 executions per second at high concurrency (`benchmarks/runs/2026-12-14T0020_m6_remote_sandbox_c9b29a4`). Each call holds a sandbox about 0.59 s for 0.42 s of execution. The benefit comes from using more cores than the GPU node has, not from being faster per core. A measurement of reuse with the pool-bounding fix is in progress.
+On equal cores (24 remote sandboxes against the local sandbox's 24 slots, same CPU model), the remote sandbox with `reuse_key` set is faster up to 128 concurrent executions (49–74 against 35–56 per second) and about 9% slower at 256 (52 against 57), with a longer p99 tail there (7.6 s against 4.5 s). Without `reuse_key` it is slower (35–41 per second). So the config above sets a reuse key. Evidence: `benchmarks/runs/2026-12-14T0055_m6_remote_sandbox_aedc032`. The larger benefit is still scale: sandbox capacity comes from CPU nodes rather than the GPU node's 16 cores.
 
 ## How it would be verified after the commit
 
