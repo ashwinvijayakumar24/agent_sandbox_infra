@@ -1,0 +1,14 @@
+# Example Prometheus config for a local run of the control plane. Each
+# component serves /metrics on the address given by its --metrics flag; the
+# ports below match the ones scripts/pace/session_node.sh uses.
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: asi
+    static_configs:
+      - targets:
+          - 127.0.0.1:19100   # scheduler 0
+          - 127.0.0.1:19101   # scheduler 1 (standby)
+          - 127.0.0.1:19090   # asi-api
+          - 127.0.0.1:19200   # pool manager
+          - 127.0.0.1:19300   # worker

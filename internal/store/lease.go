@@ -504,6 +504,7 @@ type Work struct {
 	Endpoint     string
 	HeartbeatS   float64
 	TaskTimeoutS float64
+	AssignedAt   time.Time
 }
 
 // HeartbeatWorker registers or refreshes a worker.
@@ -521,7 +522,7 @@ func (s *Store) RemoveWorker(ctx context.Context, id string) error {
 
 // PollAssigned returns attempts assigned to a worker that it has not started.
 func (s *Store) PollAssigned(ctx context.Context, workerID string) ([]Work, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT a.task_id, a.attempt, t.run_id, t.spec, a.sandbox_id, s.endpoint, r.heartbeat_s, r.task_timeout_s
+	rows, err := s.Pool.Query(ctx, `SELECT a.task_id, a.attempt, t.run_id, t.spec, a.sandbox_id, s.endpoint, r.heartbeat_s, r.task_timeout_s, a.assigned_at
 		FROM attempts a JOIN tasks t ON t.id=a.task_id JOIN runs r ON r.id=t.run_id JOIN sandboxes s ON s.id=a.sandbox_id
 		WHERE a.worker_id=$1 AND a.state='ASSIGNED'`, workerID)
 	if err != nil {
@@ -529,7 +530,7 @@ func (s *Store) PollAssigned(ctx context.Context, workerID string) ([]Work, erro
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Work, error) {
 		var w Work
-		err := r.Scan(&w.TaskID, &w.Attempt, &w.RunID, &w.Spec, &w.SandboxID, &w.Endpoint, &w.HeartbeatS, &w.TaskTimeoutS)
+		err := r.Scan(&w.TaskID, &w.Attempt, &w.RunID, &w.Spec, &w.SandboxID, &w.Endpoint, &w.HeartbeatS, &w.TaskTimeoutS, &w.AssignedAt)
 		return w, err
 	})
 }

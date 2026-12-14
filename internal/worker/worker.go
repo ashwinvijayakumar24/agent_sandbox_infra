@@ -136,6 +136,9 @@ func (w *Worker) attempt(parent context.Context, x store.Work) {
 		return
 	}
 	started := time.Now()
+	if !x.AssignedAt.IsZero() {
+		metrics.ClaimToStart.Observe(started.Sub(x.AssignedAt).Seconds())
+	}
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 
