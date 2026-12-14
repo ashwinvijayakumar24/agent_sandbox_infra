@@ -1,0 +1,25 @@
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: vet
+        run: go vet ./...
+      - name: lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+      - name: test
+        run: go test -race -count=1 ./...
+      - name: replay smoke test
+        run: |
+          go build -o bin/ ./cmd/...
+          ./bin/asi-tracegen -n 60 -out /tmp/synth.jsonl
+          ./bin/asi-replay --traces /tmp/synth.jsonl --concurrency 4 --runs ""

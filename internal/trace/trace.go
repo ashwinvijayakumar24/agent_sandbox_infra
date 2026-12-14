@@ -1,0 +1,198 @@
+// Package trace defines the recorded-episode format that drives the replay
+// agent. One episode is one JSON object per line in a .jsonl or .jsonl.gz
+// file. The Python RecordingSandbox (clients/python/asi_sandbox) writes the
+// same format, so the hashing rules here and there must stay identical.
+package trace
+
+import (
+	"bufio"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/sandbox"
+)
+
+// Version is bumped whenever the format or hashing rules change.
+const Version = 1
+
+// Episode is one recorded agent trajectory.
+type Episode struct {
+	Version int    `json:"v"`
+	ID      string `json:"id"`
+	TaskID  string `json:"task_id"`
+	// Class is the workload class: short, medium, adversarial, heavy.
+	Class  string         `json:"class"`
+	Source string         `json:"source"`
+	Steps  []Step         `json:"steps"`
+	Reward *float64       `json:"reward,omitempty"`
+	Meta   map[string]any `json:"meta,omitempty"`
+}
+
+// Step is one model turn followed by one sandbox call. Concurrent sandbox
+// calls from one turn (the RL repo grades hidden and public tests at once)
+// share a Group number and are replayed concurrently.
+type Step struct {
+	Group            int                `json:"group"`
+	ModelLatencyS    float64            `json:"model_latency_s"`
+	PromptTokens     int                `json:"prompt_tokens,omitempty"`
+	CompletionTokens int                `json:"completion_tokens,omitempty"`
+	Run              sandbox.RunRequest `json:"run"`
+	Obs              Observation        `json:"obs"`
+}
+
+// Observation is what the sandbox returned, reduced to hashes so traces stay
+// small and comparisons are exact.
+type Observation struct {
+	ExitCode  *int    `json:"exit_code"`
+	TimedOut  bool    `json:"timed_out"`
+	StdoutSHA string  `json:"stdout_sha"`
+	StderrSHA string  `json:"stderr_sha"`
+	StdoutLen int     `json:"stdout_len"`
+	StderrLen int     `json:"stderr_len"`
+	WallS     float64 `json:"wall_s"`
+}
+
+// tmpPath matches per-run working directories on Linux and macOS, which
+// differ between recording and replay and must not cause mismatches.
+var tmpPath = regexp.MustCompile(`(?:/private)?(?:/var/folders/[^\s'"]+?/T|/tmp)/[A-Za-z0-9_.\-]+`)
+
+// Normalize removes run-specific noise from output before hashing.
+func Normalize(s string) string { return tmpPath.ReplaceAllString(s, "<WORKDIR>") }
+
+// Hash returns the hex SHA-256 of the normalized text.
+func Hash(s string) string {
+	h := sha256.Sum256([]byte(Normalize(s)))
+	return hex.EncodeToString(h[:])
+}
+
+// Observe reduces a result to an Observation.
+func Observe(r sandbox.RunResult) Observation {
+	return Observation{
+		ExitCode: r.ExitCode, TimedOut: r.TimedOut,
+		StdoutSHA: Hash(r.Stdout), StderrSHA: Hash(r.Stderr),
+		StdoutLen: len(r.Stdout), StderrLen: len(r.Stderr), WallS: r.WallS,
+	}
+}
+
+// Matches reports whether a replayed observation equals the recorded one.
+// Only stdout and the exit code are compared: stderr carries interpreter
+// warnings and timing noise that the agent never sees in the RL repo, which
+// parses results from stdout.
+func (o Observation) Matches(other Observation) bool {
+	if (o.ExitCode == nil) != (other.ExitCode == nil) {
+		return false
+	}
+	if o.ExitCode != nil && *o.ExitCode != *other.ExitCode {
+		return false
+	}
+	return o.StdoutSHA == other.StdoutSHA
+}
+
+// Groups returns the step indices grouped by Group, in order.
+func (e Episode) Groups() [][]int {
+	var out [][]int
+	for i, s := range e.Steps {
+		if i == 0 || s.Group != e.Steps[i-1].Group {
+			out = append(out, nil)
+		}
+		out[len(out)-1] = append(out[len(out)-1], i)
+	}
+	return out
+}
+
+// ReadDir loads every .jsonl and .jsonl.gz file under dir (sorted by name).
+func ReadDir(dir string) ([]Episode, error) {
+	var files []string
+	err := filepath.WalkDir(dir, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && (strings.HasSuffix(p, ".jsonl") || strings.HasSuffix(p, ".jsonl.gz")) {
+			files = append(files, p)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.Strings(files)
+	var eps []Episode
+	for _, f := range files {
+		got, err := ReadFile(f)
+		if err != nil {
+			return nil, err
+		}
+		eps = append(eps, got...)
+	}
+	return eps, nil
+}
+
+// ReadFile loads one trace file.
+func ReadFile(path string) ([]Episode, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var r io.Reader = f
+	if strings.HasSuffix(path, ".gz") {
+		gz, err := gzip.NewReader(f)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+		defer gz.Close()
+		r = gz
+	}
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 1<<20), 64<<20)
+	var eps []Episode
+	line := 0
+	for sc.Scan() {
+		line++
+		if len(strings.TrimSpace(sc.Text())) == 0 {
+			continue
+		}
+		var e Episode
+		if err := json.Unmarshal(sc.Bytes(), &e); err != nil {
+			return nil, fmt.Errorf("%s:%d: %w", path, line, err)
+		}
+		if e.Version != Version {
+			return nil, fmt.Errorf("%s:%d: trace version %d, want %d", path, line, e.Version, Version)
+		}
+		eps = append(eps, e)
+	}
+	return eps, sc.Err()
+}
+
+// Writer appends episodes to a JSONL file.
+type Writer struct {
+	f   *os.File
+	enc *json.Encoder
+}
+
+// Create opens path for writing.
+func Create(path string) (*Writer, error) {
+	f, err := os.Create(path)
+	if err != nil {
+		return nil, err
+	}
+	return &Writer{f: f, enc: json.NewEncoder(f)}, nil
+}
+
+// Write appends one episode.
+func (w *Writer) Write(e Episode) error {
+	e.Version = Version
+	return w.enc.Encode(e)
+}
+
+// Close flushes and closes the file.
+func (w *Writer) Close() error { return w.f.Close() }

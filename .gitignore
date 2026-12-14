@@ -1,2 +1,4 @@
 private/
 .env
+bin/
+traces/
