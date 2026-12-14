@@ -26,8 +26,9 @@ type SandboxServer struct {
 	// ReuseIdle is how long a key-reserved sandbox waits for its next call.
 	ReuseIdle time.Duration
 
-	mu   sync.Mutex
-	caps map[string]capsEntry
+	mu     sync.Mutex
+	caps   map[string]capsEntry
+	queues map[string]*claimQueue
 }
 
 type capsEntry struct {
@@ -53,35 +54,38 @@ func (s *SandboxServer) pool(p string) string {
 	return "default"
 }
 
-// claim waits for a warm sandbox, polling with backoff until timeout.
+// queue returns the claim queue for a pool.
+func (s *SandboxServer) queue(pool string) *claimQueue {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.queues == nil {
+		s.queues = map[string]*claimQueue{}
+	}
+	q, ok := s.queues[pool]
+	if !ok {
+		q = newClaimQueue(s.S, pool)
+		s.queues[pool] = q
+	}
+	return q
+}
+
+// claim waits in the pool's queue for a warm sandbox.
 func (s *SandboxServer) claim(ctx context.Context, tenant, pool, reuseKey string, ttl, timeout time.Duration) (store.Session, time.Duration, error) {
 	if timeout <= 0 {
 		timeout = 60 * time.Second
 	}
 	start := time.Now()
-	wait := 10 * time.Millisecond
-	for {
-		sess, err := s.S.ClaimSession(ctx, newID("ses-"), tenant, pool, reuseKey, ttl)
-		if err == nil {
-			metrics.SessionClaimSeconds.Observe(time.Since(start).Seconds())
-			return sess, time.Since(start), nil
-		}
-		if !errors.Is(err, store.ErrNoSandbox) {
-			return sess, 0, err
-		}
-		if time.Since(start) > timeout {
-			metrics.SessionClaimTimeouts.Inc()
-			return sess, time.Since(start), connect.NewError(connect.CodeResourceExhausted, errors.New("no warm sandbox within the claim timeout"))
-		}
-		select {
-		case <-ctx.Done():
-			return sess, 0, ctx.Err()
-		case <-time.After(wait):
-		}
-		if wait < 200*time.Millisecond {
-			wait *= 2
-		}
+	sess, err := s.queue(pool).claim(ctx, tenant, reuseKey, ttl, timeout)
+	waited := time.Since(start)
+	if errors.Is(err, store.ErrNoSandbox) {
+		metrics.SessionClaimTimeouts.Inc()
+		return sess, waited, connect.NewError(connect.CodeResourceExhausted, errors.New("no warm sandbox within the claim timeout"))
 	}
+	if err != nil {
+		return sess, waited, err
+	}
+	metrics.SessionClaimSeconds.Observe(waited.Seconds())
+	return sess, waited, nil
 }
 
 // transient reports whether an error from sandboxd means the sandbox
@@ -130,6 +134,7 @@ func (s *SandboxServer) RunOnce(ctx context.Context, req *connect.Request[sandbo
 		} else {
 			_ = s.S.CloseSession(context.Background(), sess.ID, "", 0, 0)
 		}
+		s.queue(s.pool(m.Pool)).wake()
 		if err == nil {
 			out := "fresh"
 			if sess.Reused {

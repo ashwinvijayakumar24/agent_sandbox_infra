@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"time"
 
@@ -144,5 +145,36 @@ func TestSessionsAndExpiry(t *testing.T) {
 	_, err = c.Exec(ctx, connect.NewRequest(&sandboxv1.ExecRequest{SessionId: id, Exec: &sandboxdv1.ExecRequest{Cmd: []string{"true"}}}))
 	if connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("call on an expired session: %v", err)
+	}
+}
+
+func TestRunOnceServesInArrivalOrder(t *testing.T) {
+	_, c := sandboxSetup(t, 1)
+	ctx := context.Background()
+	const n = 6
+	order := make(chan int, n)
+	var wg sync.WaitGroup
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			req := &sandboxv1.RunOnceRequest{Tenant: "t", ReuseKey: "fifo", ReuseMax: 100, ClaimTimeoutS: 20,
+				Run: &sandboxdv1.RunRequest{Cmd: []string{"/bin/sh", "-c", "sleep 0.15"}, Limits: &sandboxdv1.Limits{WallS: 5}}}
+			if _, err := c.RunOnce(ctx, connect.NewRequest(req)); err != nil {
+				t.Error(err)
+				return
+			}
+			order <- i
+		}(i)
+		time.Sleep(30 * time.Millisecond) // arrivals well apart, all while the sandbox is busy
+	}
+	wg.Wait()
+	close(order)
+	want := 0
+	for got := range order {
+		if got != want {
+			t.Fatalf("served out of arrival order: got %d, want %d", got, want)
+		}
+		want++
 	}
 }

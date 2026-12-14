@@ -1,0 +1,7 @@
+....s.....ss..................s...                                       [100%]
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_sandbox.py:73: LocalSandbox-specific: sets the caller's own environment
+SKIPPED [1] tests/test_sandbox.py:35: fs_write_isolation not enforceable on linux: no unprivileged filesystem isolation without namespaces/Landlock
+SKIPPED [1] tests/test_sandbox.py:132: LocalSandbox-specific: inspects the host's repo checkout
+SKIPPED [1] tests/test_sandbox.py:35: process_limit not enforceable on linux: RLIMIT_NPROC rejected; a fork bomb would not be bounded
+30 passed, 4 skipped in 12.70s
