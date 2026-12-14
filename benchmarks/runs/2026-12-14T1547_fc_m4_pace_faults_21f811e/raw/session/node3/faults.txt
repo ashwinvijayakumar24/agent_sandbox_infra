@@ -1,0 +1,2 @@
+1797280909.164469302 killed sandbox firecracker pid 1732140
+1797280970.777700110 losing node: kill -9 pool manager 1731339, worker 1731340 and all sandboxes

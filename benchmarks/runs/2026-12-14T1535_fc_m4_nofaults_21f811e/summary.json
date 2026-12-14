@@ -1,0 +1,40 @@
+{
+  "run_id": "fc_m4_nofaults-1797280236225049700",
+  "tasks": 6000,
+  "by_state": {
+    "FAILED": 2,
+    "SUCCEEDED": 5998
+  },
+  "wall_s": 290.177262,
+  "trajectories_per_hour": 74437.2589744816,
+  "queue_wait_p50_s": 154.072487,
+  "queue_wait_p99_s": 285.119319,
+  "run_time_p50_s": 2.2437555,
+  "run_time_p99_s": 5.14692593,
+  "task_latency_p50_s": 156.667278,
+  "task_latency_p99_s": 286.658658,
+  "sandbox_create_p50_s": 0.746179021,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 2,
+  "nondeterministic_steps": 10,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 6000,
+    "Results": 6000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 6000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}

@@ -232,3 +232,12 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Runs:** [`…1523_fc_arm1_cold_fccc25c`](runs/2026-12-14T1523_fc_arm1_cold_fccc25c/), [`…1530_fc_arm2_warm_21f811e`](runs/2026-12-14T1530_fc_arm2_warm_21f811e/), the A4 pair (8 tasks/s, latency 0.2) on the Firecracker backend.
 - **Result:** queue wait p50 0.68 s cold, 0.03 s warm (24-fold); task latency p50 3.05 s cold, 2.45 s warm (-20%). On Podman the same pair gave 2.47 s and 2.32 s (-6%).
 - **Meaning:** prediction 3's payoff grows with creation cost, as BOTTLENECKS.md said it would. Warm Firecracker is within 6% of warm Podman. One run per arm.
+
+## 2026-12-14: Firecracker fault runs hit a memory-budget leak (fixed in af2fdc2)
+
+- **Runs:** [`…1516_fc_m4_pace_faults_fccc25c`](runs/2026-12-14T1516_fc_m4_pace_faults_fccc25c/) (40,540/h) and [`…1547_fc_m4_pace_faults_21f811e`](runs/2026-12-14T1547_fc_m4_pace_faults_21f811e/) (53,545/h), with no-fault baselines [`…1535_fc_m4_nofaults_21f811e`](runs/2026-12-14T1535_fc_m4_nofaults_21f811e/) (74,437/h) and [`…1540_podman_m4_nofaults_21f811e`](runs/2026-12-14T1540_podman_m4_nofaults_21f811e/) (75,882/h).
+- **What happened:** the first Firecracker fault run came out 25% below Podman's. Without faults the backends differ by only 1.9%, so the faults had to be the trigger. Completions per 20 s matched the second run until 180 s and then fell, and one node finished 227 attempts against 1,585 on the other. Its pool manager had refused 696 creates: "41 VMs x 512 MiB would exceed 20480 MiB", with about 32 running.
+- **Cause:** a VM killed by a fault stayed in the backend's table. Reconciliation marks a vanished sandbox dead but never calls `Destroy`, because the backend no longer lists it, and only `Destroy` removed the entry. Each kill leaked 512 MiB of budget until a node could create nothing.
+- **Fix (`af2fdc2`):** when a VM's process exits, the backend drops it, closes its forwarder and removes its directory; the budget counts only running VMs. Destroy's pid-file fallback now checks that the pid is still the VM's Firecracker before killing it.
+- **Status:** both runs kept and not counted for throughput; their integrity results (every task committed once) stand. Recounting on `af2fdc2`.
+- **Also:** session folders had been committing `raw/session/dsn`, which holds the job's throwaway Postgres password (the database is deleted with the job). It is now ignored, and the 9 committed copies are untracked; they remain in git history.
