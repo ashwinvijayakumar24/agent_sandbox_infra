@@ -9,6 +9,6 @@ cd "$(dirname "$0")/../.."
 # Record which commit was synced; benchmark run folders on PACE read it.
 { git rev-parse HEAD | tr -d '\n'; git diff --quiet HEAD -- . ':!benchmarks' || printf ' dirty'; echo; } > GIT_SHA
 rsync -az --delete --exclude .git --include 'bin/' --include 'bin/linux_amd64/***' --exclude 'bin/*' \
-  --exclude 'benchmarks/runs' --exclude private --exclude traces \
+  --exclude 'benchmarks/runs' --exclude private --exclude traces --exclude .claude \
   ./ "$HOST:$DEST/"
 echo "synced to $HOST:$DEST"

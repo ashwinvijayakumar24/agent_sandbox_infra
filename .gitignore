@@ -3,3 +3,4 @@ private/
 bin/
 traces/
 GIT_SHA
+.claude/
