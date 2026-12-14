@@ -38,6 +38,7 @@ type Manager struct {
 	mu         sync.Mutex
 	inProgress map[string]bool // ids being created or destroyed
 	sem        chan struct{}
+	ops        sync.WaitGroup // background creates and destroys
 }
 
 // New returns a manager.
@@ -120,6 +121,7 @@ func (m *Manager) step(ctx context.Context) error {
 		counts[r.State]++
 		if r.State == "draining" && !m.busy(r.ID) {
 			m.setBusy(r.ID, true)
+			m.ops.Add(1)
 			go m.destroy(r.ID, "drained")
 		}
 	}
@@ -139,12 +141,14 @@ func (m *Manager) step(ctx context.Context) error {
 			return err
 		}
 		m.setBusy(id, true)
+		m.ops.Add(1)
 		go m.create(id)
 	}
 	return nil
 }
 
 func (m *Manager) create(id string) {
+	defer m.ops.Done()
 	defer func() { <-m.sem; m.setBusy(id, false) }()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -166,6 +170,7 @@ func (m *Manager) create(id string) {
 }
 
 func (m *Manager) destroy(id, why string) {
+	defer m.ops.Done()
 	defer m.setBusy(id, false)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -181,7 +186,15 @@ func (m *Manager) destroy(id, why string) {
 // reconcile compares rows with what actually exists: a row whose sandbox is
 // gone is marked dead (failing any attempt using it); a sandbox with no live
 // row is destroyed.
+//
+// Order matters. Rows are read before the backend is listed, so a sandbox
+// created between the two reads cannot look vanished; and rows are read
+// again after listing, so the same sandbox cannot look orphaned.
 func (m *Manager) reconcile(ctx context.Context) error {
+	before, err := m.S.AgentSandboxes(ctx, m.Cfg.AgentID)
+	if err != nil {
+		return err
+	}
 	live, err := m.B.List(ctx)
 	if err != nil {
 		return err
@@ -190,13 +203,7 @@ func (m *Manager) reconcile(ctx context.Context) error {
 	for _, id := range live {
 		exists[id] = true
 	}
-	rows, err := m.S.AgentSandboxes(ctx, m.Cfg.AgentID)
-	if err != nil {
-		return err
-	}
-	known := map[string]bool{}
-	for _, r := range rows {
-		known[r.ID] = true
+	for _, r := range before {
 		if (r.State == "warm" || r.State == "claimed") && !exists[r.ID] && !m.busy(r.ID) {
 			metrics.SandboxVanished.WithLabelValues(m.B.Name()).Inc()
 			m.Log.Warn("sandbox vanished", "id", r.ID, "state", r.State)
@@ -205,16 +212,28 @@ func (m *Manager) reconcile(ctx context.Context) error {
 			}
 		}
 	}
+	after, err := m.S.AgentSandboxes(ctx, m.Cfg.AgentID)
+	if err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, r := range after {
+		known[r.ID] = true
+	}
 	for _, id := range live {
 		if !known[id] && !m.busy(id) {
 			m.setBusy(id, true)
+			m.ops.Add(1)
 			go m.destroy(id, "orphan")
 		}
 	}
 	return nil
 }
 
+// shutdown waits for in-flight creates and destroys, so that no sandbox
+// finishes starting after the final listing, then destroys everything.
 func (m *Manager) shutdown() {
+	m.ops.Wait()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	ids, _ := m.B.List(ctx)

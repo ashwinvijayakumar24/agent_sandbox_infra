@@ -29,3 +29,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`2026-12-13T2125_m2_chaos_laptop_1601b35`](runs/2026-12-13T2125_m2_chaos_laptop_1601b35/).
 - **Results:** 1,000/1,000 tasks succeeded with 1,000 result rows and 0 duplicates. Faults: 4 worker kills, 1 leader kill, 6 `sandboxd` kills, 1 pool-manager kill. 100 tasks were hit by a fault; all 100 recovered. An earlier unrecorded run of the same test also rejected one stale commit through the fencing check.
 - **Learned:** the M2 "done when" check holds on the laptop. Queue wait dominates task latency here (p50 18 s of 22 s) because 1,000 tasks were submitted at once into 64 worker slots; that is expected for a batch and is not a scheduler cost. The same test now runs in CI at 200 tasks on every push.
+
+## 2026-12-13: M2 on the Docker backend, and a reconciliation race (laptop)
+
+- **Question:** does the control plane run cleanly on real containers, and where is the bottleneck?
+- **Run:** [`2026-12-13T2131_m2_docker_backend_5ce13d0`](runs/2026-12-13T2131_m2_docker_backend_5ce13d0/).
+- **Results:** 300/300 tasks succeeded with 0 infra failures. Container creation p50 is 1.55 s against a task run time p50 of 0.12 s, so pool refill bounds throughput at about 13,000 trajectories per hour.
+- **Learned:** two pool-manager bugs, both fixed with tests. (1) Reconciliation listed containers before reading rows, so a sandbox turning warm in between looked "vanished" and its attempt was failed: 8 of 308 attempts in the first try. (2) Shutdown leaked containers that were still being created. Fresh-container-per-task is expensive on Docker; that is the cost Firecracker snapshots (M3) target.

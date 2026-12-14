@@ -1,0 +1,27 @@
+{
+  "run_id": "m2_docker_backend-1797219021585953000",
+  "tasks": 300,
+  "by_state": {
+    "SUCCEEDED": 300
+  },
+  "wall_s": 83.248722,
+  "trajectories_per_hour": 12973.172128696462,
+  "queue_wait_p50_s": 37.0890515,
+  "queue_wait_p99_s": 82.36737859,
+  "run_time_p50_s": 0.121155,
+  "run_time_p99_s": 2.03718662,
+  "task_latency_p50_s": 37.21145,
+  "task_latency_p99_s": 82.70532261,
+  "sandbox_create_p50_s": 1.5520855205,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "integrity": {
+    "Tasks": 300,
+    "Results": 300,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}

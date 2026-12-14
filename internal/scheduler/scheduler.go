@@ -115,7 +115,9 @@ func (s *Scheduler) lead(ctx context.Context, l *store.Leader, c Config) {
 		}
 		ds := Decide(st, c.MaxDecisions)
 		if len(ds) > 0 {
+			t0 := time.Now()
 			as, err := s.S.Assign(ctx, ds)
+			metrics.SchedAssignSeconds.Observe(time.Since(t0).Seconds())
 			if err != nil {
 				s.Log.Warn("assign", "err", err)
 			}
@@ -127,6 +129,11 @@ func (s *Scheduler) lead(ctx context.Context, l *store.Leader, c Config) {
 		if time.Since(lastGauges) > 2*time.Second {
 			for p, n := range st.WarmByPool {
 				metrics.WarmSandboxes.WithLabelValues(p).Set(float64(n))
+			}
+			if counts, err := s.S.TaskCounts(ctx); err == nil {
+				for _, st := range []string{store.Pending, store.Assigned, store.Running, store.Succeeded, store.Failed, store.Errored, store.TimedOut, store.Cancelled} {
+					metrics.TasksByState.WithLabelValues(st).Set(float64(counts[st]))
+				}
 			}
 			lastGauges = time.Now()
 		}

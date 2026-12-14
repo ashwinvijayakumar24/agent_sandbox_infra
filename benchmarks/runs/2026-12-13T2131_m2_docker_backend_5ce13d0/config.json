@@ -1,0 +1,14 @@
+{
+  "name": "m2_docker_backend",
+  "traces": "/tmp/asi-e2e/chaos.jsonl",
+  "tasks": 300,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0,
+  "python": "python3",
+  "heartbeat_s": 6,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "note": ""
+}

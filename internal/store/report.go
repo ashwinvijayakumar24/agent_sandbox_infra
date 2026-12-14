@@ -43,3 +43,22 @@ func (s *Store) RunTimings(ctx context.Context, runID string) ([]TaskTiming, err
 		return x, err
 	})
 }
+
+// TaskCounts returns task counts by state across all runs.
+func (s *Store) TaskCounts(ctx context.Context) (map[string]int, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT state, count(*) FROM tasks GROUP BY 1`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	m := map[string]int{}
+	for rows.Next() {
+		var st string
+		var n int
+		if err := rows.Scan(&st, &n); err != nil {
+			return nil, err
+		}
+		m[st] = n
+	}
+	return m, rows.Err()
+}
