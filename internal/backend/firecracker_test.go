@@ -1,0 +1,96 @@
+package backend
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestFirecrackerConfig(t *testing.T) {
+	f := &Firecracker{Kernel: "/k/vmlinux", Rootfs: "/k/rootfs.ext4", VCPUs: 2, MemoryMB: 384}
+	b, err := f.vmConfig("sb-1", "/d/sb-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cfg struct {
+		Boot struct {
+			Kernel string `json:"kernel_image_path"`
+			Args   string `json:"boot_args"`
+		} `json:"boot-source"`
+		Drives []struct {
+			Path     string `json:"path_on_host"`
+			Root     bool   `json:"is_root_device"`
+			ReadOnly bool   `json:"is_read_only"`
+		} `json:"drives"`
+		Machine struct {
+			VCPUs int `json:"vcpu_count"`
+			Mem   int `json:"mem_size_mib"`
+		} `json:"machine-config"`
+		Vsock struct {
+			CID  int    `json:"guest_cid"`
+			Path string `json:"uds_path"`
+		} `json:"vsock"`
+		Net any `json:"network-interfaces"`
+	}
+	if err := json.Unmarshal(b, &cfg); err != nil {
+		t.Fatal(err)
+	}
+	switch {
+	case len(cfg.Drives) != 1 || !cfg.Drives[0].Root || !cfg.Drives[0].ReadOnly:
+		t.Errorf("root drive must be the only drive and read-only: %+v", cfg.Drives)
+	case cfg.Net != nil:
+		t.Error("VM has a network interface")
+	case cfg.Machine.VCPUs != 2 || cfg.Machine.Mem != 384:
+		t.Errorf("machine config %+v", cfg.Machine)
+	case cfg.Vsock.Path != "/d/sb-1/v.sock" || cfg.Vsock.CID != 3:
+		t.Errorf("vsock %+v", cfg.Vsock)
+	}
+	for _, want := range []string{" ro ", "init=/usr/local/bin/sandboxd -- --vm-init", "--listen vsock://:7000", "--user sandbox", "--id sb-1"} {
+		if !strings.Contains(cfg.Boot.Args, want) {
+			t.Errorf("boot args %q lack %q", cfg.Boot.Args, want)
+		}
+	}
+}
+
+func TestFirecrackerRefusesOverMemoryBudget(t *testing.T) {
+	f := &Firecracker{Bin: "/nonexistent", Dir: t.TempDir(), MemoryMB: 512, MemBudgetMB: 1000}
+	f.vms = map[string]*fcVM{"a": {done: make(chan struct{})}}
+	_, err := f.Create(context.Background(), "b")
+	if err == nil || !strings.Contains(err.Error(), "memory budget") {
+		t.Fatalf("want a memory budget error, got %v", err)
+	}
+	if _, ok := f.vms["b"]; ok {
+		t.Error("refused VM is still recorded")
+	}
+}
+
+func TestFirecrackerVMThatExitsFailsFast(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("needs /bin/false")
+	}
+	dir := t.TempDir()
+	f := &Firecracker{Bin: "/usr/bin/false", Dir: dir, BootTimeout: 20 * time.Second}
+	if _, err := os.Stat(f.Bin); err != nil {
+		f.Bin = "/bin/false"
+	}
+	start := time.Now()
+	_, err := f.Create(context.Background(), "x")
+	if err == nil || !strings.Contains(err.Error(), "exited before sandboxd answered") {
+		t.Fatalf("want an early-exit error, got %v", err)
+	}
+	if d := time.Since(start); d > 5*time.Second {
+		t.Errorf("took %v; should fail as soon as the process exits", d)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "x")); !os.IsNotExist(err) {
+		t.Error("VM directory left behind")
+	}
+	ids, _ := f.List(context.Background())
+	if len(ids) != 0 {
+		t.Errorf("List after a failed create: %v", ids)
+	}
+}

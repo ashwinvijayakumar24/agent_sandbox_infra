@@ -24,7 +24,7 @@ import (
 
 func main() {
 	dsn := flag.String("dsn", cli.Env("ASI_DSN", ""), "Postgres DSN")
-	kind := flag.String("backend", "process", "process | docker | podman | kubernetes")
+	kind := flag.String("backend", "process", "process | docker | podman | firecracker | kubernetes")
 	pool := flag.String("pool", "default", "pool name")
 	target := flag.Int("target", 16, "warm sandboxes to keep (the starting value with --auto)")
 	auto := flag.Bool("auto", false, "adapt the target to demand: claim rate x p90 create time x 1.5, growing while tasks wait")
@@ -39,13 +39,19 @@ func main() {
 	memMB := flag.Int("memory-mb", 1024, "per-sandbox memory limit (docker/podman; 0 = none, e.g. rootless Podman without cgroup delegation)")
 	pids := flag.Int("pids-limit", 256, "per-sandbox process limit (docker/podman; 0 = none)")
 	sandboxdBin := flag.String("sandboxd", "", "sandboxd binary (process backend; default: next to this binary)")
-	baseDir := flag.String("dir", filepath.Join(os.TempDir(), "asi-pool"), "per-sandbox directories (process backend)")
+	baseDir := flag.String("dir", filepath.Join(os.TempDir(), "asi-pool"), "per-sandbox directories (process and firecracker backends; node-local)")
 	id := flag.String("id", fmt.Sprintf("ag-%s-%d", cli.Hostname(), os.Getpid()), "agent id")
 	metricsAddr := flag.String("metrics", "", "address for /metrics")
 	k8sNS := flag.String("k8s-namespace", cli.Env("POD_NAMESPACE", "default"), "namespace of the SandboxPool (kubernetes)")
 	k8sPool := flag.String("k8s-pool", "", "SandboxPool to claim pods from (kubernetes; default: --pool)")
 	k8sAgentPod := flag.String("k8s-agent-pod", cli.Env("POD_NAME", ""), "this agent's pod name, recorded on claimed pods so the controller can reclaim them if the pod vanishes (kubernetes)")
 	k8sPort := flag.Int("k8s-port", 7000, "sandboxd port in sandbox pods (kubernetes)")
+	fcBin := flag.String("fc-bin", "firecracker", "firecracker binary (firecracker)")
+	fcKernel := flag.String("fc-kernel", "", "guest kernel, uncompressed vmlinux (firecracker)")
+	fcRootfs := flag.String("fc-rootfs", "", "guest ext4 root filesystem, attached read-only (firecracker)")
+	fcVCPUs := flag.Int("fc-vcpus", 1, "vCPUs per VM (firecracker)")
+	fcMemMB := flag.Int("fc-mem-mb", 512, "memory per VM in MiB, fixed at boot (firecracker)")
+	fcBudgetMB := flag.Int("fc-mem-budget-mb", 0, "cap on the sum of VM memory on this node; keep it below the job's memory (firecracker; 0 = none)")
 	flag.Parse()
 	if *kind == "kubernetes" {
 		*id = kube.LabelValue(*id) // stored as a pod label
@@ -72,6 +78,13 @@ func main() {
 	case "docker", "podman":
 		b = &backend.Container{CLI: *kind, Image: *image, Agent: *id, Advertise: *advertise, MemoryMB: *memMB, PidsLimit: *pids,
 			NoNetwork: *noNet, SockDir: filepath.Join(os.TempDir(), "asi-sock-"+*id)}
+	case "firecracker":
+		if *fcKernel == "" || *fcRootfs == "" {
+			log.Error("firecracker needs --fc-kernel and --fc-rootfs")
+			os.Exit(2)
+		}
+		b = &backend.Firecracker{Bin: *fcBin, Kernel: *fcKernel, Rootfs: *fcRootfs, Dir: filepath.Join(*baseDir, *id),
+			Advertise: *advertise, VCPUs: *fcVCPUs, MemoryMB: *fcMemMB, MemBudgetMB: *fcBudgetMB}
 	case "kubernetes":
 		cfg, err := ctrl.GetConfig()
 		if err != nil {

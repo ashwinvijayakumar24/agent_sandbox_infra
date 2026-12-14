@@ -29,7 +29,8 @@ export ASI_GIT_SHA=$(awk '{print $1}' GIT_SHA 2>/dev/null)
 # lack; their resets all fail and every task silently gets a fresh sandbox
 # (this voided the first reuse arm on 2026-12-14). Images built since record
 # their commit, so refuse a reuse run on an image without one.
-if { [ "${ASI_REUSE_MAX:-0}" != 0 ] || [ "${ASI_MODE:-bench}" = m6 ]; } && [ ! -s "$STORE/asi_images/asi-sandbox-pace.commit" ]; then
+# (The Firecracker root filesystem is always built from the current sandboxd.)
+if [ "${ASI_BACKEND:-podman}" = podman ] && { [ "${ASI_REUSE_MAX:-0}" != 0 ] || [ "${ASI_MODE:-bench}" = m6 ]; } && [ ! -s "$STORE/asi_images/asi-sandbox-pace.commit" ]; then
   echo "sandbox image predates sandboxd Reset; rebuild it with scripts/pace/build_image.sbatch" | tee "$LOG/IMAGE_TOO_OLD" >&2
   exit 1
 fi
@@ -105,7 +106,7 @@ if [ "$NODE" = 0 ]; then
     # saturating every sandbox node for ASI_FAIR_MIN minutes.
     "$BIN/asi-fair" --traces "$ASI_TRACES" --name "${ASI_NAME:-m7_fairness_pace}" --duration "${ASI_FAIR_MIN:-10}m" \
       --latency-scale "${ASI_LATENCY_SCALE:-0.3}" --python python3 \
-      --note "PACE session $SLURM_JOB_ID, $want sandbox nodes x ${ASI_TARGET:-32} sandboxes / ${ASI_CAPACITY:-32} slots, podman, sched_flags=${ASI_SCHED_FLAGS:-}" \
+      --note "PACE session $SLURM_JOB_ID, $want sandbox nodes x ${ASI_TARGET:-32} sandboxes / ${ASI_CAPACITY:-32} slots, ${ASI_BACKEND:-podman}, sched_flags=${ASI_SCHED_FLAGS:-}" \
       --scrape "http://$IP:19100/metrics,http://$IP:19101/metrics" \
       --runs "$STORE/asi_runs/bench_runs" > "$LOG/bench.out" 2> "$LOG/bench.err" &
     BENCH=$!
@@ -113,7 +114,7 @@ if [ "$NODE" = 0 ]; then
   "$BIN/asi-bench" --traces "$ASI_TRACES" --tasks "${ASI_TASKS:-4000}" --name "${ASI_NAME:-m25_podman_session}" \
     --latency-scale "${ASI_LATENCY_SCALE:-0}" --python python3 --heartbeat-s 10 --reuse-max "${ASI_REUSE_MAX:-0}" --rate "${ASI_RATE:-0}" \
     --stream-api "http://$IP:18080" \
-    --note "PACE session $SLURM_JOB_ID, $want sandbox nodes, podman, faults=${ASI_FAULTS:-0}, reuse_max=${ASI_REUSE_MAX:-0}, rate=${ASI_RATE:-0}/s, cold=${ASI_COLD:-0}, target=${ASI_TARGET:-32}, capacity=${ASI_CAPACITY:-32}, pool_flags=${ASI_POOL_FLAGS:-}" \
+    --note "PACE session $SLURM_JOB_ID, $want sandbox nodes, ${ASI_BACKEND:-podman}, faults=${ASI_FAULTS:-0}, reuse_max=${ASI_REUSE_MAX:-0}, rate=${ASI_RATE:-0}/s, cold=${ASI_COLD:-0}, target=${ASI_TARGET:-32}, capacity=${ASI_CAPACITY:-32}, pool_flags=${ASI_POOL_FLAGS:-}" \
     --runs "$STORE/asi_runs/bench_runs" --timeout 70m > "$LOG/bench.out" 2> "$LOG/bench.err" &
   BENCH=$!
   fi
@@ -152,9 +153,32 @@ if [ "$NODE" = 0 ]; then
   "$PG/pg_ctl" -D "$D" -m fast stop
   rm -rf "$D" /tmp/asi-pgpw-$SLURM_JOB_ID
 else
-  . "$ASI/scripts/pace/podman_env.sh"
-  podman load -q -i "$STORE/asi_images/asi-sandbox-pace.tar" > "$LOG/load.log" 2>&1
-  podman image inspect localhost/asi-sandbox:pace --format '{{index .Labels "asi.commit"}}' > "$LOG/image_commit.txt" 2>&1 || true
+  if [ "${ASI_BACKEND:-podman}" = firecracker ]; then
+    # Node-local copies: VMs read their kernel and root disk from local disk,
+    # not the network file system. Sum of VM memory stays below the job's
+    # memory minus 4 GiB for the pool manager, worker and page cache.
+    FCL=/tmp/asi-fc-$SLURM_JOB_ID
+    mkdir -p "$FCL"
+    cp "$STORE/asi_fc/release-v1.18.0-x86_64/firecracker-v1.18.0-x86_64" "$FCL/firecracker"
+    cp "$(ls "$STORE"/asi_fc/dl/vmlinux-* | grep -v config | tail -1)" "$FCL/vmlinux"
+    cp "$STORE/asi_fc/rootfs.ext4" "$FCL/rootfs.ext4"
+    cp "$STORE/asi_fc/rootfs.ext4.commit" "$LOG/image_commit.txt"
+    budget=$(( ${SLURM_MEM_PER_NODE:-24576} - 4096 ))
+    POOL_BACKEND="--backend firecracker --fc-bin $FCL/firecracker --fc-kernel $FCL/vmlinux --fc-rootfs $FCL/rootfs.ext4
+      --fc-vcpus ${ASI_FC_VCPUS:-1} --fc-mem-mb ${ASI_FC_MEM_MB:-512} --fc-mem-budget-mb $budget --dir $FCL/vms"
+    kill_one_sandbox() { pgrep -f "$FCL/firecracker" | shuf -n 1 | xargs -r kill -9; }
+    kill_all_sandboxes() { pkill -9 -f "$FCL/firecracker"; }
+  else
+    . "$ASI/scripts/pace/podman_env.sh"
+    podman load -q -i "$STORE/asi_images/asi-sandbox-pace.tar" > "$LOG/load.log" 2>&1
+    podman image inspect localhost/asi-sandbox:pace --format '{{index .Labels "asi.commit"}}' > "$LOG/image_commit.txt" 2>&1 || true
+    POOL_BACKEND="--backend podman --image localhost/asi-sandbox:pace --memory-mb 0 --pids-limit 0"
+    kill_one_sandbox() {
+      c=$(podman ps --filter "label=asi.agent=$AG" --format '{{.Names}}' | shuf -n 1)
+      [ -n "$c" ] && podman kill --signal KILL "$c" > /dev/null 2>&1 && echo "$c"
+    }
+    kill_all_sandboxes() { podman kill --all --signal KILL > /dev/null 2>&1; }
+  fi
   for _ in $(seq 300); do [ -s "$J/dsn" ] && break; sleep 1; done
   export ASI_DSN=$(cat "$J/dsn")
   AG=ag-$SLURM_JOB_ID-$NODE
@@ -163,8 +187,9 @@ else
   # (otherwise the pool grows with client concurrency).
   MAXTOTAL=${ASI_MAX_TOTAL:-0}
   case "${ASI_MODE:-bench}" in m6|serve) MAXTOTAL=${ASI_MAX_TOTAL:-${ASI_TARGET:-32}} ;; esac
-  "$BIN/asi-poolmgr" --backend podman --image localhost/asi-sandbox:pace --advertise "$IP" \
-    --target "${ASI_TARGET:-32}" --max-creating 8 --max-total "$MAXTOTAL" --memory-mb 0 --pids-limit 0 --id "$AG" ${ASI_POOL_FLAGS:-} \
+  # shellcheck disable=SC2086  # POOL_BACKEND is a word list
+  "$BIN/asi-poolmgr" $POOL_BACKEND --advertise "$IP" \
+    --target "${ASI_TARGET:-32}" --max-creating 8 --max-total "$MAXTOTAL" --id "$AG" ${ASI_POOL_FLAGS:-} \
     --metrics "$IP:19200" > "$LOG/poolmgr.log" 2>&1 &
   PM=$!
   nw=0
@@ -180,10 +205,9 @@ else
       [ -e "$f" ] || continue
       case "$f" in
         *_worker_*) kill -9 "$WK"; fault "killed worker pid $WK"; sleep 1; start_worker ;;
-        *_sandbox_*) c=$(podman ps --filter "label=asi.agent=$AG" --format '{{.Names}}' | shuf -n 1)
-                     [ -n "$c" ] && podman kill --signal KILL "$c" > /dev/null 2>&1 && fault "killed container $c" ;;
-        *_node_*) fault "losing node: kill -9 pool manager $PM, worker $WK and all containers"
-                  kill -9 "$PM" "$WK"; podman kill --all --signal KILL > /dev/null 2>&1; lostnode=1 ;;
+        *_sandbox_*) c=$(kill_one_sandbox); fault "killed sandbox ${c:-(${ASI_BACKEND:-podman})}" ;;
+        *_node_*) fault "losing node: kill -9 pool manager $PM, worker $WK and all sandboxes"
+                  kill -9 "$PM" "$WK"; kill_all_sandboxes; lostnode=1 ;;
       esac
       mv "$f" "$f.done"
     done
@@ -193,8 +217,13 @@ else
     curl -s "http://$IP:19300/metrics" > "$LOG/metrics_worker.txt"
     kill "$PM" "$WK" 2>/dev/null; wait "$PM" 2>/dev/null
   fi
-  podman ps -a --format '{{.Names}} {{.Status}}' > "$LOG/containers_left.txt"
-  podman rm -af > /dev/null 2>&1
+  if [ "${ASI_BACKEND:-podman}" = firecracker ]; then
+    pgrep -af "$FCL/firecracker" > "$LOG/vms_left.txt"
+    kill_all_sandboxes; rm -rf "$FCL"
+  else
+    podman ps -a --format '{{.Names}} {{.Status}}' > "$LOG/containers_left.txt"
+    podman rm -af > /dev/null 2>&1
+  fi
   touch "$J/stopped_$NODE"
 fi
 rm -rf "$BIN"

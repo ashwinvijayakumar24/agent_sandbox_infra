@@ -141,8 +141,13 @@ func (c *Container) forward(id, sock string) (string, error) {
 }
 
 func relay(conn net.Conn, sock string) {
+	relayWith(conn, func() (net.Conn, error) { return net.DialTimeout("unix", sock, 5*time.Second) })
+}
+
+// relayWith copies bytes both ways between conn and a connection from dial.
+func relayWith(conn net.Conn, dial func() (net.Conn, error)) {
 	defer func() { _ = conn.Close() }()
-	up, err := net.DialTimeout("unix", sock, 5*time.Second)
+	up, err := dial()
 	if err != nil {
 		return
 	}
