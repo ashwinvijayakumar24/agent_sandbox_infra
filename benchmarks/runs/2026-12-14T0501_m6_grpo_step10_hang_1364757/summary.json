@@ -1,0 +1,74 @@
+{
+ "status": "partial: 10 of 20 steps per arm; both arms hung after the step-10 resume checkpoint and were later preempted",
+ "check_6_3": "not passed by this run; rerun with checkpoint.enabled=false (jobs 17142731 local, 17142732 remote)",
+ "arms": {
+  "local": {
+   "steps": 10,
+   "training_elapsed_s": 321.9,
+   "mean_step_total_s": 32.0145,
+   "mean_wait_s": 9.3351,
+   "mean_wait_s_steps2_10": 6.5827,
+   "tool_wait_frac_mean": 0.4848,
+   "tool_wait_frac_range": [
+    0.338,
+    0.603
+   ],
+   "tool_wait_s_per_episode_mean": 8.3038,
+   "tool_calls_per_episode_mean": 1.8672,
+   "reward_mean": 0.4852,
+   "hidden_pass_rate_mean": 0.5516,
+   "submit_rate_mean": 0.7891,
+   "reward_step1": 0.445,
+   "reward_step10": 0.599
+  },
+  "remote": {
+   "steps": 10,
+   "training_elapsed_s": 252.2,
+   "mean_step_total_s": 25.0532,
+   "mean_wait_s": 3.5785,
+   "mean_wait_s_steps2_10": 1.5362,
+   "tool_wait_frac_mean": 0.0475,
+   "tool_wait_frac_range": [
+    0.014,
+    0.113
+   ],
+   "tool_wait_s_per_episode_mean": 0.2919,
+   "tool_calls_per_episode_mean": 1.818,
+   "reward_mean": 0.4683,
+   "hidden_pass_rate_mean": 0.5367,
+   "submit_rate_mean": 0.7812,
+   "reward_step1": 0.53,
+   "reward_step10": 0.624
+  }
+ },
+ "remote_sandbox_service": {
+  "runonce_calls": 4784,
+  "runonce_fresh": 246,
+  "runonce_reused": 4538,
+  "reuse_frac": 0.9486,
+  "runonce_mean_s": 0.1989,
+  "session_claim_mean_ms": 0.575,
+  "podman_sandboxes_created": 149,
+  "podman_sandboxes_destroyed": 125,
+  "tasks_errored": 0
+ },
+ "hang": {
+  "last_step": 10,
+  "step10_logged": {
+   "local": "03:03:05",
+   "remote": "05:08:19"
+  },
+  "resume_checkpoint_written": {
+   "local": "03:03:35",
+   "remote": "05:08:51",
+   "size_gb": 40.1,
+   "complete_marker": true
+  },
+  "trainer_printed_checkpoint_line": false,
+  "vllm_last_state": "PAUSED_ALL (no UNPAUSED after the checkpoint pause)",
+  "idle_until_preemption_min": {
+   "local": 112,
+   "remote": 164
+  }
+ }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "m6_grpo_step10_hang",
+  "check": "checkpoint-b 6.3: 20 GRPO steps with the RL trainer's sandbox swapped for RemoteSandbox",
+  "rl_commit": "a86c56994a3bf6e3c06150d5eec3b2da1e819c3c",
+  "rl_copy": "$ASI_PACE_STORAGE/asi_rl_frozen (read-only copy; the RL repo is unchanged)",
+  "driver": "scripts/pace/rl_grpo_remote.py (replaces pts.sandbox.local.LocalSandbox before running pts.train.grpo_async)",
+  "sbatch": "scripts/pace/rl_grpo_remote.sbatch at 1364757",
+  "trainer_args": "--config configs/code_multi.yaml --set grpo.max_steps=20 --set 'eval.at_steps=[]' --set eval.limit=40 --set data.pass_rate_file=null --set seed=0",
+  "model": "Llama 3.2 3B (code_multi.yaml: model 3b, full fine-tune, packed weight sync, async k=1)",
+  "arms": {
+    "local": {"slurm_job": 17130100, "sandbox": "LocalSandbox(max_concurrency=48) on the GPU node (16 CPUs)"},
+    "remote": {"slurm_job": 17130127, "sandbox": "RemoteSandbox(tenant=rl, reuse_max=20, max_connections=48)",
+               "serve_session": {"slurm_job": 17136103, "nodes": 3, "cpus_per_node": 8, "warm_target": 24, "capacity": 24}}
+  },
+  "gpu": "2x H100 (partition gpu-h100, QOS embers), node atl1-1-03-008-27-0 for both arms"
+}

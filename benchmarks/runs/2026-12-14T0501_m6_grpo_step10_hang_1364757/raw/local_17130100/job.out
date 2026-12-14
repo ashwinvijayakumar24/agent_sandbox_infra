@@ -1,0 +1,35 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-14-2026 02:55:54
+Job ID:    17130100
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  asi_rl_grpo
+Partition: gpu-h100
+QOS:       embers
+---------------------------------------
+code task: {"train_total": 7309, "canary_sources_dropped": 50, "train_used": 7259} episode {"max_turns": 5, "max_tool_calls": 3, "max_tokens_per_turn": 768, "max_total_tokens": 4096, "per_test_s": 4.0} max_completion_length 3840
+Loading weights:   0%|          | 0/254 [00:00<?, ?it/s]Loading weights:   0%|          | 1/254 [00:00<00:29,  8.52it/s]Loading weights:  27%|██▋       | 68/254 [00:00<00:00, 353.02it/s]Loading weights:  47%|████▋     | 120/254 [00:00<00:00, 418.68it/s]Loading weights:  66%|██████▌   | 167/254 [00:00<00:00, 433.78it/s]Loading weights:  85%|████████▌ | 217/254 [00:00<00:00, 448.43it/s]Loading weights: 100%|██████████| 254/254 [00:00<00:00, 417.71it/s]
+INFO 12-14 02:57:43 [pynccl.py:148] vLLM is using nccl==2.29.7
+step 1 wait 34.1s train 22.5s sync 0.16s reward 0.445 len 1055 stale 0.00 drops 0 turns 4.20 tool_frac 0.34 submit 0.66 pass 0.523
+step 2 wait 0.1s train 28.3s sync 0.13s reward 0.364 len 1387 stale 1.00 drops 0 turns 4.30 tool_frac 0.37 submit 0.70 pass 0.445
+step 3 wait 3.5s train 25.5s sync 0.13s reward 0.417 len 1245 stale 1.00 drops 0 turns 3.96 tool_frac 0.45 submit 0.74 pass 0.492
+step 4 wait 0.1s train 25.8s sync 0.69s reward 0.373 len 1206 stale 1.00 drops 0 turns 3.96 tool_frac 0.46 submit 0.70 pass 0.445
+step 5 wait 12.5s train 20.0s sync 0.13s reward 0.527 len 944 stale 1.00 drops 0 turns 3.90 tool_frac 0.54 submit 0.84 pass 0.594
+step 6 wait 0.1s train 26.5s sync 1.12s reward 0.438 len 1246 stale 1.00 drops 0 turns 4.11 tool_frac 0.47 submit 0.77 pass 0.516
+step 7 wait 9.6s train 18.4s sync 0.78s reward 0.512 len 848 stale 1.00 drops 0 turns 3.61 tool_frac 0.57 submit 0.87 pass 0.570
+step 8 wait 11.8s train 18.7s sync 0.20s reward 0.605 len 881 stale 1.00 drops 0 turns 3.73 tool_frac 0.49 submit 0.85 pass 0.664
+step 9 wait 9.3s train 20.6s sync 0.40s reward 0.572 len 946 stale 1.00 drops 0 turns 3.56 tool_frac 0.60 submit 0.89 pass 0.625
+step 10 wait 12.1s train 15.9s sync 0.95s reward 0.599 len 753 stale 1.00 drops 0 turns 3.62 tool_frac 0.57 submit 0.88 pass 0.641
+[2026-12-14T04:55:51.934] error: *** JOB 17130100 ON atl1-1-03-008-27-0 CANCELLED AT 2026-12-14T04:55:51 DUE TO PREEMPTION ***
+---------------------------------------
+Begin Slurm Epilog: Dec-14-2026 04:55:54
+Job ID:        17130100
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      asi_rl_grpo
+Resources:     cpu=16,gres/gpu:h100=2,mem=160G,node=1
+Rsrc Used:     cput=1-08:00:16,vmem=0,walltime=02:00:01,mem=45750548K,energy_used=0
+Partition:     gpu-h100
+QOS:           embers
+Nodes:         atl1-1-03-008-27-0
+---------------------------------------
