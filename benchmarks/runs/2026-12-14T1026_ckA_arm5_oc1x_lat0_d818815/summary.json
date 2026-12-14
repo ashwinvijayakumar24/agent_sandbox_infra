@@ -1,0 +1,35 @@
+{
+  "run_id": "ckA_arm5_oc1x_lat0-1797261846001309131",
+  "tasks": 3000,
+  "by_state": {
+    "SUCCEEDED": 3000
+  },
+  "wall_s": 144.011226,
+  "trajectories_per_hour": 74994.1535807771,
+  "queue_wait_p50_s": 70.2813035,
+  "queue_wait_p99_s": 134.85419598,
+  "run_time_p50_s": 0.6605285000000001,
+  "run_time_p99_s": 1.5576316699999988,
+  "task_latency_p50_s": 71.086557,
+  "task_latency_p99_s": 135.70745169,
+  "sandbox_create_p50_s": 0.33558244950000005,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 9,
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 3000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}

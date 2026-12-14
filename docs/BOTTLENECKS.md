@@ -11,11 +11,11 @@ guessed.
 
 | Prediction | Verdict so far |
 |---|---|
-| 1. Sandbox creation is the first bottleneck, not CPU | **Refuted on PACE** (Podman); Kubernetes part pending |
+| 1. Sandbox creation is the first bottleneck, not CPU | **Refuted on PACE at realistic latency**; creation costs 31% at zero latency; Kubernetes part pending |
 | 2. Firecracker beats Kubernetes on creation; gVisor slower on file-heavy work | **Not tested** (Firecracker blocked); one laptop data point on gVisor |
 | 3. Warm claims are 10-100× faster than cold starts | **Held** for the claim itself; small end-to-end effect |
-| 4. Reuse raises throughput substantially | **Mixed**: +3% on the scheduler path, +38-81% on the remote-sandbox path |
-| 5. 2× CPU overcommit is nearly free with real model latency | **Held**, even at one fifth of the real latency |
+| 4. Reuse raises throughput substantially | **Mixed**: +3% at latency 0.2, +31% at zero latency, +38-81% on the remote-sandbox path |
+| 5. 2× CPU overcommit is nearly free with real model latency, not at zero | **Held** in both halves |
 
 The short version: on PACE with rootless Podman, starting a sandbox is so cheap
 (about 0.1 s) that the plan's main worry, sandbox creation, never became the
@@ -47,6 +47,14 @@ about 4 containers per second, so burst arrivals waited on creation
 ([FINDINGS](../benchmarks/FINDINGS.md), pool sizing entry). That is a
 property of Docker Desktop's VM, not of the design, but it shows the
 prediction is right for slow backends.
+
+**At zero model latency creation does cost something.** With the model wait
+removed, every core is busy running tasks, and creating containers competes
+with them for CPU. Reuse then raised throughput 31% (74,994 to 98,484
+trajectories per hour) and cut the run time p50 from 0.66 s to 0.47 s
+([`…1029_ckA_arm5_oc1x_lat0_reuse_d818815`](../benchmarks/runs/2026-12-14T1029_ckA_arm5_oc1x_lat0_reuse_d818815/)).
+So creation is not free; it is hidden by the model wait at realistic
+latencies. The limit is still CPU, and creation is one of the things using it.
 
 **Pending (AWS).** The specific Kubernetes trap the plan named, client-go's
 default limit of 5 requests per second with bursts of 10, has not been
@@ -87,9 +95,11 @@ microVMs without snapshots), the same ratio would matter much more.
 
 **Mixed: it depends on whether creation sits on the critical path.**
 
-- **Scheduler path: +3%.** The pool manager creates sandboxes in the
-  background, ahead of demand, so a task rarely waits for one. Reuse removes
-  work that was already hidden (README A5).
+- **Scheduler path, latency scale 0.2: +3%.** The pool manager creates
+  sandboxes in the background, ahead of demand, so a task rarely waits for
+  one. Reuse removes work that was already hidden (README A5).
+- **Scheduler path, zero latency: +31%.** With no model wait to hide it,
+  creation's CPU cost shows (section 1).
 - **Remote-sandbox path: +38% to +81%.** When the RL repo's sandbox calls go
   through `RemoteSandbox` without reuse, every call destroys its sandbox and
   the node creates another on the same cores. With reuse of 20, throughput
@@ -114,8 +124,14 @@ were idle less often than in real use. Even so:
   slower.
 
 At the real latency the cores would sit idle even more, so these ratios
-understate the headroom. The plan's second half, that overcommit would *not*
-be free at zero model latency, was not measured.
+understate the headroom.
+
+**The second half held too.** At zero model latency, 2× gave 75,459
+trajectories per hour against 74,994 at 1× (+0.6%), and the run time p50
+doubled from 0.66 s to 1.37 s
+([`…1026_ckA_arm5_oc2x_lat0_d818815`](../benchmarks/runs/2026-12-14T1026_ckA_arm5_oc2x_lat0_d818815/)).
+With every core already busy, a second sandbox per core only waits behind the
+first. Overcommit pays exactly to the extent that sandboxes wait on the model.
 
 ## Bottlenecks that were not predicted
 
@@ -142,5 +158,3 @@ there is a plausible cause but has not been measured.
   client-go rate limit, measured at its default first and then raised.
 - **PACE Firecracker (B1):** prediction 2, and prediction 3 on a backend where
   creation is expensive.
-- **Zero model latency:** the second half of prediction 5, which needs only a
-  PACE session.

@@ -207,3 +207,9 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Result:** both arms finished 20 steps and the base evaluation. The remote arm made 13,603 sandbox calls (95.0% on a reused sandbox, 0.22 s mean) with no errors. Training time was 405 s remote and 626 s local, with the trainer waiting 0.46 s per step for a batch against 12.5 s. Reward rose from 0.43 to 0.70 (remote) and 0.43 to 0.73 (local) between steps 1-5 and 16-20. One run per arm; the cause of the local arm's slowness is not measured.
 - **Evaluation gap is not the sandbox:** greedy pass@1 on in-distribution problems was 0.30 remote and 0.45 local. All 48 differing greedy transcripts (of 130) first differ in model-written text, never in sandbox output, and no identical program was graded differently. The gap is generation nondeterminism across jobs.
 - **Step-10 hang:** with periodic checkpoints off, both arms passed step 10. That supports the trainer's checkpoint path as the cause of the earlier hang but does not prove it.
+
+## 2026-12-14: at zero model latency, overcommit buys nothing and reuse buys 31%
+
+- **Runs:** [`…1026_ckA_arm5_oc1x_lat0_d818815`](runs/2026-12-14T1026_ckA_arm5_oc1x_lat0_d818815/), [`…1026_ckA_arm5_oc2x_lat0_d818815`](runs/2026-12-14T1026_ckA_arm5_oc2x_lat0_d818815/), [`…1029_ckA_arm5_oc1x_lat0_reuse_d818815`](runs/2026-12-14T1029_ckA_arm5_oc1x_lat0_reuse_d818815/): the Checkpoint A overcommit arms repeated at latency scale 0 on 16 PACE sandbox cores.
+- **Results:** 1× 74,994 trajectories/hour (run time p50 0.66 s); 2× 75,459 (p50 1.37 s); 1× with reuse 98,484 (p50 0.47 s, 2,857 full resets). All 3,000 tasks succeeded in each arm.
+- **Meaning:** PLAN 3.4 prediction 5 holds in both halves: overcommit is nearly free with model wait and worthless without it. Container creation, which barely mattered at latency scale 0.2 (+3% from reuse), takes a real share of CPU when sandboxes never idle (+31%). One run per arm.
