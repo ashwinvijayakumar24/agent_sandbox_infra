@@ -6,7 +6,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 
 **This is README v2, written at Checkpoint B** (the end of phase 2). Claims are listed as earned, not earned, blocked or pending; a claim is earned only by a committed run.
 
-**Where the project stands.** Phase 1 (the core system on PACE) and phase 2 (eval mode, the RL integration, fairness) are done, apart from two items that need the owner: Firecracker microVMs on PACE wait for PACE's acceptable-use answer (B1), and the AWS benchmark waits for credentials (B3). The RL trainer itself now trains through the remote sandbox (20 GRPO steps on 2x H100) without any RL-repo change; the small RL-repo option proposed as B2 would only make that built in. The Kubernetes backend (phase 3, M8) is built and tested on kind with gVisor, but has not run on a real cloud cluster. Blockers are in [`docs/BLOCKERS.md`](docs/BLOCKERS.md).
+**Where the project stands.** Phase 1 (the core system on PACE) and phase 2 (eval mode, the RL integration, fairness) are done. Firecracker microVMs now run on PACE too (A8), started on the owner's decision before PACE answered the acceptable-use question (decision D7). One item still needs the owner: the AWS benchmark waits for credentials (B3). The RL trainer itself now trains through the remote sandbox (20 GRPO steps on 2x H100) without any RL-repo change; the small RL-repo option proposed as B2 would only make that built in. The Kubernetes backend (phase 3, M8) is built and tested on kind with gVisor, but has not run on a real cloud cluster. Blockers are in [`docs/BLOCKERS.md`](docs/BLOCKERS.md).
 
 | | Claim | Result | Status |
 |---|---|---|---|
@@ -17,7 +17,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **A5** | In-run sandbox reuse | container creates cut **~10×** (3,000 → ~190); throughput **+3%** at 2× overcommit, no change below capacity | Earned, but small: creation was already cheap |
 | **A6** | Drop-in sandbox for the RL repo | RL repo's own sandbox test suite **30 passed, 4 skipped** against the remote sandbox; every reference solution passed under load | Earned for correctness |
 | **A7** | Remote sandbox as fast as local | with reuse **49–74 vs 35–56** executions/s at 16–128 clients; **52 vs 57** at 256; without reuse **35–41** | Earned with reuse up to 128 clients; not at 256, and not without reuse |
-| **A8** | Firecracker microVM isolation on PACE | not run | **Blocked** on PACE's acceptable-use answer |
+| **A8** | Firecracker microVM isolation on PACE | all **10/10** protections (Podman: 8); throughput **-2.6%** vs Podman at 0.2× latency, **equal** with reuse and under faults | Earned (after Checkpoint B; D7) |
 | **B2** | Fair share, quotas and RL priority | weights 2:1 → **1.988 / 1.993** over 10 min; capped tenant peak **4 / 4** (from metrics and from attempts); RL p99 queue wait **1.03 s / 0.89 s** while batch saturates 48 slots (with / without warm reserve) | Earned (phase 2, PACE) |
 | **B1** | Eval mode reproduces the RL repo's own eval | pass@1 **0.486 vs 0.468** (sampled), **0.420 vs 0.435** (greedy); paired difference CI contains 0 | Earned (phase 2) |
 | **B3** | RL trainer trains through the remote sandbox | **20 / 20** GRPO steps, Llama 3.2 3B on 2x H100, 13,603 sandbox calls with **0** errors; training time **405 s vs 626 s** with the trainer's local sandbox (one run each) | Earned (phase 2, PACE) |
@@ -155,9 +155,26 @@ The RL trainer ran 20 steps of multi-turn code GRPO (Llama 3.2 3B, full fine-tun
 
 *Artifacts: [`…0947_m6_grpo_remote_20steps_c1a90b2`](benchmarks/runs/2026-12-14T0947_m6_grpo_remote_20steps_c1a90b2/) (the passing run), [`…0501_m6_grpo_step10_hang_1364757`](benchmarks/runs/2026-12-14T0501_m6_grpo_step10_hang_1364757/) (the hang).*
 
-### A8: Firecracker — blocked
+### A8: Firecracker microVMs on PACE
 
-The Firecracker microVM backend's PACE runs wait for PACE's answer on whether running microVMs on `/dev/kvm` in batch jobs is acceptable use ([`docs/BLOCKERS.md`](docs/BLOCKERS.md), B1). Nothing is claimed for it.
+Each sandbox is a Firecracker microVM: its own guest kernel under KVM, a read-only root disk, no network device, 1 vCPU and 512 MiB. `sandboxd` is the VM's first process, and the pool manager reaches it over vsock (a host-to-VM socket that needs no network). It ran on 2026-12-14, before PACE answered the acceptable-use email, by the owner's decision ([`docs/DECISIONS.md`](docs/DECISIONS.md) D7).
+
+**Isolation.** The VM passes the whole conformance suite with all ten protections, including the two rootless Podman on PACE cannot give: a per-run process limit and write isolation ([`…1451_m3_fc_smoke_fccc25c`](benchmarks/runs/2026-12-14T1451_m3_fc_smoke_fccc25c/)). It is ready 0.68 s after launch.
+
+**Cost, against Podman on the same nodes and workload:**
+
+| Workload | Podman | Firecracker |
+|---|---|---|
+| 0.2× model latency, 2 nodes | 25,113/h | 24,468/h (-2.6%) |
+| No model latency | 74,994/h | 63,791/h (-15%) |
+| No model latency, reuse 20 | 98,484/h | 98,873/h |
+| Fault configuration, no faults, 3 nodes | 75,882/h | 74,437/h (-1.9%) |
+| Same, with the A1 faults | 54,204/h | 54,269/h and 53,800/h |
+| Task latency p50, warm pool vs cold (8 tasks/s) | 2.32 s vs 2.47 s | 2.45 s vs 3.05 s |
+
+The whole cost is creation: about 0.75 s per VM against 0.12-0.34 s per container. Code inside the VM runs no slower. The warm pool hides the boot while episodes wait on a model, and reuse removes it. That is also why the warm pool matters more here: it cuts Firecracker's task latency by 20%, against 6% on Podman. Under faults, recovery is identical, because it lives in the control plane, not the backend. All runs are listed in [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md), 2026-12-14.
+
+**A bug the faults exposed.** In the first two fault runs, VMs killed by a fault kept counting against the node's memory budget, until one node refused all new VMs and throughput fell 25%. Both runs are kept and marked as not counted; the fix is `af2fdc2`.
 
 ---
 
@@ -167,6 +184,7 @@ Each of these is recorded with its run folder in [`benchmarks/FINDINGS.md`](benc
 
 - **Sandboxes had internet access.** The RL suite's network test reached `example.com` through Docker's default bridge network. Containers now start with no network and sandboxd is reached through a forwarded Unix socket.
 - **Syncing binaries killed running jobs.** Replacing a binary on PACE's network file system while another node ran it crashed four sessions with SIGBUS. Jobs now run node-local copies, and uploads go to versioned directories behind an atomic symlink.
+- **Killed microVMs leaked memory budget** (A8): a node stopped creating VMs after enough faults, until the backend learned to forget VMs that exit on their own.
 - **A reuse feature that never ran** (A5), because the fallback kept results correct.
 - **Remote claims polled the database** with independent backoff, idling freed sandboxes and serving requests out of order (A7).
 
@@ -191,7 +209,7 @@ Each of these is recorded with its run folder in [`benchmarks/FINDINGS.md`](benc
 
 - **Postgres is the source of truth.** Every state change is a transaction; the scheduler, workers and pool managers are stateless and can be killed at any time.
 - **Scheduling** is weighted fair share across tenants within strict priority tiers (RL above interactive above batch), with per-tenant caps.
-- **Backends:** plain processes (laptop), Docker and rootless Podman (PACE), Kubernetes with gVisor (via a `SandboxPool` controller), and Firecracker (blocked on PACE).
+- **Backends:** plain processes (laptop), Docker and rootless Podman (PACE), Kubernetes with gVisor (via a `SandboxPool` controller), and Firecracker microVMs (PACE).
 - **Eval mode** (`asi-eval`) runs an agent over a benchmark with the RL repo's grader, ported to Go and checked against vectors generated by the RL repo's own code.
 
 ---
