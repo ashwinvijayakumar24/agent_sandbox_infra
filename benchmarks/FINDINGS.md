@@ -161,3 +161,9 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Result:** with reuse, 48.9 / 73.5 / 68.4 / 52.3 executions/s at 16 / 64 / 128 / 256 clients, against LocalSandbox's 34.6 / 54.4 / 55.6 / 57.3 on 24 cores of the same CPU; without reuse 35–41. Every reference solution passed. p99 at 256 clients is 7.6 s against 4.5 s.
 - **Learned:** on the remote path, destroying and recreating a sandbox after every call costs more than the network and database overhead; reuse removes it. And a pool target that counts only idle sandboxes is unbounded for callers with no scheduler in front of them: every resource a client can hold needs a hard cap.
 - **Also:** the RL suite's `test_children_are_killed_with_the_group` checks a sandbox PID on the test machine, which is meaningless across machines and PID namespaces (it failed once with EPERM, passed before by luck). The Go conformance suite now checks grandchild survival from inside the sandbox.
+
+## 2026-12-14: eval-match passes (M5)
+
+- **Run:** [`…0110_m5_eval_match_ba730ba`](runs/2026-12-14T0110_m5_eval_match_ba730ba/) (asi job 17127344, RL job 17128305).
+- **Result:** on 200 held-out problems with Llama 3.2 3B, sampled pass@1 0.486 (asi) against 0.468 (RL repo), greedy 0.420 against 0.435; the paired difference CI contains 0 for sampled pass@1, greedy pass@1 and the valid-protocol rate.
+- **Learned:** the Go port of the episode and grader, checked first against golden vectors from the RL repo's own code, also agrees end to end with a real model. The RL-side failures were the RL repo's keep-alive race, already fixed there (a86c569); the frozen copy moved to that commit after confirming the eval-protocol files are byte-identical.

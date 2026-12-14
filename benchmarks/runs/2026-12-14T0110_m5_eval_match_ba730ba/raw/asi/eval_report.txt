@@ -1,0 +1,10 @@
+run m5-code-eval-id-llama3b-1797227309213419251 (policy, eval_id)
+tasks 1800: scored 1800, ERRORED 0 (excluded), TIMED_OUT 0 (counted as failures), cancelled 0, unfinished 0
+problems 200, samples per problem map[8:200]
+pass@1 (sampled)  0.4863 [0.4469, 0.5238]   95% bootstrap CI, 1000 resamples, seed 0
+pass@1 (greedy)   0.4200 [0.3550, 0.4950]
+pass@k (unbiased) @1=0.4863 @2=0.6777 @3=0.7685 @4=0.8193 @5=0.8504 @6=0.8709 @7=0.8850 @8=0.8950
+valid protocol    0.1762 [0.1537, 0.1988]; pass given valid 0.7447 [0.6866, 0.7963]
+mean reward 0.3967, turns 4.1978, tool calls 1.6639, finish map[context_limit:1 max_turns:601 submit:1198]
+tokens: 7000075 prompt + 1933439 completion; model 8451.5833s; sandbox exec 1094.2470s, held 9479.5465s
+wrote /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/evalmatch_17127344/eval_report.json

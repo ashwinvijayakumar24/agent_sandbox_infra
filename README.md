@@ -16,6 +16,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **A6** | Drop-in sandbox for the RL repo | RL repo's own sandbox test suite **30 passed, 4 skipped** against the remote sandbox; every reference solution passed under load | Earned for correctness |
 | **A7** | Remote sandbox as fast as local | with reuse **49–74 vs 35–56** executions/s at 16–128 clients; **52 vs 57** at 256; without reuse **35–41** | Earned with reuse up to 128 clients; not at 256, and not without reuse |
 | **A8** | Firecracker microVM isolation on PACE | not run | **Blocked** on PACE's acceptable-use answer |
+| **B1** | Eval mode reproduces the RL repo's own eval | pass@1 **0.486 vs 0.468** (sampled), **0.420 vs 0.435** (greedy); paired difference CI contains 0 | Earned (phase 2) |
 
 ---
 
@@ -101,6 +102,19 @@ Without reuse every call destroys its sandbox and the node creates another on th
 Getting a fair number took four fixes, each found by a run that looked wrong: claims that polled instead of queueing, a sandbox image without `Reset`, reuse reservations that grew with client count, and a pool target that ignored sandboxes in use (one node reached 139 sandboxes with a target of 8). The pool manager now has a hard cap, `--max-total`.
 
 *Artifacts: [`…0055_m6_remote_sandbox_aedc032`](benchmarks/runs/2026-12-14T0055_m6_remote_sandbox_aedc032/) (the fair run), [`…0012_m6_remote_sandbox_pytest_55ca3ce`](benchmarks/runs/2026-12-14T0012_m6_remote_sandbox_pytest_55ca3ce/), [`…0020_m6_remote_sandbox_c9b29a4`](benchmarks/runs/2026-12-14T0020_m6_remote_sandbox_c9b29a4/), and the runs before the claim queue ([`…0013_…55ca3ce`](benchmarks/runs/2026-12-14T0013_m6_remote_sandbox_55ca3ce/), 4× overcommitted [`…0007_…7ff4045`](benchmarks/runs/2026-12-14T0007_m6_remote_sandbox_7ff4045/)).*
+
+### B1: eval mode matches the RL repo (phase 2, M5)
+
+`asi-eval` runs the RL repo's coding benchmark with a Go port of its episode and grader. On the RL repo's held-out `eval_id` split (200 problems, Llama 3.2 3B, 8 samples plus one greedy episode per problem), it was compared with the RL repo's own evaluation code run on the same weights:
+
+| | RL repo | asi-eval | asi − RL, paired (95% CI) |
+|---|---|---|---|
+| pass@1, sampled | 0.468 [0.429, 0.504] | 0.486 [0.447, 0.524] | +0.018 [−0.006, +0.040] |
+| pass@1, greedy | 0.435 [0.365, 0.505] | 0.420 [0.355, 0.495] | −0.015 [−0.055, +0.025] |
+
+Sampling randomness is not shared between the two servers, so the claim is statistical agreement, tested with a paired bootstrap over the same problems.
+
+*Artifacts: [`…0110_m5_eval_match_ba730ba`](benchmarks/runs/2026-12-14T0110_m5_eval_match_ba730ba/).*
 
 ### A8: Firecracker — blocked
 

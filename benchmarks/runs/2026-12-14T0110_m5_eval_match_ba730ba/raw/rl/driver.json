@@ -1,0 +1,33 @@
+{
+ "rl_dir": "/storage/project/ps-simpliearn-0/avijayakumar41/asi_rl_frozen",
+ "config": "configs/code_multi.yaml",
+ "model_path": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/models/Llama-3.2-3B-Instruct",
+ "episode_kwargs": {
+  "max_turns": 5,
+  "max_tool_calls": 3,
+  "max_tokens_per_turn": 768,
+  "max_total_tokens": 4096,
+  "per_test_s": 4.0
+ },
+ "eval": {
+  "at_steps": [
+   50,
+   100,
+   150
+  ],
+  "limit": null,
+  "max_tokens": null,
+  "samples": 8,
+  "sample_temperature": 1.0,
+  "canaries": true,
+  "audit_k": 30,
+  "max_groups_inflight": 64,
+  "n_boot": 1000
+ },
+ "n_problems": 200,
+ "server": {
+  "gpu_memory_utilization": 0.85,
+  "max_model_len": 4096,
+  "extra_args": []
+ }
+}

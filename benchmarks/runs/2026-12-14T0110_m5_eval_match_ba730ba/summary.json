@@ -1,0 +1,43 @@
+{
+  "rl_pass1_sampled": {
+    "point": 0.468125,
+    "lo": 0.429359375,
+    "hi": 0.504375
+  },
+  "asi_pass1_sampled": {
+    "point": 0.48625,
+    "lo": 0.446875,
+    "hi": 0.523765625
+  },
+  "rl_pass1_greedy": {
+    "point": 0.435,
+    "lo": 0.365,
+    "hi": 0.505
+  },
+  "asi_pass1_greedy": {
+    "point": 0.42,
+    "lo": 0.355,
+    "hi": 0.495
+  },
+  "diff_pass1_sampled": {
+    "point": 0.018125000000000002,
+    "lo": -0.006249999999999978,
+    "hi": 0.040000000000000036
+  },
+  "diff_pass1_greedy": {
+    "point": -0.015000000000000013,
+    "lo": -0.05499999999999999,
+    "hi": 0.024999999999999967
+  },
+  "diff_valid_rate": {
+    "point": 0.008124999999999993,
+    "lo": -0.008750000000000008,
+    "hi": 0.024375000000000008
+  },
+  "shared_problems": 200,
+  "only_rl": 0,
+  "only_asi": 0,
+  "asi_pass1_inside_rl_ci": true,
+  "diff_ci_contains_zero": true,
+  "verdict": "match: asi's pass@1 is inside the RL repo's CI and the paired difference CI contains 0"
+}

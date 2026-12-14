@@ -1,0 +1,71 @@
+{
+  "run_id": "m5-code-eval-id-llama3b-1797227309213419251",
+  "name": "m5-code-eval-id-llama3b",
+  "model": "policy",
+  "split": "eval_id",
+  "tasks": 1800,
+  "by_state": {
+    "FAILED": 938,
+    "SUCCEEDED": 862
+  },
+  "scored_episodes": 1800,
+  "errored": 0,
+  "timed_out": 0,
+  "cancelled": 0,
+  "unfinished": 0,
+  "problems": 200,
+  "problems_by_scored_samples": {
+    "8": 200
+  },
+  "pass1_sampled": {
+    "point": 0.48625,
+    "lo": 0.446875,
+    "hi": 0.523765625
+  },
+  "pass1_greedy": {
+    "point": 0.42,
+    "lo": 0.355,
+    "hi": 0.495
+  },
+  "pass_at_k_any": {
+    "point": 0.895,
+    "lo": 0.85,
+    "hi": 0.935
+  },
+  "valid_rate": {
+    "point": 0.17625,
+    "lo": 0.15375,
+    "hi": 0.19875
+  },
+  "pass_given_valid": {
+    "point": 0.7446808510638298,
+    "lo": 0.686564701246244,
+    "hi": 0.7962645749417002
+  },
+  "pass_at_k_unbiased": {
+    "1": 0.48625,
+    "2": 0.6776785714285704,
+    "3": 0.7684821428571431,
+    "4": 0.8192857142857142,
+    "5": 0.8504464285714286,
+    "6": 0.8708928571428569,
+    "7": 0.885,
+    "8": 0.895
+  },
+  "pass1_sampled_excluding_timed_out": 0.48625,
+  "mean_reward": 0.3966666666666558,
+  "n_boot": 1000,
+  "bootstrap_seed": 0,
+  "finish_reasons": {
+    "context_limit": 1,
+    "max_turns": 601,
+    "submit": 1198
+  },
+  "mean_turns": 4.197777777777778,
+  "mean_tool_calls": 1.663888888888889,
+  "prompt_tokens": 7000075,
+  "completion_tokens": 1933439,
+  "model_s": 8451.583306168,
+  "sandbox_exec_s": 1094.2470077049995,
+  "sandbox_hold_s": 9479.54646685599
+}
