@@ -1,6 +1,8 @@
 package trace
 
 import (
+	"encoding/json"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -49,5 +51,21 @@ func TestMatches(t *testing.T) {
 	}
 	if a.Matches(Observation{ExitCode: &two, StdoutSHA: "x"}) || a.Matches(Observation{StdoutSHA: "x"}) {
 		t.Fatal("exit code must matter")
+	}
+}
+
+func TestHashVectorsMatchPython(t *testing.T) {
+	b, err := os.ReadFile("../../testdata/hash_vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vs []struct{ Text, Sha string }
+	if err := json.Unmarshal(b, &vs); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range vs {
+		if Hash(v.Text) != v.Sha {
+			t.Errorf("hash mismatch for %q", v.Text)
+		}
 	}
 }

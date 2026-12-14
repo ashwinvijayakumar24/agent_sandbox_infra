@@ -1,0 +1,30 @@
+[
+ {
+  "text": "",
+  "sha": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+ },
+ {
+  "text": "hello\n",
+  "sha": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03"
+ },
+ {
+  "text": "File \"/tmp/asi-run-123/x.py\", line 1",
+  "sha": "528ebec88fb1d31dae3ec234c09855c67a1ac1953fecbb43c567c3360d96dd3e"
+ },
+ {
+  "text": "File \"/private/var/folders/ab/cd_ef/T/asi-run-9/x.py\"",
+  "sha": "486c31a986ec7f4fd9bb45eb2776f8224a24f1d84f569a14b58320be1af734aa"
+ },
+ {
+  "text": "PTS-RESULT 3f2a {\"index\": 0, \"passed\": true}\n",
+  "sha": "49486663304e480a0427b98f9852ca68450f3950e34f9fd315fb47a3cc2bb22a"
+ },
+ {
+  "text": "unicode: héllo ✓\n",
+  "sha": "d144c7ad50cc987cec123bd514270dc0e141b2c81a3121f3838d02c02a13871b"
+ },
+ {
+  "text": "/tmp/a and /tmp/b",
+  "sha": "883926ddd2ef2b5fe4323e4046d5e70be90f0517ff8b547b4dd47055b4e059f8"
+ }
+]
