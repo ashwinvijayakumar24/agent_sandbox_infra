@@ -1,0 +1,17 @@
+{
+  "name": "fc_m4_pace_faults",
+  "traces": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/traces_rl_v2/traces.jsonl.gz",
+  "tasks": 6000,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0.2,
+  "python": "python3",
+  "heartbeat_s": 10,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "reuse_max": 0,
+  "recheck": 8,
+  "arrival_rate_per_s": 0,
+  "note": "PACE session 17158779, 3 sandbox nodes, firecracker, faults=1, reuse_max=0, rate=0/s, cold=0, target=16, capacity=16, pool_flags="
+}

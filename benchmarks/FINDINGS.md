@@ -226,3 +226,9 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Isolation:** a microVM passes the whole conformance suite with all ten protections, including the per-run process limit and write isolation that rootless Podman on PACE cannot give.
 - **Speed:** a VM is ready 0.68 s after launch; the pool's create p50 is 0.73-0.77 s against 0.12-0.34 s for a container. Throughput against Podman on the same 16 cores: -2.6% at latency 0.2 (24,468 vs 25,113 per hour), -15% at latency 0 (63,791 vs 74,994), and equal with reuse at latency 0 (98,873 vs 98,484). Run time inside the VM is no slower than in a container.
 - **Meaning:** the cost of microVM isolation here is boot time only. The warm pool hides it while episodes wait on a model, and reuse removes it. One run per arm.
+
+## 2026-12-14: on Firecracker the warm pool cuts task latency 20%, against 6% on Podman
+
+- **Runs:** [`…1523_fc_arm1_cold_fccc25c`](runs/2026-12-14T1523_fc_arm1_cold_fccc25c/), [`…1530_fc_arm2_warm_21f811e`](runs/2026-12-14T1530_fc_arm2_warm_21f811e/), the A4 pair (8 tasks/s, latency 0.2) on the Firecracker backend.
+- **Result:** queue wait p50 0.68 s cold, 0.03 s warm (24-fold); task latency p50 3.05 s cold, 2.45 s warm (-20%). On Podman the same pair gave 2.47 s and 2.32 s (-6%).
+- **Meaning:** prediction 3's payoff grows with creation cost, as BOTTLENECKS.md said it would. Warm Firecracker is within 6% of warm Podman. One run per arm.

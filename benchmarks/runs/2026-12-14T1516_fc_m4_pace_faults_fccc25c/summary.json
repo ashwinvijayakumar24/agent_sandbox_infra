@@ -1,0 +1,39 @@
+{
+  "run_id": "fc_m4_pace_faults-1797278839571788154",
+  "tasks": 6000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 5999
+  },
+  "wall_s": 532.804109,
+  "trajectories_per_hour": 40540.22789077251,
+  "queue_wait_p50_s": 179.08716,
+  "queue_wait_p99_s": 495.13450614,
+  "run_time_p50_s": 2.2966745,
+  "run_time_p99_s": 5.260072790000003,
+  "task_latency_p50_s": 195.28089649999998,
+  "task_latency_p99_s": 525.4115820000001,
+  "sandbox_create_p50_s": 0.7469740149999999,
+  "retried_tasks": 232,
+  "recovered_tasks": 232,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 11,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 6000,
+    "Results": 6000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 6000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 5,
+    "complete": true
+  }
+}

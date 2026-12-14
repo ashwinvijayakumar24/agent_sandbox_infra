@@ -1,0 +1,4 @@
+1797278857.570254268 killed sandbox (firecracker)
+1797278877.790119058 killed sandbox (firecracker)
+1797278897.905859694 killed worker pid 482716
+1797278938.250622783 losing node: kill -9 pool manager 482715, worker 484778 and all sandboxes

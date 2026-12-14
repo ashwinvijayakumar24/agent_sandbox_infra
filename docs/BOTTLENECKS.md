@@ -13,7 +13,7 @@ acceptable-use question, by the owner's decision (`docs/DECISIONS.md` D7).
 |---|---|
 | 1. Sandbox creation is the first bottleneck, not CPU | **Refuted on PACE at realistic latency**; creation costs 31% at zero latency; Kubernetes part pending |
 | 2. Firecracker beats Kubernetes on creation; gVisor slower on file-heavy work | **Half tested.** Firecracker measured against Podman, not Kubernetes: 0.6 s slower to create, equal with reuse |
-| 3. Warm claims are 10-100× faster than cold starts | **Held** for the claim itself; small end-to-end effect |
+| 3. Warm claims are 10-100× faster than cold starts | **Held** for the claim itself; end-to-end effect 6% on Podman, 20% on Firecracker |
 | 4. Reuse raises throughput substantially | **Mixed**: +3% at latency 0.2, +31% at zero latency, +38-81% on the remote-sandbox path |
 | 5. 2× CPU overcommit is nearly free with real model latency, not at zero | **Held** in both halves |
 
@@ -116,6 +116,15 @@ a hint, not a test.
 So the prediction is right about the mechanism but the payoff depends on how
 expensive creation is. On a backend where creation takes seconds (gVisor pods,
 microVMs without snapshots), the same ratio would matter much more.
+
+**Firecracker confirms it.** The same pair on Firecracker, where a create
+takes about 0.74 s instead of 0.10-0.13 s: queue wait p50 0.68 s cold
+against 0.03 s warm (24-fold), and task latency p50 3.05 s against 2.45 s,
+a 20% cut instead of 6%. Warm Firecracker comes within 6% of warm Podman
+(2.45 s vs 2.32 s): the warm pool hides most of the cost of stronger
+isolation
+([`…1523_fc_arm1_cold`](../benchmarks/runs/2026-12-14T1523_fc_arm1_cold_fccc25c/),
+[`…1530_fc_arm2_warm`](../benchmarks/runs/2026-12-14T1530_fc_arm2_warm_21f811e/)).
 
 ## 4. "Reuse will raise throughput substantially"
 

@@ -1,0 +1,14 @@
+2026-12-14 15:23:38.732 EST [1474893] LOG:  starting PostgreSQL 16.16 on x86_64-conda-linux-gnu, compiled by x86_64-conda-linux-gnu-cc (conda-forge gcc 15.3.0-7) 15.3.0, 64-bit
+2026-12-14 15:23:38.732 EST [1474893] LOG:  listening on IPv4 address "172.27.145.133", port 15432
+2026-12-14 15:23:38.733 EST [1474893] LOG:  listening on Unix socket "/tmp/.s.PGSQL.15432"
+2026-12-14 15:23:38.734 EST [1474898] LOG:  database system was shut down at 2026-12-14 15:23:38 EST
+2026-12-14 15:23:38.738 EST [1474893] LOG:  database system is ready to accept connections
+2026-12-14 15:28:38.811 EST [1474896] LOG:  checkpoint starting: time
+2026-12-14 15:30:10.292 EST [1474893] LOG:  received fast shutdown request
+2026-12-14 15:30:10.293 EST [1474893] LOG:  aborting any active transactions
+2026-12-14 15:30:10.297 EST [1474893] LOG:  background worker "logical replication launcher" (PID 1474901) exited with exit code 1
+2026-12-14 15:30:10.337 EST [1474896] LOG:  checkpoint complete: wrote 7899 buffers (3.0%); 0 WAL file(s) added, 0 removed, 4 recycled; write=91.514 s, sync=0.004 s, total=91.526 s; sync files=376, longest=0.002 s, average=0.001 s; distance=73414 kB, estimate=73414 kB; lsn=0/7028D78, redo lsn=0/5C48A88
+2026-12-14 15:30:10.337 EST [1474896] LOG:  shutting down
+2026-12-14 15:30:10.337 EST [1474896] LOG:  checkpoint starting: shutdown immediate
+2026-12-14 15:30:10.352 EST [1474896] LOG:  checkpoint complete: wrote 1891 buffers (0.7%); 0 WAL file(s) added, 0 removed, 2 recycled; write=0.015 s, sync=0.001 s, total=0.016 s; sync files=33, longest=0.001 s, average=0.001 s; distance=20352 kB, estimate=68107 kB; lsn=0/7028DF0, redo lsn=0/7028DF0
+2026-12-14 15:30:10.377 EST [1474893] LOG:  database system is shut down

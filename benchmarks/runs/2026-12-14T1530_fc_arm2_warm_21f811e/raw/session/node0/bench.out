@@ -1,0 +1,37 @@
+{
+  "run_id": "fc_arm2_warm-1797279821920075293",
+  "tasks": 3000,
+  "by_state": {
+    "SUCCEEDED": 3000
+  },
+  "wall_s": 383.342934,
+  "trajectories_per_hour": 28173.20743937333,
+  "queue_wait_p50_s": 0.027588,
+  "queue_wait_p99_s": 0.05232507,
+  "run_time_p50_s": 2.384487,
+  "run_time_p99_s": 5.349315429999996,
+  "task_latency_p50_s": 2.4459795,
+  "task_latency_p99_s": 5.41584853,
+  "sandbox_create_p50_s": 0.7386423085,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 7,
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 3000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}
+run folder: /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/bench_runs/2026-12-14T1530_fc_arm2_warm_21f811e
+bench_exit=0

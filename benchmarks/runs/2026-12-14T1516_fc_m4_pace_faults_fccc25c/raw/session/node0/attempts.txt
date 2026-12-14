@@ -1,0 +1,49 @@
+    state     |                                                                                        failure                                                                                        | count 
+--------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------
+ COMMITTED    |                                                                                                                                                                                       |  6000
+ LOST         | lease expired                                                                                                                                                                         |   180
+ INFRA_FAILED | sandbox call failed: unavailable: unexpected EOF                                                                                                                                      |     5
+ INFRA_FAILED | sandbox vanished                                                                                                                                                                      |     5
+ LOST         | node agent lost                                                                                                                                                                       |     2
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:44173: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:41251: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:37579: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:44783: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: http2: client conn could not be established                                                                                                         |     1
+ INFRA_FAILED | sandbox call failed: canceled: Post "http://172.27.149.76:43977/asi.sandboxd.v1.DaemonService/Run": read tcp 172.27.149.80:35786->172.27.149.76:43977: read: connection reset by peer |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:34415: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:35171: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:38633: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:43543: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:34479: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:35735: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:45615: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:46753: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:33617: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: http2: client connection force closed via ClientConn.Close                                                                                          |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:35547: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:37733: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:39745: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:37373: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:38689: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:41657: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:44067: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:33425: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:43389: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:35677: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: canceled: Post "http://172.27.149.76:40997/asi.sandboxd.v1.DaemonService/Run": read tcp 172.27.149.76:60378->172.27.149.76:40997: read: connection reset by peer |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:37953: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: canceled: Post "http://172.27.149.80:40959/asi.sandboxd.v1.DaemonService/Run": read tcp 172.27.149.76:59684->172.27.149.80:40959: read: connection reset by peer |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:43645: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:33917: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:35723: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:44227: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:46311: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:39551: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:33471: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:34517: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: canceled: Post "http://172.27.149.76:42051/asi.sandboxd.v1.DaemonService/Run": read tcp 172.27.149.80:47058->172.27.149.76:42051: read: connection reset by peer |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.80:33503: connect: connection refused                                                                                           |     1
+ INFRA_FAILED | sandbox call failed: unavailable: dial tcp 172.27.149.97:36985: connect: connection refused                                                                                           |     1
+(45 rows)
+
