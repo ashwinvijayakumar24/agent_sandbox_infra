@@ -62,3 +62,23 @@ func (s *Store) TaskCounts(ctx context.Context) (map[string]int, error) {
 	}
 	return m, rows.Err()
 }
+
+// PoolDemand is a pool's recent demand, for adaptive sizing.
+type PoolDemand struct {
+	ClaimsPerSec float64
+	Pending      int
+	Agents       int
+}
+
+// PoolDemand measures claims over the last window, pending tasks waiting
+// for the pool, and live agents serving it.
+func (s *Store) PoolDemand(ctx context.Context, pool string, window time.Duration) (PoolDemand, error) {
+	var d PoolDemand
+	var claims int
+	err := s.Pool.QueryRow(ctx, `SELECT
+			(SELECT count(*) FROM sandboxes WHERE pool=$1 AND claimed_at > now() - $2::interval),
+			(SELECT count(*) FROM tasks t JOIN runs r ON r.id=t.run_id WHERE r.pool=$1 AND t.state='PENDING'),
+			(SELECT count(*) FROM agents WHERE pool=$1)`, pool, window.String()).Scan(&claims, &d.Pending, &d.Agents)
+	d.ClaimsPerSec = float64(claims) / window.Seconds()
+	return d, err
+}

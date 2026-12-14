@@ -12,21 +12,22 @@ import (
 
 var (
 	// Scheduler.
-	SchedTicks         = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_sched_ticks_total", Help: "Scheduling ticks run while leader."})
-	SchedTickSeconds   = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "asi_sched_tick_seconds", Help: "Duration of one scheduling tick.", Buckets: prometheus.ExponentialBuckets(0.001, 2, 14)})
-	SchedDecisions     = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_sched_assignments_total", Help: "Tasks assigned to a worker and sandbox."})
+	SchedTicks          = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_sched_ticks_total", Help: "Scheduling ticks run while leader."})
+	SchedTickSeconds    = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "asi_sched_tick_seconds", Help: "Duration of one scheduling tick.", Buckets: prometheus.ExponentialBuckets(0.001, 2, 14)})
+	SchedDecisions      = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_sched_assignments_total", Help: "Tasks assigned to a worker and sandbox."})
+	PoolTarget          = prometheus.NewGauge(prometheus.GaugeOpts{Name: "asi_pool_target", Help: "This pool manager's current warm target (fixed or adaptive)."})
 	SandboxResets       = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "asi_sandbox_resets_total", Help: "In-run reuse resets by outcome (full, partial, failed)."}, []string{"outcome"})
 	SandboxResetSeconds = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "asi_sandbox_reset_seconds", Help: "sandboxd Reset round trip.", Buckets: prometheus.ExponentialBuckets(0.001, 2, 14)})
-	SchedAssignSeconds = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "asi_sched_claim_seconds", Help: "One Assign transaction: claim warm sandboxes and open attempts.", Buckets: prometheus.ExponentialBuckets(0.0005, 2, 14)})
-	SchedNoSandbox     = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_sched_no_warm_sandbox_total", Help: "Decisions dropped because the pool had no warm sandbox."})
-	SchedIsLeader      = prometheus.NewGauge(prometheus.GaugeOpts{Name: "asi_sched_is_leader", Help: "1 while this scheduler holds the leader lock."})
-	SchedLeaderChanges = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_sched_leadership_acquired_total", Help: "Times this scheduler became leader."})
-	ReapExpired        = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_lease_expiries_total", Help: "Attempts whose lease expired."})
-	ReapRequeued       = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_tasks_requeued_total", Help: "Tasks requeued after an infrastructure failure."})
-	ReapErrored        = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_tasks_errored_total", Help: "Tasks that ran out of infrastructure retries."})
-	ReapTimedOut       = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_tasks_timed_out_total", Help: "Tasks over their run's task timeout."})
-	TasksByState       = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "asi_tasks", Help: "Tasks by state (sampled by the scheduler)."}, []string{"state"})
-	WarmSandboxes      = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "asi_warm_sandboxes", Help: "Warm sandboxes by pool (sampled by the scheduler)."}, []string{"pool"})
+	SchedAssignSeconds  = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "asi_sched_claim_seconds", Help: "One Assign transaction: claim warm sandboxes and open attempts.", Buckets: prometheus.ExponentialBuckets(0.0005, 2, 14)})
+	SchedNoSandbox      = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_sched_no_warm_sandbox_total", Help: "Decisions dropped because the pool had no warm sandbox."})
+	SchedIsLeader       = prometheus.NewGauge(prometheus.GaugeOpts{Name: "asi_sched_is_leader", Help: "1 while this scheduler holds the leader lock."})
+	SchedLeaderChanges  = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_sched_leadership_acquired_total", Help: "Times this scheduler became leader."})
+	ReapExpired         = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_lease_expiries_total", Help: "Attempts whose lease expired."})
+	ReapRequeued        = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_tasks_requeued_total", Help: "Tasks requeued after an infrastructure failure."})
+	ReapErrored         = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_tasks_errored_total", Help: "Tasks that ran out of infrastructure retries."})
+	ReapTimedOut        = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_tasks_timed_out_total", Help: "Tasks over their run's task timeout."})
+	TasksByState        = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "asi_tasks", Help: "Tasks by state (sampled by the scheduler)."}, []string{"state"})
+	WarmSandboxes       = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "asi_warm_sandboxes", Help: "Warm sandboxes by pool (sampled by the scheduler)."}, []string{"pool"})
 
 	// Worker.
 	WorkerAttempts     = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "asi_worker_attempts_total", Help: "Attempts finished by a worker, by outcome."}, []string{"outcome"})
@@ -45,7 +46,7 @@ var (
 )
 
 func init() {
-	prometheus.MustRegister(SandboxResets, SandboxResetSeconds, SchedTicks, SchedTickSeconds, SchedAssignSeconds, SchedDecisions, SchedNoSandbox, SchedIsLeader, SchedLeaderChanges,
+	prometheus.MustRegister(PoolTarget, SandboxResets, SandboxResetSeconds, SchedTicks, SchedTickSeconds, SchedAssignSeconds, SchedDecisions, SchedNoSandbox, SchedIsLeader, SchedLeaderChanges,
 		ReapExpired, ReapRequeued, ReapErrored, ReapTimedOut, TasksByState, WarmSandboxes,
 		WorkerAttempts, WorkerInflight, ClaimToStart, SandboxCallSeconds, RejectedCommits, LostLeases,
 		SandboxCreateSeconds, SandboxCreateErrors, SandboxDestroyed, SandboxVanished, PoolSandboxes)

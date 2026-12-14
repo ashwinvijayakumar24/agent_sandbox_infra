@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/backend"
@@ -26,6 +27,9 @@ type Config struct {
 	MaxCreating int           // concurrent creations
 	Interval    time.Duration // control loop period
 	Reconcile   time.Duration // reconciliation period
+	// Auto, when set, replaces the fixed Target with adaptive sizing;
+	// Target is then the starting value.
+	Auto *Sizing
 }
 
 // Manager runs the control loop.
@@ -39,6 +43,8 @@ type Manager struct {
 	inProgress map[string]bool // ids being created or destroyed
 	sem        chan struct{}
 	ops        sync.WaitGroup // background creates and destroys
+	target     atomic.Int64
+	creates    createStats
 }
 
 // New returns a manager.
@@ -52,7 +58,9 @@ func New(s *store.Store, b backend.Backend, cfg Config, log *slog.Logger) *Manag
 	if cfg.Reconcile <= 0 {
 		cfg.Reconcile = 5 * time.Second
 	}
-	return &Manager{S: s, B: b, Cfg: cfg, Log: log, inProgress: map[string]bool{}, sem: make(chan struct{}, cfg.MaxCreating)}
+	m := &Manager{S: s, B: b, Cfg: cfg, Log: log, inProgress: map[string]bool{}, sem: make(chan struct{}, cfg.MaxCreating)}
+	m.target.Store(int64(cfg.Target))
+	return m
 }
 
 func newID() string {
@@ -68,7 +76,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	}
 	tick := time.NewTicker(m.Cfg.Interval)
 	defer tick.Stop()
-	lastHB, lastRec := time.Now(), time.Now()
+	lastHB, lastRec, lastSize := time.Now(), time.Now(), time.Now()
 	for {
 		select {
 		case <-ctx.Done():
@@ -84,6 +92,10 @@ func (m *Manager) Run(ctx context.Context) error {
 		}
 		if err := m.step(ctx); err != nil && ctx.Err() == nil {
 			m.Log.Warn("pool step", "err", err)
+		}
+		if m.Cfg.Auto != nil && time.Since(lastSize) > 2*time.Second {
+			m.resize(ctx)
+			lastSize = time.Now()
 		}
 		if time.Since(lastRec) > m.Cfg.Reconcile {
 			if err := m.reconcile(ctx); err != nil && ctx.Err() == nil {
@@ -134,7 +146,9 @@ func (m *Manager) step(ctx context.Context) error {
 	}
 	// Sandboxes reserved for one run (in-run reuse) cannot serve other runs,
 	// so they do not count toward the pool's free warm target.
-	deficit := m.Cfg.Target - (counts["warm"] - reservedWarm) - counts["creating"]
+	target := int(m.target.Load())
+	metrics.PoolTarget.Set(float64(target))
+	deficit := target - (counts["warm"] - reservedWarm) - counts["creating"]
 	for i := 0; i < deficit; i++ {
 		select {
 		case m.sem <- struct{}{}:
@@ -168,6 +182,7 @@ func (m *Manager) create(id string) {
 		return
 	}
 	metrics.SandboxCreateSeconds.WithLabelValues(m.B.Name()).Observe(el)
+	m.creates.add(el)
 	if err := m.S.MarkWarm(context.Background(), id, ep, el); err != nil {
 		m.Log.Warn("publish sandbox", "id", id, "err", err)
 		_ = m.B.Destroy(context.Background(), id)
@@ -234,6 +249,23 @@ func (m *Manager) reconcile(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// resize applies adaptive sizing from the pool's recent demand.
+func (m *Manager) resize(ctx context.Context) {
+	d, err := m.S.PoolDemand(ctx, m.Cfg.Pool, 30*time.Second)
+	if err != nil {
+		if ctx.Err() == nil {
+			m.Log.Warn("pool demand", "err", err)
+		}
+		return
+	}
+	cur := int(m.target.Load())
+	next := m.Cfg.Auto.Next(cur, d.ClaimsPerSec, d.Agents, m.creates.p90(2*time.Second), d.Pending)
+	if next != cur {
+		m.Log.Info("resize pool", "from", cur, "to", next, "claims_per_s", d.ClaimsPerSec, "agents", d.Agents, "pending", d.Pending)
+		m.target.Store(int64(next))
+	}
 }
 
 // shutdown waits for in-flight creates and destroys, so that no sandbox

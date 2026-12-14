@@ -1,0 +1,27 @@
+{
+  "run_id": "m4_laptop_docker_autosize-1797221435612694000",
+  "tasks": 300,
+  "by_state": {
+    "SUCCEEDED": 300
+  },
+  "wall_s": 62.957579,
+  "trajectories_per_hour": 17154.408049902933,
+  "queue_wait_p50_s": 22.5669585,
+  "queue_wait_p99_s": 54.936178,
+  "run_time_p50_s": 4.2183185000000005,
+  "run_time_p99_s": 12.145794800000001,
+  "task_latency_p50_s": 29.9337925,
+  "task_latency_p99_s": 61.71566796,
+  "sandbox_create_p50_s": 0.7775671664999999,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "integrity": {
+    "Tasks": 300,
+    "Results": 300,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
