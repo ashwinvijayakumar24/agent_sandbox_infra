@@ -13,6 +13,7 @@
 #   srun ... bash scripts/pace/fc_snap_smoke.sh OUTDIR [N]
 set -u
 OUT=$1; N=${2:-8}
+mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)  # absolute: the script cd's into VM directories
 STORE=$ASI_STORE; ASI=$STORE/asi; BIN=$ASI/bin/linux_amd64
 mkdir -p "$OUT"
 W=$(mktemp -d /tmp/asi-fcsnap.XXXXXX)
