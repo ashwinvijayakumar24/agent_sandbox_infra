@@ -18,7 +18,12 @@
 set -u
 STORE=$HOME/ps-simpliearn-0
 ASI=$STORE/asi
-BIN=$ASI/bin/linux_amd64
+# Run node-local copies of the binaries. Project storage is a network file
+# system: replacing a binary there (scripts/pace/sync.sh) while a job on
+# another node runs it makes that process die with SIGBUS, which killed four
+# Checkpoint A sessions on 2026-12-14.
+BIN=/tmp/asi-bin-$SLURM_JOB_ID-${SLURM_NODEID:-0}
+mkdir -p "$BIN" && cp -p $ASI/bin/linux_amd64/* "$BIN/"
 RL=$STORE/asi_rl_frozen
 PY=$STORE/envs/grpo/bin/python
 J=$STORE/asi_runs/evalmatch_$SLURM_JOB_ID
@@ -71,4 +76,4 @@ echo "run id: $RUN" | tee -a "$J/eval_run.out"
 "$PG/pg_dump" -h /tmp -p 15433 -U asi asi | gzip > "$J/db.sql.gz"
 cleanup; trap - EXIT
 "$PG/pg_ctl" -D "$D" -m fast stop
-rm -rf "$D" /tmp/asi-sbx-$SLURM_JOB_ID
+rm -rf "$D" /tmp/asi-sbx-$SLURM_JOB_ID "$BIN"

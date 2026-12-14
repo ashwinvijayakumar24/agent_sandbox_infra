@@ -12,7 +12,12 @@
 set -u
 STORE=$ASI_STORE
 ASI=$STORE/asi
-BIN=$ASI/bin/linux_amd64
+# Run node-local copies of the binaries. Project storage is a network file
+# system: replacing a binary there (scripts/pace/sync.sh) while a job on
+# another node runs it makes that process die with SIGBUS, which killed four
+# Checkpoint A sessions on 2026-12-14.
+BIN=/tmp/asi-bin-$SLURM_JOB_ID-${SLURM_NODEID:-0}
+mkdir -p "$BIN" && cp -p $ASI/bin/linux_amd64/* "$BIN/"
 J=$ASI_JOBDIR
 NODE=$SLURM_NODEID
 IP=$(hostname -I | awk '{print $1}')
@@ -155,3 +160,4 @@ else
   podman rm -af > /dev/null 2>&1
   touch "$J/stopped_$NODE"
 fi
+rm -rf "$BIN"

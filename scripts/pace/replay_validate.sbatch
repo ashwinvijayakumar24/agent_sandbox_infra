@@ -19,7 +19,12 @@ PY=$STORE/envs/grpo/bin/python
 TRACES=${ASI_TRACES:?set ASI_TRACES}
 RUNS=${ASI_RUNS_OUT:-$STORE/asi_runs/replay_runs}
 CONC=${ASI_CONCURRENCY:-12}
-BIN=$PWD/bin/linux_amd64
+# Run node-local copies of the binaries. Project storage is a network file
+# system: replacing a binary there (scripts/pace/sync.sh) while a job on
+# another node runs it makes that process die with SIGBUS, which killed four
+# Checkpoint A sessions on 2026-12-14.
+BIN=/tmp/asi-bin-$SLURM_JOB_ID-${SLURM_NODEID:-0}
+mkdir -p "$BIN" && cp -p $PWD/bin/linux_amd64/* "$BIN/"
 mkdir -p "$RUNS"
 echo "node=$(hostname -s) cpus=$(nproc) python=$($PY -V)"
 
