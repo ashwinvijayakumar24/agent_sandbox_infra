@@ -1,0 +1,35 @@
+{
+  "run_id": "m2_chaos_laptop-1797218699696255000",
+  "tasks": 1000,
+  "by_state": {
+    "SUCCEEDED": 1000
+  },
+  "wall_s": 47.52384,
+  "trajectories_per_hour": 75751.45442792503,
+  "queue_wait_p50_s": 17.497828499999997,
+  "queue_wait_p99_s": 35.735866,
+  "run_time_p50_s": 2.252077,
+  "run_time_p99_s": 5.686341369999999,
+  "task_latency_p50_s": 21.497035500000003,
+  "task_latency_p99_s": 43.51534537,
+  "sandbox_create_p50_s": 0.018248374999999997,
+  "retried_tasks": 100,
+  "recovered_tasks": 100,
+  "observation_mismatches": 0,
+  "integrity": {
+    "Tasks": 1000,
+    "Results": 1000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "extra": {
+    "attempts_failed_infra_or_lost": 121,
+    "attempts_lost": 118,
+    "faults_kill_leader": 1,
+    "faults_kill_poolmgr": 1,
+    "faults_kill_sandbox": 6,
+    "faults_kill_worker": 4
+  }
+}

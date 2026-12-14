@@ -22,3 +22,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Runs:** [conformance](runs/2026-12-13T2112_m1_conformance_e7ed9bb/), [replay on local](runs/2026-12-13T2110_m1_replay_local_e7ed9bb/), [replay on sandboxd in Docker](runs/2026-12-13T2110_m1_replay_sandboxd_e7ed9bb/).
 - **Results:** every portable check passes on all three executors. In Docker, `sandboxd` also enforces memory limits and write isolation (commands run as an unprivileged user). Process limits are not claimed in Docker because its cgroup mount is read-only. Replaying 300 synthetic episodes gave 0 mismatches and 0 errors on both executors. Median sandbox call: 35 ms on the macOS local executor, 6.6 ms inside the Linux container (p99 is the 2 s adversarial timeouts in both).
 - **Learned:** traces recorded on macOS replay identically on Linux. Process creation on macOS is about 5 times slower than in a Linux container, so laptop timings must never be quoted as sandbox overhead; only Linux numbers count.
+
+## 2026-12-13: M2 chaos test, 1,000 tasks under injected faults (laptop)
+
+- **Question:** does the lease, heartbeat, reaper and fencing protocol give exactly one result per task when workers, the scheduler leader, sandboxes and a node agent are killed mid-run?
+- **Run:** [`2026-12-13T2125_m2_chaos_laptop_1601b35`](runs/2026-12-13T2125_m2_chaos_laptop_1601b35/).
+- **Results:** 1,000/1,000 tasks succeeded with 1,000 result rows and 0 duplicates. Faults: 4 worker kills, 1 leader kill, 6 `sandboxd` kills, 1 pool-manager kill. 100 tasks were hit by a fault; all 100 recovered. An earlier unrecorded run of the same test also rejected one stale commit through the fencing check.
+- **Learned:** the M2 "done when" check holds on the laptop. Queue wait dominates task latency here (p50 18 s of 22 s) because 1,000 tasks were submitted at once into 64 worker slots; that is expected for a batch and is not a scheduler cost. The same test now runs in CI at 200 tasks on every push.

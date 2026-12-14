@@ -73,8 +73,9 @@ func main() {
 	}
 	hs := sandboxd.NewHTTPServer(sandboxd.Handler(srv))
 	log.Info("sandboxd ready", "addr", *listen, "capabilities", append(opt.Capabilities(), extra...), "uid_drop", opt.Credential != nil, "cgroup_root", opt.CgroupRoot)
-	// A line on stdout the node agent can wait for without polling.
-	fmt.Println("SANDBOXD_READY")
+	// A line on stdout the node agent can wait for without polling. It carries
+	// the bound address, so callers can listen on port 0.
+	fmt.Printf("SANDBOXD_READY %s\n", boundAddr(*listen, ln))
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
@@ -121,4 +122,14 @@ func hasNetwork() bool {
 		}
 	}
 	return false
+}
+
+func boundAddr(listen string, ln net.Listener) string {
+	switch {
+	case strings.HasPrefix(listen, "tcp://"):
+		return "tcp://" + ln.Addr().String()
+	case strings.HasPrefix(listen, "unix://"):
+		return listen
+	}
+	return listen
 }

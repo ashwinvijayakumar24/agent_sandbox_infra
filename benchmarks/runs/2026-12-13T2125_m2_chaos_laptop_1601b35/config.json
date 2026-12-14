@@ -1,0 +1,18 @@
+{
+  "name": "m2_chaos_laptop",
+  "traces": "/tmp/asi-e2e/chaos.jsonl",
+  "tasks": 1000,
+  "workers": 4,
+  "worker_capacity": 16,
+  "pool_managers": 2,
+  "warm_target_per_manager": 24,
+  "backend": "process",
+  "latency_scale": 0.2,
+  "heartbeat_s": 3,
+  "infra_retries": 8,
+  "kill_worker_every": 10000000000,
+  "kill_leader_at": 20000000000,
+  "kill_sandbox_every": 7000000000,
+  "kill_poolmgr_at": 35000000000,
+  "seed": 1
+}

@@ -607,9 +607,14 @@ func (s *Store) MarkDead(ctx context.Context, id, reason string) error {
 		var task *string
 		var k *int
 		var state string
-		err := tx.QueryRow(ctx, `UPDATE sandboxes SET state='dead', released_at=coalesce(released_at, now())
-			WHERE id=$1 RETURNING task_id, attempt, (SELECT state FROM sandboxes WHERE id=$1)`, id).Scan(&task, &k, &state)
+		err := tx.QueryRow(ctx, `SELECT state, task_id, attempt FROM sandboxes WHERE id=$1 FOR UPDATE`, id).Scan(&state, &task, &k)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // an orphan with no row
+		}
 		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE sandboxes SET state='dead', released_at=coalesce(released_at, now()) WHERE id=$1`, id); err != nil {
 			return err
 		}
 		if state == "claimed" && task != nil && k != nil {

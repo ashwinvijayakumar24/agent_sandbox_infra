@@ -89,9 +89,14 @@ func ParseAddress(addr string) (Dialer, string, error) {
 
 // NewClient returns a DaemonService client for an address.
 func NewClient(addr string) (sandboxdv1connect.DaemonServiceClient, error) {
+	c, _, err := newClient(addr)
+	return c, err
+}
+
+func newClient(addr string) (sandboxdv1connect.DaemonServiceClient, func(), error) {
 	dial, base, err := ParseAddress(addr)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	tr := &http.Transport{
 		DialContext:         func(ctx context.Context, _, _ string) (net.Conn, error) { return dial(ctx) },
@@ -102,5 +107,5 @@ func NewClient(addr string) (sandboxdv1connect.DaemonServiceClient, error) {
 	p.SetUnencryptedHTTP2(true)
 	tr.Protocols = &p
 	hc := &http.Client{Transport: tr}
-	return sandboxdv1connect.NewDaemonServiceClient(hc, base, connect.WithGRPC()), nil
+	return sandboxdv1connect.NewDaemonServiceClient(hc, base, connect.WithGRPC()), tr.CloseIdleConnections, nil
 }

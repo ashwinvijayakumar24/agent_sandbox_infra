@@ -14,18 +14,19 @@ import (
 // Runner adapts a sandboxd client to sandbox.Runner, so anything that runs on
 // the local executor (replay, conformance tests) runs against sandboxd too.
 type Runner struct {
-	C    sandboxdv1connect.DaemonServiceClient
-	once sync.Once
-	caps []string
+	C     sandboxdv1connect.DaemonServiceClient
+	close func()
+	once  sync.Once
+	caps  []string
 }
 
 // NewRunner dials addr lazily.
 func NewRunner(addr string) (*Runner, error) {
-	c, err := NewClient(addr)
+	c, closeIdle, err := newClient(addr)
 	if err != nil {
 		return nil, err
 	}
-	return &Runner{C: c}, nil
+	return &Runner{C: c, close: closeIdle}, nil
 }
 
 // Run sends one request.
@@ -50,5 +51,10 @@ func (r *Runner) Capabilities() []string {
 	return r.caps
 }
 
-// Close is a no-op; connections are pooled by the HTTP transport.
-func (r *Runner) Close() error { return nil }
+// Close drops the runner's idle connections.
+func (r *Runner) Close() error {
+	if r.close != nil {
+		r.close()
+	}
+	return nil
+}

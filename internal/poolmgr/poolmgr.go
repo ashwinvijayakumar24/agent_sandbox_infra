@@ -1,0 +1,231 @@
+// Package poolmgr keeps a node's pool of warm sandboxes at its target size.
+// It is the generic half of a node agent: the backend creates and destroys
+// sandboxes; poolmgr publishes them to Postgres, destroys used ones, and
+// reconciles both directions (PLAN.md section 2.5).
+package poolmgr
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"log/slog"
+	"sync"
+	"time"
+
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/backend"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/metrics"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/store"
+)
+
+// Config sets the pool's shape.
+type Config struct {
+	AgentID     string
+	Pool        string
+	Node        string
+	Target      int           // warm + creating sandboxes to keep
+	MaxCreating int           // concurrent creations
+	Interval    time.Duration // control loop period
+	Reconcile   time.Duration // reconciliation period
+}
+
+// Manager runs the control loop.
+type Manager struct {
+	S   *store.Store
+	B   backend.Backend
+	Cfg Config
+	Log *slog.Logger
+
+	mu         sync.Mutex
+	inProgress map[string]bool // ids being created or destroyed
+	sem        chan struct{}
+}
+
+// New returns a manager.
+func New(s *store.Store, b backend.Backend, cfg Config, log *slog.Logger) *Manager {
+	if cfg.MaxCreating <= 0 {
+		cfg.MaxCreating = 4
+	}
+	if cfg.Interval <= 0 {
+		cfg.Interval = 200 * time.Millisecond
+	}
+	if cfg.Reconcile <= 0 {
+		cfg.Reconcile = 5 * time.Second
+	}
+	return &Manager{S: s, B: b, Cfg: cfg, Log: log, inProgress: map[string]bool{}, sem: make(chan struct{}, cfg.MaxCreating)}
+}
+
+func newID() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return "sb-" + hex.EncodeToString(b)
+}
+
+// Run loops until ctx ends, then destroys this agent's sandboxes.
+func (m *Manager) Run(ctx context.Context) error {
+	if err := m.S.HeartbeatAgent(ctx, m.Cfg.AgentID, m.B.Name(), m.Cfg.Pool, m.Cfg.Node); err != nil {
+		return err
+	}
+	tick := time.NewTicker(m.Cfg.Interval)
+	defer tick.Stop()
+	lastHB, lastRec := time.Now(), time.Now()
+	for {
+		select {
+		case <-ctx.Done():
+			m.shutdown()
+			return nil
+		case <-tick.C:
+		}
+		if time.Since(lastHB) > time.Second {
+			if err := m.S.HeartbeatAgent(ctx, m.Cfg.AgentID, m.B.Name(), m.Cfg.Pool, m.Cfg.Node); err != nil {
+				m.Log.Warn("agent heartbeat", "err", err)
+			}
+			lastHB = time.Now()
+		}
+		if err := m.step(ctx); err != nil && ctx.Err() == nil {
+			m.Log.Warn("pool step", "err", err)
+		}
+		if time.Since(lastRec) > m.Cfg.Reconcile {
+			if err := m.reconcile(ctx); err != nil && ctx.Err() == nil {
+				m.Log.Warn("reconcile", "err", err)
+			}
+			lastRec = time.Now()
+		}
+	}
+}
+
+func (m *Manager) busy(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.inProgress[id]
+}
+
+func (m *Manager) setBusy(id string, v bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if v {
+		m.inProgress[id] = true
+	} else {
+		delete(m.inProgress, id)
+	}
+}
+
+// step destroys drained sandboxes and creates new ones up to the target.
+func (m *Manager) step(ctx context.Context) error {
+	rows, err := m.S.AgentSandboxes(ctx, m.Cfg.AgentID)
+	if err != nil {
+		return err
+	}
+	counts := map[string]int{}
+	for _, r := range rows {
+		counts[r.State]++
+		if r.State == "draining" && !m.busy(r.ID) {
+			m.setBusy(r.ID, true)
+			go m.destroy(r.ID, "drained")
+		}
+	}
+	for _, st := range []string{"creating", "warm", "claimed", "draining"} {
+		metrics.PoolSandboxes.WithLabelValues(st).Set(float64(counts[st]))
+	}
+	deficit := m.Cfg.Target - counts["warm"] - counts["creating"]
+	for i := 0; i < deficit; i++ {
+		select {
+		case m.sem <- struct{}{}:
+		default:
+			return nil // MaxCreating in flight
+		}
+		id := newID()
+		if err := m.S.InsertSandbox(ctx, id, m.Cfg.AgentID, m.B.Name(), m.Cfg.Pool, m.Cfg.Node); err != nil {
+			<-m.sem
+			return err
+		}
+		m.setBusy(id, true)
+		go m.create(id)
+	}
+	return nil
+}
+
+func (m *Manager) create(id string) {
+	defer func() { <-m.sem; m.setBusy(id, false) }()
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	start := time.Now()
+	ep, err := m.B.Create(ctx, id)
+	el := time.Since(start).Seconds()
+	if err != nil {
+		metrics.SandboxCreateErrors.WithLabelValues(m.B.Name()).Inc()
+		m.Log.Warn("create sandbox", "id", id, "err", err)
+		_ = m.S.MarkDead(context.Background(), id, "create failed")
+		return
+	}
+	metrics.SandboxCreateSeconds.WithLabelValues(m.B.Name()).Observe(el)
+	if err := m.S.MarkWarm(context.Background(), id, ep, el); err != nil {
+		m.Log.Warn("publish sandbox", "id", id, "err", err)
+		_ = m.B.Destroy(context.Background(), id)
+		_ = m.S.MarkDead(context.Background(), id, "publish failed")
+	}
+}
+
+func (m *Manager) destroy(id, why string) {
+	defer m.setBusy(id, false)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if err := m.B.Destroy(ctx, id); err != nil {
+		m.Log.Warn("destroy sandbox", "id", id, "err", err)
+	}
+	metrics.SandboxDestroyed.WithLabelValues(m.B.Name()).Inc()
+	if err := m.S.MarkDead(ctx, id, why); err != nil {
+		m.Log.Warn("mark dead", "id", id, "err", err)
+	}
+}
+
+// reconcile compares rows with what actually exists: a row whose sandbox is
+// gone is marked dead (failing any attempt using it); a sandbox with no live
+// row is destroyed.
+func (m *Manager) reconcile(ctx context.Context) error {
+	live, err := m.B.List(ctx)
+	if err != nil {
+		return err
+	}
+	exists := map[string]bool{}
+	for _, id := range live {
+		exists[id] = true
+	}
+	rows, err := m.S.AgentSandboxes(ctx, m.Cfg.AgentID)
+	if err != nil {
+		return err
+	}
+	known := map[string]bool{}
+	for _, r := range rows {
+		known[r.ID] = true
+		if (r.State == "warm" || r.State == "claimed") && !exists[r.ID] && !m.busy(r.ID) {
+			metrics.SandboxVanished.WithLabelValues(m.B.Name()).Inc()
+			m.Log.Warn("sandbox vanished", "id", r.ID, "state", r.State)
+			if err := m.S.MarkDead(ctx, r.ID, "sandbox vanished"); err != nil {
+				return err
+			}
+		}
+	}
+	for _, id := range live {
+		if !known[id] && !m.busy(id) {
+			m.setBusy(id, true)
+			go m.destroy(id, "orphan")
+		}
+	}
+	return nil
+}
+
+func (m *Manager) shutdown() {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	ids, _ := m.B.List(ctx)
+	var wg sync.WaitGroup
+	for _, id := range ids {
+		wg.Add(1)
+		go func(id string) {
+			defer wg.Done()
+			_ = m.B.Destroy(ctx, id)
+			_ = m.S.MarkDead(ctx, id, "agent shutdown")
+		}(id)
+	}
+	wg.Wait()
+}

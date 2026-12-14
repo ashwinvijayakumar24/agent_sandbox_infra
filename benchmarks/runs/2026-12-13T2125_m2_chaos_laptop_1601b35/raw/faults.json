@@ -1,0 +1,62 @@
+[
+ {
+  "t_s": 7.052733166,
+  "kind": "kill_sandbox",
+  "target": "pid 60495"
+ },
+ {
+  "t_s": 10.000172166,
+  "kind": "kill_worker",
+  "target": "asi-worker#0"
+ },
+ {
+  "t_s": 14.045909666,
+  "kind": "kill_sandbox",
+  "target": "pid 60906"
+ },
+ {
+  "t_s": 20.000200958,
+  "kind": "kill_worker",
+  "target": "asi-worker#3"
+ },
+ {
+  "t_s": 20.002635041,
+  "kind": "kill_leader",
+  "target": "asi-scheduler#0"
+ },
+ {
+  "t_s": 21.0500225,
+  "kind": "kill_sandbox",
+  "target": "pid 61488"
+ },
+ {
+  "t_s": 28.042582666,
+  "kind": "kill_sandbox",
+  "target": "pid 61983"
+ },
+ {
+  "t_s": 30.000809208,
+  "kind": "kill_worker",
+  "target": "asi-worker#3"
+ },
+ {
+  "t_s": 35.000797291,
+  "kind": "kill_poolmgr",
+  "target": "asi-poolmgr#0"
+ },
+ {
+  "t_s": 35.044067041,
+  "kind": "kill_sandbox",
+  "target": "pid 62229"
+ },
+ {
+  "t_s": 40.00033575,
+  "kind": "kill_worker",
+  "target": "asi-worker#0"
+ },
+ {
+  "t_s": 42.030853583,
+  "kind": "kill_sandbox",
+  "target": "pid 62619"
+ }
+]

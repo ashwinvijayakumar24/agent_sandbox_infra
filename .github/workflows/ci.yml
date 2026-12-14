@@ -5,6 +5,18 @@ on:
 jobs:
   go:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: asi
+          POSTGRES_PASSWORD: asi
+          POSTGRES_DB: asi
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U asi" --health-interval 2s --health-timeout 2s --health-retries 20
+    env:
+      ASI_TEST_DSN: postgres://asi:asi@localhost:5432/asi?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -23,6 +35,13 @@ jobs:
           go build -o bin/ ./cmd/...
           ./bin/asi-tracegen -n 60 -out /tmp/synth.jsonl
           ./bin/asi-replay --traces /tmp/synth.jsonl --concurrency 4 --runs ""
+      - name: chaos test (200 tasks, process backend)
+        run: |
+          PGPASSWORD=asi psql -h localhost -U asi -d asi -c "CREATE DATABASE chaos"
+          ./bin/asi-tracegen -n 100 -seed 11 -out /tmp/chaos.jsonl
+          ASI_DSN="postgres://asi:asi@localhost:5432/chaos?sslmode=disable" ./bin/asi-chaos --traces /tmp/chaos.jsonl \
+            --tasks 200 --workers 3 --capacity 8 --poolmgrs 2 --target 12 --kill-worker-every 5s --kill-leader-at 8s \
+            --kill-sandbox-every 4s --kill-poolmgr-at 12s --runs "" --timeout 10m
   python:
     runs-on: ubuntu-latest
     steps:

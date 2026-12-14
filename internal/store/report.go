@@ -1,0 +1,45 @@
+package store
+
+import (
+	"context"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+// TaskTiming is one task's timeline, for benchmark reports.
+type TaskTiming struct {
+	TaskID        string
+	State         string
+	Created       time.Time
+	FirstAssigned *time.Time
+	LastStarted   *time.Time
+	ResultAt      *time.Time
+	Attempts      int
+	InfraFailures int
+	Output        []byte
+	Timings       []byte
+	SandboxCreate *float64
+}
+
+// RunTimings returns every task's timeline for a run.
+func (s *Store) RunTimings(ctx context.Context, runID string) ([]TaskTiming, error) {
+	rows, err := s.Pool.Query(ctx, `
+		SELECT t.id, t.state, t.created_at,
+		       (SELECT min(assigned_at) FROM attempts a WHERE a.task_id=t.id),
+		       (SELECT max(started_at) FROM attempts a WHERE a.task_id=t.id),
+		       r.created_at, t.current_attempt, t.infra_failures, r.output,
+		       (SELECT timings FROM attempts a WHERE a.task_id=t.id AND a.attempt=r.attempt),
+		       (SELECT s.create_s FROM attempts a JOIN sandboxes s ON s.id=a.sandbox_id WHERE a.task_id=t.id AND a.attempt=r.attempt)
+		FROM tasks t LEFT JOIN results r ON r.task_id=t.id
+		WHERE t.run_id=$1 ORDER BY t.idx`, runID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (TaskTiming, error) {
+		var x TaskTiming
+		err := r.Scan(&x.TaskID, &x.State, &x.Created, &x.FirstAssigned, &x.LastStarted, &x.ResultAt,
+			&x.Attempts, &x.InfraFailures, &x.Output, &x.Timings, &x.SandboxCreate)
+		return x, err
+	})
+}
