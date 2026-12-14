@@ -112,3 +112,14 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`2026-12-13T2303_m7_fairness_laptop_process_03190ab`](runs/2026-12-13T2303_m7_fairness_laptop_process_03190ab/) (10 minutes, 24 slots).
 - **Results:** share ratio 1.972 (1.4% from 2:1; every 30 s window within 5%); capped tenant peaked at exactly its cap of 4; RL p99 queue wait 0.83 s across 976 tasks, while batch tasks waited a median of 314 s.
 - **Learned:** strict priority tiers plus weighted fair share inside a tier meet all three targets. Whether the warm reserve is needed was not tested: this run used `--reserve-warm 4` throughout, and a run without it is a follow-up.
+
+## 2026-12-14: RemoteSandbox on PACE, and a claim-path flaw (M6)
+
+- **Runs:** [`…0007_m6_remote_sandbox_7ff4045`](runs/2026-12-14T0007_m6_remote_sandbox_7ff4045/) (4× overcommitted), [`…0013_m6_remote_sandbox_55ca3ce`](runs/2026-12-14T0013_m6_remote_sandbox_55ca3ce/) (1×), [`…0012_m6_remote_sandbox_pytest_55ca3ce`](runs/2026-12-14T0012_m6_remote_sandbox_pytest_55ca3ce/) (test suite).
+- **Results:** the RL repo's own sandbox test suite passes against RemoteSandbox on PACE (30 passed, 4 skipped, with the network tests running). Under the RL repo's M5 benchmark every reference solution passed at every load. At 1×, execution time matched LocalSandbox, but throughput was 43 against 57 executions per second and p99 latency 12.4 s against 4.5 s at 256 clients.
+- **Learned:** the gap came from `RunOnce` claims polling Postgres with independent backoff: freed sandboxes idled and requests were not served in order. A FIFO dispatcher per pool replaces it. The 4× run also showed the overcommit effect directly: in-sandbox p99 rose from 0.6 s to 2.3 s.
+
+## 2026-12-14: replacing binaries on PACE storage killed four running sessions
+
+- **What happened:** four Checkpoint A sessions (cold, warm, reuse, 1× overcommit) died at 00:14 with SIGBUS in the Go runtime, at the moment new binaries were synced to project storage.
+- **Learned:** PACE project storage is a network file system; replacing a file that a process on another node is executing invalidates its pages. Jobs now run node-local copies of the binaries, and `sync.sh` uploads each build to its own release directory behind an atomically switched symlink, never overwriting a file. The four arms were resubmitted.
