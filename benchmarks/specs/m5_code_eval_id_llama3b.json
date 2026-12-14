@@ -1,0 +1,36 @@
+{
+  "name": "m5-code-eval-id-llama3b",
+  "tenant": "ashwin",
+  "kind": "eval",
+  "benchmark": {
+    "source": "jsonl://../rl-post-training-systems/data/code/eval_id.jsonl",
+    "sha256": "078d92f717de58444c96b63efaf7596c03e87c7c808e2671deda722e234ad44e",
+    "split": "eval_id",
+    "split_index": 0,
+    "sample": {"n": 0},
+    "repeats": 8,
+    "greedy": true,
+    "seed": 0,
+    "n_boot": 1000
+  },
+  "agent": {
+    "type": "code_llm",
+    "model": {
+      "base_url": "http://GPU_NODE:8000/v1",
+      "name": "policy",
+      "temperature": 1.0,
+      "top_p": 1.0,
+      "max_tokens_per_turn": 768,
+      "max_total_tokens": 4096
+    },
+    "max_tool_calls": 3,
+    "max_turns": 5,
+    "per_test_s": 4.0,
+    "python": "python3"
+  },
+  "sandbox": {"pool": "default"},
+  "verifier": {"type": "hidden_tests"},
+  "timeouts": {"task_s": 1800, "heartbeat_s": 15},
+  "retries": {"infra": 3},
+  "quotas": {"max_concurrent": 48}
+}
