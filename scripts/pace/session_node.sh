@@ -109,6 +109,8 @@ else
   while [ ! -e "$J/done" ]; do
     sleep 1
     for f in "$J"/fault_${NODE}_*; do
+      # Handled faults are renamed to *.done; never act on one twice.
+      case "$f" in *.done) continue ;; esac
       [ -e "$f" ] || continue
       case "$f" in
         *_worker_*) kill -9 "$WK"; fault "killed worker pid $WK"; sleep 1; start_worker ;;

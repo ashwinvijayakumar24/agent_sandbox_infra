@@ -97,8 +97,14 @@ func (c *Container) Create(ctx context.Context, id string) (string, error) {
 			_ = c.Destroy(context.Background(), id)
 			return "", err
 		}
-		// "127.0.0.1:49153" (possibly several lines for IPv4 and IPv6).
-		ep = "tcp://" + strings.Fields(port)[0]
+		// "127.0.0.1:49153" (possibly several lines for IPv4 and IPv6). Empty
+		// if the container already exited (for example killed at start).
+		f := strings.Fields(port)
+		if len(f) == 0 {
+			_ = c.Destroy(context.Background(), id)
+			return "", fmt.Errorf("%s port: no published port for asi-%s (container exited?)", c.CLI, id)
+		}
+		ep = "tcp://" + f[0]
 	}
 	hctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
