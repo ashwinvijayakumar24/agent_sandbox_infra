@@ -1,0 +1,34 @@
+{
+  "measured_s": 600,
+  "slot_seconds": {
+    "fair-a": 14512.342444975042,
+    "fair-b": 7296.415717000008,
+    "fair-capped": 2316.9780680000013,
+    "fair-rl": 4181.4610569749975
+  },
+  "ratio_a_to_b": 1.9889686947472796,
+  "target_ratio": 2,
+  "ratio_relative_error": 0.0055156526263602235,
+  "fraction_of_windows_within_5pct": 1,
+  "capped_tenant_peak": 4,
+  "capped_tenant_cap": 4,
+  "rl_tasks_assigned": 976,
+  "rl_queue_wait_p50_s": 0.27108849999999995,
+  "rl_queue_wait_p99_s": 1.14717925,
+  "rl_queue_wait_max_s": 105.970201,
+  "batch_a_queue_wait_p50_s": 420.9346205,
+  "shares_pass": true,
+  "quota_pass": true,
+  "priority_pass": true,
+  "batch_run_ids": {
+    "fair-a": "m7_fairness_pace_noreserve-a-1797230700804863265",
+    "fair-b": "m7_fairness_pace_noreserve-b-1797230782049246592",
+    "fair-capped": "m7_fairness_pace_noreserve-capped-1797230863419861957"
+  },
+  "rl_runs": 122,
+  "pending_at_end": {
+    "fair-a": 42764,
+    "fair-b": 47093,
+    "fair-capped": 49005
+  }
+}

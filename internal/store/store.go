@@ -213,34 +213,79 @@ func (s *Store) GetRun(ctx context.Context, id string) (RunStatus, error) {
 
 // CancelRun cancels every non-terminal task of a run. Running attempts find
 // out at their next heartbeat (the fencing check fails) and stop.
+//
+// It works in short chunks, each its own transaction, and skips task rows
+// another transaction holds (a worker committing). One transaction over the
+// whole run held every task row and the run row (its result cursor) until it
+// finished: on PACE, cancelling 3 runs of ~47,000 pending tasks blocked every
+// worker commit for ~100 s, so no slot freed and an RL burst waited 106 s.
+// The run is marked CANCELLED in the chunk that finds nothing left to cancel.
 func (s *Store) CancelRun(ctx context.Context, id string) error {
-	return s.tx(ctx, func(tx pgx.Tx) error {
-		rows, err := tx.Query(ctx, `UPDATE tasks SET state='CANCELLED', updated_at=now()
-			WHERE run_id=$1 AND state IN ('PENDING','ASSIGNED','RUNNING') RETURNING id, current_attempt`, id)
+	const chunk = 1000
+	for {
+		var n, left int
+		err := s.tx(ctx, func(tx pgx.Tx) error {
+			rows, err := tx.Query(ctx, `WITH c AS (
+					SELECT id FROM tasks WHERE run_id=$1 AND state IN ('PENDING','ASSIGNED','RUNNING')
+					ORDER BY id LIMIT $2 FOR UPDATE SKIP LOCKED)
+				UPDATE tasks t SET state='CANCELLED', updated_at=now() FROM c WHERE t.id=c.id
+				RETURNING t.id, t.current_attempt`, id, chunk)
+			if err != nil {
+				return err
+			}
+			var ids []string
+			var atts []int32
+			for rows.Next() {
+				var tid string
+				var a int32
+				if err := rows.Scan(&tid, &a); err != nil {
+					return err
+				}
+				ids, atts = append(ids, tid), append(atts, a)
+			}
+			rows.Close()
+			if err := rows.Err(); err != nil {
+				return err
+			}
+			n = len(ids)
+			if n > 0 {
+				// One cursor allocation for the chunk, under the run-row
+				// lock, so a streaming reader still never sees a gap.
+				var last int64
+				if err := tx.QueryRow(ctx, `UPDATE runs SET next_seq = next_seq + $2 WHERE id=$1 RETURNING next_seq`,
+					id, n).Scan(&last); err != nil {
+					return err
+				}
+				_, err := tx.Exec(ctx, `INSERT INTO results (task_id, run_id, seq, attempt, state, score, output)
+					SELECT u.tid, $1, $2::bigint + u.ord, u.att, $5, NULL, NULL
+					FROM unnest($3::text[], $4::int[]) WITH ORDINALITY AS u(tid, att, ord)`,
+					id, last-int64(n), ids, atts, Cancelled)
+				return err
+			}
+			if err := tx.QueryRow(ctx, `SELECT count(*) FROM tasks WHERE run_id=$1 AND state IN ('PENDING','ASSIGNED','RUNNING')`,
+				id).Scan(&left); err != nil {
+				return err
+			}
+			if left == 0 {
+				_, err := tx.Exec(ctx, `UPDATE runs SET status='CANCELLED', finished_at=now() WHERE id=$1`, id)
+				return err
+			}
+			return nil
+		})
 		if err != nil {
 			return err
 		}
-		type ta struct {
-			id string
-			a  int
+		if n == 0 && left == 0 {
+			return nil
 		}
-		var tas []ta
-		for rows.Next() {
-			var t ta
-			if err := rows.Scan(&t.id, &t.a); err != nil {
-				return err
-			}
-			tas = append(tas, t)
-		}
-		rows.Close()
-		for _, t := range tas {
-			if err := insertResult(ctx, tx, id, t.id, t.a, Cancelled, nil, nil); err != nil {
-				return err
+		if n == 0 { // only rows another transaction holds are left
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(20 * time.Millisecond):
 			}
 		}
-		_, err = tx.Exec(ctx, `UPDATE runs SET status='CANCELLED', finished_at=now() WHERE id=$1`, id)
-		return err
-	})
+	}
 }
 
 // insertResult allocates the run's next cursor value and inserts the result.

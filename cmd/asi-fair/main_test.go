@@ -15,7 +15,7 @@ func TestScrapePeaksKeepsTheHighestValue(t *testing.T) {
 	var n atomic.Int64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		v := []int{2, 4, 3}[n.Add(1)%3] // the value moves; the peak must stick at 4
-		fmt.Fprintf(w, "# HELP asi_tenant_active x\nasi_tenant_active{tenant=\"fair-capped\"} %d\nasi_tenant_active{tenant=\"fair-a\"} 30\nasi_tenant_cap{tenant=\"fair-capped\"} 4\n", v)
+		_, _ = fmt.Fprintf(w, "# HELP asi_tenant_active x\nasi_tenant_active{tenant=\"fair-capped\"} %d\nasi_tenant_active{tenant=\"fair-a\"} 30\nasi_tenant_cap{tenant=\"fair-capped\"} 4\n", v)
 	}))
 	defer srv.Close()
 	peak := map[string]float64{}

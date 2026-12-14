@@ -240,6 +240,98 @@ func TestCancel(t *testing.T) {
 	}
 }
 
+// Cancelling a large run must not hold its rows for the whole cancel: a
+// worker committing a running task of that run waits at most one chunk.
+// Before chunking, one transaction held every task row and the run's cursor
+// row until it finished; on PACE, cancelling ~47,000-task runs blocked all
+// commits for ~100 s, so no slot freed and an RL burst waited 106 s.
+func TestCancelLargeRunDoesNotBlockCommits(t *testing.T) {
+	s, _ := testStore(t)
+	ctx := context.Background()
+	const n = 20000
+	mkRun(t, s, "big", n, 3, 30)
+	warm(t, s, 1)
+	ws := assignAll(t, s, "w")
+	if len(ws) != 1 {
+		t.Fatalf("assigned %d", len(ws))
+	}
+	if err := s.StartAttempt(ctx, ws[0]); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	t0 := time.Now()
+	go func() { done <- s.CancelRun(ctx, "big") }()
+	time.Sleep(100 * time.Millisecond)
+	// The running task commits while the cancel is in progress. The cancel
+	// may already have reached it (then the commit is fenced); either way
+	// the call must return promptly.
+	c0 := time.Now()
+	one := 1.0
+	if _, err := s.Commit(ctx, ws[0].TaskID, ws[0].Attempt, Succeeded, &one, []byte(`{}`), nil); err != nil && !errors.Is(err, ErrFenced) {
+		t.Fatal(err)
+	}
+	if d := time.Since(c0); d > time.Second {
+		t.Fatalf("commit waited %v for the cancel", d)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("cancel of %d tasks took %v", n, time.Since(t0))
+	in, err := s.CheckRun(ctx, "big")
+	if err != nil || in.Results != n || in.NonTerminal != 0 || in.DuplicateResult != 0 {
+		t.Fatalf("integrity %+v %v", in, err)
+	}
+	// Cursor values are exactly 1..n: no gap, no duplicate.
+	var lo, hi, cnt int64
+	if err := s.Pool.QueryRow(ctx, `SELECT min(seq), max(seq), count(DISTINCT seq) FROM results WHERE run_id='big'`).
+		Scan(&lo, &hi, &cnt); err != nil || lo != 1 || hi != n || cnt != n {
+		t.Fatalf("seq %d..%d distinct %d (%v)", lo, hi, cnt, err)
+	}
+	if st, _ := s.GetRun(ctx, "big"); st.Status != "CANCELLED" {
+		t.Fatalf("run status %q", st.Status)
+	}
+}
+
+// A task row held by another transaction (a worker mid-commit) is skipped,
+// not waited on, and the run is marked CANCELLED only once it is done.
+func TestCancelSkipsHeldRows(t *testing.T) {
+	s, _ := testStore(t)
+	ctx := context.Background()
+	mkRun(t, s, "r", 50, 3, 30)
+	held, err := s.Pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Rollback(ctx) }()
+	var tid string
+	if err := held.QueryRow(ctx, `SELECT id FROM tasks WHERE run_id='r' ORDER BY id LIMIT 1 FOR UPDATE`).Scan(&tid); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.CancelRun(ctx, "r") }()
+	time.Sleep(300 * time.Millisecond)
+	select {
+	case err := <-done:
+		t.Fatalf("cancel finished (%v) while a task row was held", err)
+	default:
+	}
+	var cancelled int
+	_ = s.Pool.QueryRow(ctx, `SELECT count(*) FROM tasks WHERE run_id='r' AND state='CANCELLED'`).Scan(&cancelled)
+	if cancelled != 49 {
+		t.Fatalf("%d tasks cancelled while one was held, want 49", cancelled)
+	}
+	if st, _ := s.GetRun(ctx, "r"); st.Status == "CANCELLED" {
+		t.Fatal("run marked CANCELLED with a task still live")
+	}
+	_ = held.Rollback(ctx)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if in, _ := s.CheckRun(ctx, "r"); in.Results != 50 || in.NonTerminal != 0 {
+		t.Fatalf("integrity %+v", in)
+	}
+}
+
 func TestLeaderElection(t *testing.T) {
 	_, dsn := testStore(t)
 	ctx := context.Background()
