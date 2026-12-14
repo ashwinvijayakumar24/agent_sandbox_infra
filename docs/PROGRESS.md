@@ -29,3 +29,7 @@ A dated log of what was done in each working session. Newest entries at the bott
 - M5: eval-match passed on PACE: sampled pass@1 0.486 (asi) vs 0.468 (RL repo), paired difference CI contains 0. The frozen RL checkout moved to a86c569 for the RL repo's keep-alive fix (eval-protocol files byte-identical).
 - M7: PACE fairness run passed (ratio 1.989 for 2:1, capped tenant peak 4, RL p99 0.93 s). The scheduler now exports per-tenant active counts and caps as metrics, and `asi-fair --scrape` checks the quota from them.
 - CI: three timing-dependent tests fixed; the leader lock is now keyed by schema.
+- M6 check 6.3 / Checkpoint B: the RL trainer ran 20 GRPO steps through `RemoteSandbox` with no RL-repo change (13,603 sandbox calls, 0 errors; training 405 s vs 626 s with the local sandbox). The first attempt hung in the trainer's step-10 resume checkpoint in both arms (an RL-trainer issue); the rerun disabled periodic checkpoints. All 11 Checkpoint B checks pass; tagged `checkpoint-b`. B2 no longer blocks anything.
+- M9 (the parts that need neither AWS nor Firecracker): `docs/DESIGN.md` (plan 2.4-2.6 as built) and `docs/BOTTLENECKS.md` (PACE half of the predictions). Zero-latency arms on PACE: 2× overcommit +0.6%, reuse +31%.
+- Reset now kills stray processes on Kubernetes (`sandboxd --pod-pid-namespace`), verified on kind under gVisor and runc.
+- Still blocked: Firecracker on PACE (B1, acceptable-use answer) and the AWS run (B3, credentials); `v1.0` waits for B3.
