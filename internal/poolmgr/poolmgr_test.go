@@ -77,6 +77,8 @@ func openStore(t *testing.T) *store.Store {
 func TestReconcileNoFalseVanish(t *testing.T) {
 	s := openStore(t)
 	fb := &fakeBackend{live: map[string]bool{}, listDelay: 50 * time.Millisecond}
+	// The counter is process-wide: measure changes from here (go test -count=N).
+	base := testutil.ToFloat64(metrics.SandboxVanished.WithLabelValues("fake"))
 	m := New(s, fb, Config{AgentID: "ag", Pool: "p", Node: "n", Target: 10, MaxCreating: 10,
 		Interval: 5 * time.Millisecond, Reconcile: 10 * time.Millisecond}, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	ctx, cancel := context.WithCancel(context.Background())
@@ -88,14 +90,20 @@ func TestReconcileNoFalseVanish(t *testing.T) {
 		_, _ = s.Pool.Exec(ctx, `UPDATE sandboxes SET state='draining' WHERE id IN (SELECT id FROM sandboxes WHERE state='warm' LIMIT 2)`)
 		time.Sleep(20 * time.Millisecond)
 	}
-	churnVanished := testutil.ToFloat64(metrics.SandboxVanished.WithLabelValues("fake"))
+	churnVanished := testutil.ToFloat64(metrics.SandboxVanished.WithLabelValues("fake")) - base
 	// Now make one warm sandbox really vanish.
 	var victim string
 	_ = s.Pool.QueryRow(ctx, `SELECT id FROM sandboxes WHERE state='warm' LIMIT 1`).Scan(&victim)
 	_ = fb.Destroy(ctx, victim)
-	time.Sleep(300 * time.Millisecond)
+	// Wait for reconciliation to notice, with room for slow CI machines (a
+	// fixed 300 ms sleep failed there).
 	var st string
-	_ = s.Pool.QueryRow(ctx, `SELECT state FROM sandboxes WHERE id=$1`, victim).Scan(&st)
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		_ = s.Pool.QueryRow(ctx, `SELECT state FROM sandboxes WHERE id=$1`, victim).Scan(&st)
+		if st == "dead" {
+			break
+		}
+	}
 	cancel()
 	<-done
 	if st != "dead" {
@@ -104,7 +112,7 @@ func TestReconcileNoFalseVanish(t *testing.T) {
 	if churnVanished != 0 {
 		t.Fatalf("%v healthy sandboxes were declared vanished during churn", churnVanished)
 	}
-	if got := testutil.ToFloat64(metrics.SandboxVanished.WithLabelValues("fake")); got != 1 {
+	if got := testutil.ToFloat64(metrics.SandboxVanished.WithLabelValues("fake")) - base; got != 1 {
 		t.Fatalf("vanished counter %v after one real loss, want 1", got)
 	}
 }

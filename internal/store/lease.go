@@ -19,7 +19,12 @@ type Leader struct {
 	conn *pgx.Conn
 }
 
-const leaderLockKey = 7710002
+// leaderLockClass is the first half of the leader lock's two-part key; the
+// second half is a hash of the connection's schema. Advisory locks are
+// database-wide, so a single constant key would make control planes in
+// different schemas of one database (and parallel tests, which each use a
+// schema) block each other's elections.
+const leaderLockClass = 7710002
 
 // TryLead attempts to become leader. It returns nil, nil if another
 // scheduler holds the lock.
@@ -29,7 +34,7 @@ func TryLead(ctx context.Context, dsn string) (*Leader, error) {
 		return nil, err
 	}
 	var ok bool
-	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1)`, leaderLockKey).Scan(&ok); err != nil {
+	if err := conn.QueryRow(ctx, `SELECT pg_try_advisory_lock($1::int4, hashtext(current_schema()))`, leaderLockClass).Scan(&ok); err != nil {
 		_ = conn.Close(ctx)
 		return nil, err
 	}

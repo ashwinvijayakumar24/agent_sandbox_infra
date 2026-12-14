@@ -105,6 +105,11 @@ func (b *Backend) Create(ctx context.Context, id string) (string, error) {
 	for {
 		pod, err := b.claimOne(ctx, id)
 		if err != nil {
+			// The deadline can run out inside an API call as well as between
+			// polls; callers should see the same error either way.
+			if ctx.Err() != nil {
+				return "", fmt.Errorf("pool %s/%s: %w: %v", b.Namespace, b.Pool, ErrNoWarmPod, ctx.Err())
+			}
 			return "", err
 		}
 		if pod != nil {
