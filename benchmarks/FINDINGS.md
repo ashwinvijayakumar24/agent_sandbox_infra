@@ -187,3 +187,9 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **What happened:** two fairness reruns (Slurm jobs 17131024 and 17131025) stopped after 10 s: `asi-fair` rejected `--scrape`. `scripts/pace/sync.sh` uploaded whatever was in `bin/linux_amd64` and named the release after HEAD, but it never built. The binaries were from 23:53 CST (commit `aedc032`), so release `d0b19c7` held old code.
 - **Earlier results:** not affected. Every PACE run recorded so far used code that was in that build. The only Go changes after it are the conformance grandchild check (`4bb835f`, which no PACE run uses), the tenant metrics (`849922f`) and the cancellation fix (`cb9f2db`). Nothing before the reruns depended on those.
 - **Fix:** `sync.sh` now runs `make linux` itself, so a release always contains the code it is named after.
+
+## 2026-12-14: M7 reruns on the fixed build; the warm reserve is not needed at this load
+
+- **Runs:** [`…0239_m7_fairness_pace_v2_ac5ee5e`](runs/2026-12-14T0239_m7_fairness_pace_v2_ac5ee5e/) (with `--reserve-warm 4`) and [`…0240_m7_fairness_pace_noreserve_v2_ac5ee5e`](runs/2026-12-14T0240_m7_fairness_pace_noreserve_v2_ac5ee5e/) (without), both on 48 slots for 10 minutes with chunked cancellation.
+- **Shares:** 1.988 and 1.993 for a 2:1 target. **Quota:** the capped tenant peaked at 4 both from attempt intervals and from the `asi_tenant_active` metric. **RL queue wait p99:** 1.03 s with the reserve, 0.89 s without; maximum 1.57 s and 1.25 s.
+- **Meaning:** the 106 s outlier is gone with the cancellation fix. With and without the reserve, RL waits are within run-to-run noise of each other. At this load strict priority alone does the work, and the reserve's benefit is not measurable. That answers the open question from the M7 laptop entry. These are now the M7 headline runs; `…0138` stays valid but predates the fix.

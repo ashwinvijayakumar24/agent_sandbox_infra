@@ -18,7 +18,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **A6** | Drop-in sandbox for the RL repo | RL repo's own sandbox test suite **30 passed, 4 skipped** against the remote sandbox; every reference solution passed under load | Earned for correctness |
 | **A7** | Remote sandbox as fast as local | with reuse **49–74 vs 35–56** executions/s at 16–128 clients; **52 vs 57** at 256; without reuse **35–41** | Earned with reuse up to 128 clients; not at 256, and not without reuse |
 | **A8** | Firecracker microVM isolation on PACE | not run | **Blocked** on PACE's acceptable-use answer |
-| **B2** | Fair share, quotas and RL priority | weights 2:1 → **1.989** over 10 min; capped tenant peak **4 / 4**; RL p99 queue wait **0.93 s** while batch saturates 48 slots | Earned (phase 2, PACE) |
+| **B2** | Fair share, quotas and RL priority | weights 2:1 → **1.988 / 1.993** over 10 min; capped tenant peak **4 / 4** (from metrics and from attempts); RL p99 queue wait **1.03 s / 0.89 s** while batch saturates 48 slots (with / without warm reserve) | Earned (phase 2, PACE) |
 | **B1** | Eval mode reproduces the RL repo's own eval | pass@1 **0.486 vs 0.468** (sampled), **0.420 vs 0.435** (greedy); paired difference CI contains 0 | Earned (phase 2) |
 
 ---
@@ -121,17 +121,19 @@ Sampling randomness is not shared between the two servers, so the claim is stati
 
 ### B2: fairness, quotas and priority (phase 2, M7)
 
-Four tenants competed for 48 slots on 3 PACE sandbox nodes for 10 minutes: two batch tenants at weights 2:1 with far more work than could run, a batch tenant capped at 4 concurrent tasks, and RL-priority bursts of 8 tasks every 5 seconds.
+Four tenants competed for 48 slots on 3 PACE sandbox nodes for 10 minutes: two batch tenants at weights 2:1 with far more work than could run, a batch tenant capped at 4 concurrent tasks, and RL-priority bursts of 8 tasks every 5 seconds. The test ran twice, with and without a warm reserve (4 warm sandboxes per pool that batch work may not take).
 
-| Check | Target | Measured |
-|---|---|---|
-| A:B share | 2:1 within 5% | 1.989; every 30 s window within 5% |
-| Capped tenant | never above 4 | peak 4 |
-| RL p99 queue wait | under 5 s | 0.93 s (976 tasks) |
+| Check | Target | With reserve | Without reserve |
+|---|---|---|---|
+| A:B share | 2:1 within 5% | 1.988; every 30 s window within 5% | 1.993; every window within 5% |
+| Capped tenant | never above 4 | peak 4 (metrics and attempts) | peak 4 |
+| RL queue wait p99 / max | p99 under 5 s | 1.03 s / 1.57 s | 0.89 s / 1.25 s |
 
-The scheduler serves priority tiers strictly (RL above interactive above batch) and weighted fair share within a tier, and was run with 4 warm sandboxes held back from batch work (`--reserve-warm 4`). How much of the low RL wait is due to that reserve, rather than to strict priority alone, was not measured separately.
+The scheduler serves priority tiers strictly (RL above interactive above batch) and weighted fair share within a tier. At this load strict priority alone keeps RL waits around a second; the warm reserve made no measurable difference.
 
-*Artifacts: [`…0138_m7_fairness_pace_08781d3`](benchmarks/runs/2026-12-14T0138_m7_fairness_pace_08781d3/); laptop run [`…2303_m7_fairness_laptop_process_03190ab`](benchmarks/runs/2026-12-13T2303_m7_fairness_laptop_process_03190ab/).*
+An earlier run found a real bug here. Cancelling the batch runs at the end of the test (about 140,000 pending tasks) held their rows in one long transaction. Every worker commit waited, no slot freed for about 100 s, and one RL burst waited 106 s. Cancellation now works in short chunks that skip rows a worker is committing (20,000 tasks: 17 s → 0.4 s), and the reruns above use the fix.
+
+*Artifacts: [`…0239_m7_fairness_pace_v2_ac5ee5e`](benchmarks/runs/2026-12-14T0239_m7_fairness_pace_v2_ac5ee5e/), [`…0240_m7_fairness_pace_noreserve_v2_ac5ee5e`](benchmarks/runs/2026-12-14T0240_m7_fairness_pace_noreserve_v2_ac5ee5e/); the run that found the bug [`…0206_m7_fairness_pace_noreserve_08781d3`](benchmarks/runs/2026-12-14T0206_m7_fairness_pace_noreserve_08781d3/); the first PACE run [`…0138_m7_fairness_pace_08781d3`](benchmarks/runs/2026-12-14T0138_m7_fairness_pace_08781d3/).*
 
 ### A8: Firecracker — blocked
 
