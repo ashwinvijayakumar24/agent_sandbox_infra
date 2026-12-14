@@ -1,0 +1,281 @@
+// Package store holds every SQL statement of the control plane. The lease,
+// fencing and commit protocol of PLAN.md section 2.4 lives here, in one
+// place, so the scheduler, workers, API server and pool managers cannot
+// disagree about it.
+package store
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"fmt"
+	"sort"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+// Task states.
+const (
+	Pending   = "PENDING"
+	Assigned  = "ASSIGNED"
+	Running   = "RUNNING"
+	Succeeded = "SUCCEEDED"
+	Failed    = "FAILED"
+	Errored   = "ERRORED"
+	TimedOut  = "TIMED_OUT"
+	Cancelled = "CANCELLED"
+)
+
+// ErrFenced means the caller's attempt no longer owns the task: a newer
+// attempt exists or the task already finished.
+var ErrFenced = errors.New("store: attempt is no longer current (fenced)")
+
+// Store wraps a connection pool.
+type Store struct {
+	Pool *pgxpool.Pool
+}
+
+// Open connects and applies migrations.
+func Open(ctx context.Context, dsn string, maxConns int32) (*Store, error) {
+	cfg, err := pgxpool.ParseConfig(dsn)
+	if err != nil {
+		return nil, err
+	}
+	if maxConns > 0 {
+		cfg.MaxConns = maxConns
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, cfg)
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{Pool: pool}
+	if err := s.Migrate(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return s, nil
+}
+
+// Close closes the pool.
+func (s *Store) Close() { s.Pool.Close() }
+
+// Migrate applies the embedded migrations in name order. Each file is
+// idempotent, and an advisory lock keeps concurrent starters from racing.
+func (s *Store) Migrate(ctx context.Context) error {
+	conn, err := s.Pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if _, err := conn.Exec(ctx, "SELECT pg_advisory_lock(7710001)"); err != nil {
+		return err
+	}
+	defer func() { _, _ = conn.Exec(context.Background(), "SELECT pg_advisory_unlock(7710001)") }()
+	entries, err := migrations.ReadDir("migrations")
+	if err != nil {
+		return err
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		b, err := migrations.ReadFile("migrations/" + n)
+		if err != nil {
+			return err
+		}
+		if _, err := conn.Exec(ctx, string(b)); err != nil {
+			return fmt.Errorf("migration %s: %w", n, err)
+		}
+	}
+	return nil
+}
+
+// tx runs f in a transaction.
+func (s *Store) tx(ctx context.Context, f func(pgx.Tx) error) error {
+	return pgx.BeginFunc(ctx, s.Pool, f)
+}
+
+// ---------------------------------------------------------------- runs
+
+// RunSpec is what SubmitRun stores.
+type RunSpec struct {
+	ID              string
+	ClientRequestID string
+	Tenant          string
+	Kind            string
+	Priority        int
+	Pool            string
+	Spec            []byte // JSON
+	MaxConcurrent   int
+	InfraRetries    int
+	HeartbeatS      float64
+	TaskTimeoutS    float64
+	Tasks           [][]byte // JSON spec per task
+}
+
+// CreateRun inserts a run and its tasks. If ClientRequestID was seen before,
+// it returns the existing run id and created=false (idempotent submit).
+func (s *Store) CreateRun(ctx context.Context, r RunSpec) (id string, created bool, err error) {
+	err = s.tx(ctx, func(tx pgx.Tx) error {
+		if r.ClientRequestID != "" {
+			var existing string
+			e := tx.QueryRow(ctx, `SELECT id FROM runs WHERE client_request_id = $1`, r.ClientRequestID).Scan(&existing)
+			if e == nil {
+				id = existing
+				return nil
+			}
+			if !errors.Is(e, pgx.ErrNoRows) {
+				return e
+			}
+		}
+		var crid any
+		if r.ClientRequestID != "" {
+			crid = r.ClientRequestID
+		}
+		if r.Spec == nil {
+			r.Spec = []byte("{}")
+		}
+		if _, e := tx.Exec(ctx, `INSERT INTO runs (id, client_request_id, tenant, kind, priority, pool, spec,
+			max_concurrent, infra_retries, heartbeat_s, task_timeout_s, n_tasks)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+			r.ID, crid, r.Tenant, r.Kind, r.Priority, r.Pool, r.Spec, r.MaxConcurrent, r.InfraRetries,
+			r.HeartbeatS, r.TaskTimeoutS, len(r.Tasks)); e != nil {
+			return e
+		}
+		if _, e := tx.Exec(ctx, `INSERT INTO tenants (id) VALUES ($1) ON CONFLICT DO NOTHING`, r.Tenant); e != nil {
+			return e
+		}
+		rows := make([][]any, len(r.Tasks))
+		for i, t := range r.Tasks {
+			rows[i] = []any{fmt.Sprintf("%s/%06d", r.ID, i), r.ID, i, r.Tenant, r.Priority, r.Pool, t}
+		}
+		if _, e := tx.CopyFrom(ctx, pgx.Identifier{"tasks"},
+			[]string{"id", "run_id", "idx", "tenant", "priority", "pool", "spec"}, pgx.CopyFromRows(rows)); e != nil {
+			return e
+		}
+		id, created = r.ID, true
+		return nil
+	})
+	return id, created, err
+}
+
+// RunStatus summarizes a run.
+type RunStatus struct {
+	ID       string
+	Tenant   string
+	Kind     string
+	Status   string
+	NTasks   int
+	ByState  map[string]int
+	Results  int64
+	Created  time.Time
+	Finished *time.Time
+}
+
+// GetRun returns a run's counts by state.
+func (s *Store) GetRun(ctx context.Context, id string) (RunStatus, error) {
+	var rs RunStatus
+	err := s.Pool.QueryRow(ctx, `SELECT id, tenant, kind, status, n_tasks, next_seq, created_at, finished_at FROM runs WHERE id=$1`, id).
+		Scan(&rs.ID, &rs.Tenant, &rs.Kind, &rs.Status, &rs.NTasks, &rs.Results, &rs.Created, &rs.Finished)
+	if err != nil {
+		return rs, err
+	}
+	rs.ByState = map[string]int{}
+	rows, err := s.Pool.Query(ctx, `SELECT state, count(*) FROM tasks WHERE run_id=$1 GROUP BY state`, id)
+	if err != nil {
+		return rs, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var st string
+		var n int
+		if err := rows.Scan(&st, &n); err != nil {
+			return rs, err
+		}
+		rs.ByState[st] = n
+	}
+	return rs, rows.Err()
+}
+
+// CancelRun cancels every non-terminal task of a run. Running attempts find
+// out at their next heartbeat (the fencing check fails) and stop.
+func (s *Store) CancelRun(ctx context.Context, id string) error {
+	return s.tx(ctx, func(tx pgx.Tx) error {
+		rows, err := tx.Query(ctx, `UPDATE tasks SET state='CANCELLED', updated_at=now()
+			WHERE run_id=$1 AND state IN ('PENDING','ASSIGNED','RUNNING') RETURNING id, current_attempt`, id)
+		if err != nil {
+			return err
+		}
+		type ta struct {
+			id string
+			a  int
+		}
+		var tas []ta
+		for rows.Next() {
+			var t ta
+			if err := rows.Scan(&t.id, &t.a); err != nil {
+				return err
+			}
+			tas = append(tas, t)
+		}
+		rows.Close()
+		for _, t := range tas {
+			if err := insertResult(ctx, tx, id, t.id, t.a, Cancelled, nil, nil); err != nil {
+				return err
+			}
+		}
+		_, err = tx.Exec(ctx, `UPDATE runs SET status='CANCELLED', finished_at=now() WHERE id=$1`, id)
+		return err
+	})
+}
+
+// insertResult allocates the run's next cursor value and inserts the result.
+// Locking the run row serializes seq allocation with the insert, so a
+// streaming reader never sees seq N+1 before N is visible.
+func insertResult(ctx context.Context, tx pgx.Tx, runID, taskID string, attempt int, state string, score *float64, output []byte) error {
+	var seq int64
+	if err := tx.QueryRow(ctx, `UPDATE runs SET next_seq = next_seq + 1 WHERE id=$1 RETURNING next_seq`, runID).Scan(&seq); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `INSERT INTO results (task_id, run_id, seq, attempt, state, score, output)
+		VALUES ($1,$2,$3,$4,$5,$6,$7)`, taskID, runID, seq, attempt, state, score, output)
+	if err != nil {
+		return err
+	}
+	// Mark the run finished when its last task gets a result.
+	_, err = tx.Exec(ctx, `UPDATE runs SET status='DONE', finished_at=now()
+		WHERE id=$1 AND status='RUNNING' AND next_seq >= n_tasks`, runID)
+	return err
+}
+
+// Result is one committed task result.
+type Result struct {
+	Seq     int64
+	TaskID  string
+	Attempt int
+	State   string
+	Score   *float64
+	Output  []byte
+	At      time.Time
+}
+
+// ResultsAfter returns up to limit results of a run with seq > after.
+func (s *Store) ResultsAfter(ctx context.Context, runID string, after int64, limit int) ([]Result, error) {
+	rows, err := s.Pool.Query(ctx, `SELECT seq, task_id, attempt, state, score, output, created_at FROM results
+		WHERE run_id=$1 AND seq > $2 ORDER BY seq LIMIT $3`, runID, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Result, error) {
+		var x Result
+		err := r.Scan(&x.Seq, &x.TaskID, &x.Attempt, &x.State, &x.Score, &x.Output, &x.At)
+		return x, err
+	})
+}

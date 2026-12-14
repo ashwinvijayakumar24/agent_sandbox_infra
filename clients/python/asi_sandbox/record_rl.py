@@ -19,6 +19,7 @@ import gzip
 import json
 import subprocess
 import time
+import traceback
 from pathlib import Path
 
 from .recording import RecordingSandbox
@@ -80,6 +81,7 @@ async def run(cfg: dict, out: Path, problems: int, samples: int, max_groups: int
     proc = start_server(str(model_path), gpu=0, port=port, log_path=out / "server.log",
                         gpu_memory_utilization=0.85, max_model_len=cfg["server"]["max_model_len"], seed=cfg["seed"])
     engine = None
+    failures: list[str] = []
     stats = {"episodes": 0, "steps": 0, "empty_episodes": 0, "hidden_passed": 0, "model_s": 0.0, "sandbox_s": 0.0}
     t0 = time.perf_counter()
     try:
@@ -89,6 +91,15 @@ async def run(cfg: dict, out: Path, problems: int, samples: int, max_groups: int
         f = gzip.open(trace_path, "at")
 
         async def one(idx: int, row: dict) -> None:
+            try:
+                await _one(idx, row)
+            except Exception:
+                failures.append(row["id"])
+                print(f"problem {row['id']} failed:\n{traceback.format_exc()}", flush=True)
+                if len(failures) >= 5:
+                    raise
+
+        async def _one(idx: int, row: dict) -> None:
             problem = CodeProblem.from_dict(row)
             group_seed = cfg["seed"] * 1_000_003 + idx
             async with sem:
@@ -127,7 +138,7 @@ async def run(cfg: dict, out: Path, problems: int, samples: int, max_groups: int
         stop_server(proc)
         await inner.close()
     wall = time.perf_counter() - t0
-    summary = {**stats, "wall_s": wall, "problems": len(rows), "samples": samples, "split": split,
+    summary = {**stats, "failed_problems": failures, "wall_s": wall, "problems": len(rows), "samples": samples, "split": split,
                "source": source, "rl_sha": rl_sha, "model": str(model_path), "episode_kwargs": ep_kw,
                "temperature": temperature, "sandbox_capabilities": sorted(inner.capabilities)}
     (out / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
@@ -148,6 +159,10 @@ def main(argv=None) -> None:
     p.add_argument("--max-groups", type=int, default=32)
     p.add_argument("--split", default="train")
     a = p.parse_args(argv)
+    import faulthandler
+    import sys
+    faulthandler.enable()
+    faulthandler.dump_traceback_later(900, repeat=True, file=sys.stderr)
     cfg = load_config({**DEFAULTS, "task": "code"}, a.config, a.sets)
     asyncio.run(run(cfg, Path(a.out), a.problems, a.samples, a.max_groups, a.split))
 

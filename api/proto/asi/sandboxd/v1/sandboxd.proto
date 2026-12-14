@@ -1,0 +1,93 @@
+syntax = "proto3";
+
+// The daemon that runs inside every sandbox (Firecracker VM, gVisor pod, or
+// container). The worker calls it over vsock or TCP; the sandbox itself has no
+// other network access.
+package asi.sandboxd.v1;
+
+option go_package = "github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandboxd/v1;sandboxdv1";
+
+message Limits {
+  double wall_s = 1;
+  double cpu_s = 2;
+  int32 memory_mb = 3;
+  int32 max_procs = 4;
+  int32 max_output_bytes = 5;
+  int64 max_file_bytes = 6;
+  int32 max_open_files = 7;
+  bool network = 8;
+}
+
+// RunRequest has the RL repo's Sandbox.run semantics: write files into a fresh
+// working directory, run the command there, and remove the directory.
+message RunRequest {
+  map<string, string> files = 1;
+  repeated string cmd = 2;
+  optional string stdin = 3;
+  Limits limits = 4;
+}
+
+message RunResult {
+  // Unset when the command never started; negative is the killing signal.
+  optional int32 exit_code = 1;
+  bool timed_out = 2;
+  bytes stdout = 3;
+  bytes stderr = 4;
+  double wall_s = 5;
+  bool stdout_truncated = 6;
+  bool stderr_truncated = 7;
+}
+
+// ExecRequest runs a command in the sandbox's persistent session directory,
+// for agents that write files, run commands and read results across turns.
+message ExecRequest {
+  repeated string cmd = 1;
+  optional string stdin = 2;
+  Limits limits = 3;
+  // Relative to the session directory.
+  string cwd = 4;
+}
+
+message WriteFilesRequest {
+  map<string, bytes> files = 1;
+}
+
+message WriteFilesResponse {
+  int64 bytes_written = 1;
+}
+
+message ReadFileRequest {
+  string path = 1;
+  int64 max_bytes = 2;
+}
+
+message ReadFileResponse {
+  bytes content = 1;
+  bool truncated = 2;
+}
+
+message HealthRequest {}
+
+message HealthResponse {
+  string version = 1;
+  repeated string capabilities = 2;
+  // Monotonic seconds since sandboxd started; used to measure boot-to-ready.
+  double uptime_s = 3;
+  string sandbox_id = 4;
+}
+
+message RunResponse {
+  RunResult result = 1;
+}
+
+message ExecResponse {
+  RunResult result = 1;
+}
+
+service DaemonService {
+  rpc Run(RunRequest) returns (RunResponse);
+  rpc Exec(ExecRequest) returns (ExecResponse);
+  rpc WriteFiles(WriteFilesRequest) returns (WriteFilesResponse);
+  rpc ReadFile(ReadFileRequest) returns (ReadFileResponse);
+  rpc Health(HealthRequest) returns (HealthResponse);
+}

@@ -12,12 +12,14 @@ import (
 	"log"
 	"os"
 	"os/signal"
+	"strings"
 	"time"
 
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/benchrec"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/replay"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/sandbox"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/sandbox/local"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/sandboxd"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/trace"
 )
 
@@ -33,7 +35,7 @@ type config struct {
 
 func main() {
 	var c config
-	flag.StringVar(&c.Executor, "executor", "local", "executor: local")
+	flag.StringVar(&c.Executor, "executor", "local", "executor: local, or sandboxd=ADDR (e.g. sandboxd=tcp://127.0.0.1:17000)")
 	flag.StringVar(&c.Traces, "traces", "traces", "trace file or directory")
 	flag.IntVar(&c.Limit, "limit", 0, "replay at most this many episodes (0 = all)")
 	flag.IntVar(&c.Concurrency, "concurrency", 8, "episodes in flight")
@@ -61,9 +63,14 @@ func main() {
 	}
 
 	var r sandbox.Runner
-	switch c.Executor {
-	case "local":
+	switch {
+	case c.Executor == "local":
 		r = local.New("", c.Concurrency*2)
+	case strings.HasPrefix(c.Executor, "sandboxd="):
+		r, err = sandboxd.NewRunner(strings.TrimPrefix(c.Executor, "sandboxd="))
+		if err != nil {
+			log.Fatal(err)
+		}
 	default:
 		log.Fatalf("unknown executor %q", c.Executor)
 	}

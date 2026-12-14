@@ -1,0 +1,21 @@
+{
+  "episodes": 300,
+  "steps": 536,
+  "errors": 0,
+  "compared_steps": 526,
+  "mismatches": 0,
+  "mismatch_rate": 0,
+  "timed_out_steps": 10,
+  "wall_s": 4.5855855,
+  "trajectories_per_hour": 235520.63307946172,
+  "episode_latency_p50_s": 0.021340146,
+  "episode_latency_p99_s": 2.00556147658,
+  "exec_wall_p50_s": 0.0065969795,
+  "exec_wall_p99_s": 2.000559776,
+  "exec_slowdown_p50": 0.3029360040697966,
+  "episodes_by_class": {
+    "adversarial": 10,
+    "medium": 54,
+    "short": 236
+  }
+}

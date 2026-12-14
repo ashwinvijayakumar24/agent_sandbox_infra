@@ -1,0 +1,50 @@
+{
+ "local_macos": {
+  "files_and_stdin": "pass",
+  "exit_code_and_stderr": "pass",
+  "python_grading": "pass",
+  "wall_timeout_kills_group": "pass",
+  "output_cap": "pass",
+  "rejects_escaping_paths": "pass",
+  "fresh_workdir": "pass",
+  "clean_env": "pass",
+  "cpu_limit": "pass",
+  "memory_limit": "skip",
+  "process_limit": "skip",
+  "fs_write_isolation": "skip",
+  "no_network": "skip",
+  "concurrent_runs": "pass"
+ },
+ "sandboxd_docker_runc": {
+  "files_and_stdin": "pass",
+  "exit_code_and_stderr": "pass",
+  "python_grading": "pass",
+  "wall_timeout_kills_group": "pass",
+  "output_cap": "pass",
+  "rejects_escaping_paths": "pass",
+  "fresh_workdir": "pass",
+  "clean_env": "pass",
+  "cpu_limit": "pass",
+  "memory_limit": "pass",
+  "process_limit": "skip",
+  "fs_write_isolation": "pass",
+  "no_network": "skip",
+  "concurrent_runs": "pass"
+ },
+ "sandboxd_tcp_macos": {
+  "files_and_stdin": "pass",
+  "exit_code_and_stderr": "pass",
+  "python_grading": "pass",
+  "wall_timeout_kills_group": "pass",
+  "output_cap": "pass",
+  "rejects_escaping_paths": "pass",
+  "fresh_workdir": "pass",
+  "clean_env": "pass",
+  "cpu_limit": "pass",
+  "memory_limit": "skip",
+  "process_limit": "skip",
+  "fs_write_isolation": "skip",
+  "no_network": "skip",
+  "concurrent_runs": "pass"
+ }
+}

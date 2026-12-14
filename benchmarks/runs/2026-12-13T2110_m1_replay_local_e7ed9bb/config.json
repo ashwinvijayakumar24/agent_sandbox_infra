@@ -1,0 +1,9 @@
+{
+  "executor": "local",
+  "traces": "/tmp/asi_m1.jsonl",
+  "limit": 0,
+  "concurrency": 8,
+  "latency_scale": 0,
+  "python": "python3",
+  "name": "m1_replay_local"
+}

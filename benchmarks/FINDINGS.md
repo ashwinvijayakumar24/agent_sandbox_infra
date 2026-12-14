@@ -15,3 +15,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`2026-12-13T2138_pace_probe_m0_5ce5790`](runs/2026-12-13T2138_pace_probe_m0_5ce5790/), Slurm job 17120845, two Xeon Gold 6226 nodes.
 - **Results:** cross-node TCP connects in 1.85 ms and streams 9.87 Gbit/s; `/tmp` is 1.4 TB local scratch; rootless Podman works once `XDG_RUNTIME_DIR` is set, using a single-UID mapping because there are no subuid entries.
 - **Learned:** a multi-node session with the control plane on node 0 is viable. Podman gives a container backend on PACE that does not wait on the Firecracker acceptable-use answer, so it is used as the first real PACE backend (`docs/DECISIONS.md` D4) and as the runc arm of arm 4 later.
+
+## 2026-12-13: M1 conformance matrix and sandboxd replay smoke
+
+- **Question:** does `sandboxd` behave like the local executor, and does it enforce what it claims?
+- **Runs:** [conformance](runs/2026-12-13T2112_m1_conformance_e7ed9bb/), [replay on local](runs/2026-12-13T2110_m1_replay_local_e7ed9bb/), [replay on sandboxd in Docker](runs/2026-12-13T2110_m1_replay_sandboxd_e7ed9bb/).
+- **Results:** every portable check passes on all three executors. In Docker, `sandboxd` also enforces memory limits and write isolation (commands run as an unprivileged user). Process limits are not claimed in Docker because its cgroup mount is read-only. Replaying 300 synthetic episodes gave 0 mismatches and 0 errors on both executors. Median sandbox call: 35 ms on the macOS local executor, 6.6 ms inside the Linux container (p99 is the 2 s adversarial timeouts in both).
+- **Learned:** traces recorded on macOS replay identically on Linux. Process creation on macOS is about 5 times slower than in a Linux container, so laptop timings must never be quoted as sandbox overhead; only Linux numbers count.
