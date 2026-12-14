@@ -25,6 +25,13 @@ type Config struct {
 	Node        string
 	Target      int           // warm + creating sandboxes to keep
 	MaxCreating int           // concurrent creations
+	// MaxTotal caps every live sandbox of this pool manager (creating,
+	// warm, claimed, resetting), 0 for no cap. Target counts only idle
+	// sandboxes, so without a cap a caller that holds sandboxes without a
+	// scheduler in front of it (RunOnce with many clients) makes the pool
+	// create replacements without bound: one PACE node reached 60
+	// sandboxes with target 8 on 2026-12-14.
+	MaxTotal int
 	Interval    time.Duration // control loop period
 	Reconcile   time.Duration // reconciliation period
 	// Auto, when set, replaces the fixed Target with adaptive sizing;
@@ -156,6 +163,12 @@ func (m *Manager) step(ctx context.Context) error {
 	target := int(m.target.Load())
 	metrics.PoolTarget.Set(float64(target))
 	deficit := target - (counts["warm"] - reservedWarm) - counts["creating"]
+	if m.Cfg.MaxTotal > 0 {
+		live := counts["creating"] + counts["warm"] + counts["claimed"] + counts["resetting"]
+		if room := m.Cfg.MaxTotal - live; deficit > room {
+			deficit = room
+		}
+	}
 	for i := 0; i < deficit; i++ {
 		select {
 		case m.sem <- struct{}{}:

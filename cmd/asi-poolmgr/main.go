@@ -32,6 +32,7 @@ func main() {
 	minT := flag.Int("min", 2, "smallest adaptive target")
 	maxT := flag.Int("max", 64, "largest adaptive target (bound it by node memory)")
 	maxCreating := flag.Int("max-creating", 8, "concurrent creations")
+	maxTotal := flag.Int("max-total", 0, "cap on all live sandboxes of this pool manager, in use or idle (0: no cap); set it to the node's sandbox budget when callers reach sandboxes without the scheduler (RunOnce)")
 	advertise := flag.String("advertise", "127.0.0.1", "address workers use to reach sandboxes on this node")
 	image := flag.String("image", "asi-sandbox:dev", "sandbox image (docker/podman)")
 	noNet := flag.Bool("no-network", runtime.GOOS == "linux", "containers get no network; sandboxd is reached through a Unix socket this process forwards (Linux only)")
@@ -90,7 +91,7 @@ func main() {
 		log.Error("unknown backend", "backend", *kind)
 		os.Exit(2)
 	}
-	cfg := poolmgr.Config{AgentID: *id, Pool: *pool, Node: cli.Hostname(), Target: *target, MaxCreating: *maxCreating}
+	cfg := poolmgr.Config{AgentID: *id, Pool: *pool, Node: cli.Hostname(), Target: *target, MaxCreating: *maxCreating, MaxTotal: *maxTotal}
 	if *onDemand {
 		cfg.Auto = &poolmgr.Sizing{Max: *maxT, OnDemand: true}
 		cfg.Target = 0

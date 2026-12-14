@@ -150,3 +150,30 @@ func TestReuseKeyReservationsCountTowardTarget(t *testing.T) {
 	_, _ = s.Pool.Exec(ctx, `UPDATE sandboxes SET reserved_run='run-1' WHERE id IN (SELECT id FROM sandboxes WHERE state='warm' LIMIT 2)`)
 	waitFor("2 replacements", func() bool { return count(`SELECT count(*) FROM sandboxes WHERE state <> 'dead'`) == 6 })
 }
+
+func TestMaxTotalCapsSandboxesInUse(t *testing.T) {
+	s := openStore(t)
+	fb := &fakeBackend{live: map[string]bool{}}
+	m := New(s, fb, Config{AgentID: "ag", Pool: "p", Node: "n", Target: 2, MaxCreating: 4, MaxTotal: 3,
+		Interval: 5 * time.Millisecond, Reconcile: time.Hour}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = m.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	count := func(q string) (n int) {
+		_ = s.Pool.QueryRow(ctx, q).Scan(&n)
+		return
+	}
+	// Keep claiming every warm sandbox, as many RunOnce clients would. The
+	// target counts only idle sandboxes, so without the cap the pool would
+	// keep creating; with it, it stops at 3.
+	for end := time.Now().Add(500 * time.Millisecond); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		_, _ = s.Pool.Exec(ctx, `UPDATE sandboxes SET state='claimed' WHERE state='warm'`)
+		if n := count(`SELECT count(*) FROM sandboxes WHERE state IN ('creating','warm','claimed','resetting')`); n > 3 {
+			t.Fatalf("%d live sandboxes with MaxTotal 3", n)
+		}
+	}
+	if n := count(`SELECT count(*) FROM sandboxes WHERE state='claimed'`); n != 3 {
+		t.Fatalf("%d claimed, want the pool to fill up to its cap of 3", n)
+	}
+}

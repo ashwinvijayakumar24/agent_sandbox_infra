@@ -135,8 +135,13 @@ else
   for _ in $(seq 300); do [ -s "$J/dsn" ] && break; sleep 1; done
   export ASI_DSN=$(cat "$J/dsn")
   AG=ag-$SLURM_JOB_ID-$NODE
+  # M6 callers reach sandboxes through RunOnce, with no scheduler bounding
+  # how many they hold, so cap the node's live sandboxes at its budget
+  # (otherwise the pool grows with client concurrency).
+  MAXTOTAL=${ASI_MAX_TOTAL:-0}
+  [ "${ASI_MODE:-bench}" = m6 ] && MAXTOTAL=${ASI_MAX_TOTAL:-${ASI_TARGET:-32}}
   "$BIN/asi-poolmgr" --backend podman --image localhost/asi-sandbox:pace --advertise "$IP" \
-    --target "${ASI_TARGET:-32}" --max-creating 8 --memory-mb 0 --pids-limit 0 --id "$AG" ${ASI_POOL_FLAGS:-} \
+    --target "${ASI_TARGET:-32}" --max-creating 8 --max-total "$MAXTOTAL" --memory-mb 0 --pids-limit 0 --id "$AG" ${ASI_POOL_FLAGS:-} \
     --metrics "$IP:19200" > "$LOG/poolmgr.log" 2>&1 &
   PM=$!
   nw=0
