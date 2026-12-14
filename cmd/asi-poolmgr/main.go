@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/backend"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/cli"
@@ -27,6 +28,7 @@ func main() {
 	maxCreating := flag.Int("max-creating", 8, "concurrent creations")
 	advertise := flag.String("advertise", "127.0.0.1", "address workers use to reach sandboxes on this node")
 	image := flag.String("image", "asi-sandbox:dev", "sandbox image (docker/podman)")
+	noNet := flag.Bool("no-network", runtime.GOOS == "linux", "containers get no network; sandboxd is reached through a Unix socket this process forwards (Linux only)")
 	memMB := flag.Int("memory-mb", 1024, "per-sandbox memory limit (docker/podman; 0 = none, e.g. rootless Podman without cgroup delegation)")
 	pids := flag.Int("pids-limit", 256, "per-sandbox process limit (docker/podman; 0 = none)")
 	sandboxdBin := flag.String("sandboxd", "", "sandboxd binary (process backend; default: next to this binary)")
@@ -54,7 +56,8 @@ func main() {
 		}
 		b = backend.NewProcess(bin, filepath.Join(*baseDir, *id), *advertise)
 	case "docker", "podman":
-		b = &backend.Container{CLI: *kind, Image: *image, Agent: *id, Advertise: *advertise, MemoryMB: *memMB, PidsLimit: *pids}
+		b = &backend.Container{CLI: *kind, Image: *image, Agent: *id, Advertise: *advertise, MemoryMB: *memMB, PidsLimit: *pids,
+			NoNetwork: *noNet, SockDir: filepath.Join(os.TempDir(), "asi-sock-"+*id)}
 	default:
 		log.Error("unknown backend", "backend", *kind)
 		os.Exit(2)

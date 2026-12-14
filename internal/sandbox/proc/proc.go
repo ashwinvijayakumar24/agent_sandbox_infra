@@ -125,6 +125,14 @@ func Run(ctx context.Context, dir string, cmdv []string, stdin *string, lim sand
 		"PATH=" + path, "HOME=" + dir, "TMPDIR=" + dir, "LANG=C.UTF-8",
 		"PYTHONDONTWRITEBYTECODE=1", "PYTHONHASHSEED=0",
 	}
+	if !lim.Network {
+		// Defense in depth, as in the RL repo's LocalSandbox: proxy-aware
+		// clients get a dead proxy (port 9 refuses connections). The real
+		// guarantee is a sandbox with no network interface (no_network).
+		for _, k := range []string{"http_proxy", "https_proxy", "all_proxy", "HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"} {
+			cmd.Env = append(cmd.Env, k+"=http://127.0.0.1:9")
+		}
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Credential: opt.Credential}
 	cg, err := newCgroup(opt.CgroupRoot, lim)
 	if err != nil {

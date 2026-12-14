@@ -3,8 +3,13 @@ package backend
 import (
 	"context"
 	"fmt"
+	"io"
+	"net"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -19,6 +24,17 @@ type Container struct {
 	CPUs      float64
 	PidsLimit int
 	ExtraArgs []string
+	// NoNetwork starts containers with no network at all (--network none).
+	// sandboxd then listens on a Unix socket in a host directory under
+	// SockDir, and this process forwards a TCP port on Advertise to it, so
+	// workers and the API on other machines still reach sandboxd while the
+	// code inside cannot open any connection. Linux only: on Docker Desktop
+	// for Mac the host cannot connect to a socket made inside the VM.
+	NoNetwork bool
+	SockDir   string
+
+	mu   sync.Mutex
+	fwds map[string]net.Listener
 }
 
 // Name implements Backend.
@@ -36,7 +52,18 @@ func (c *Container) run(ctx context.Context, args ...string) (string, error) {
 // port and waits until Health answers.
 func (c *Container) Create(ctx context.Context, id string) (string, error) {
 	args := []string{"run", "-d", "--name", "asi-" + id, "--label", "asi.agent=" + c.Agent,
-		"-p", c.Advertise + "::7000", "--env", "ASI_SANDBOX_ID=" + id}
+		"--env", "ASI_SANDBOX_ID=" + id}
+	var sockDir string
+	if c.NoNetwork {
+		sockDir = filepath.Join(c.SockDir, id)
+		if err := os.MkdirAll(sockDir, 0o777); err != nil {
+			return "", err
+		}
+		_ = os.Chmod(sockDir, 0o777) // container root may be another host uid (rootful Docker)
+		args = append(args, "--network", "none", "-v", sockDir+":/run/asi")
+	} else {
+		args = append(args, "-p", c.Advertise+"::7000")
+	}
 	if c.MemoryMB > 0 {
 		args = append(args, "--memory", fmt.Sprintf("%dm", c.MemoryMB))
 	}
@@ -48,18 +75,31 @@ func (c *Container) Create(ctx context.Context, id string) (string, error) {
 	}
 	args = append(args, c.ExtraArgs...)
 	args = append(args, c.Image, "--id", id)
+	if c.NoNetwork {
+		// A later --listen overrides the image's entrypoint default.
+		args = append(args, "--listen", "unix:///run/asi/sandboxd.sock")
+	}
 	if _, err := c.run(ctx, args...); err != nil {
 		_ = c.Destroy(context.Background(), id)
 		return "", err
 	}
-	port, err := c.run(ctx, "port", "asi-"+id, "7000/tcp")
-	if err != nil {
-		_ = c.Destroy(context.Background(), id)
-		return "", err
+	var ep string
+	if c.NoNetwork {
+		addr, err := c.forward(id, filepath.Join(sockDir, "sandboxd.sock"))
+		if err != nil {
+			_ = c.Destroy(context.Background(), id)
+			return "", err
+		}
+		ep = "tcp://" + addr
+	} else {
+		port, err := c.run(ctx, "port", "asi-"+id, "7000/tcp")
+		if err != nil {
+			_ = c.Destroy(context.Background(), id)
+			return "", err
+		}
+		// "127.0.0.1:49153" (possibly several lines for IPv4 and IPv6).
+		ep = "tcp://" + strings.Fields(port)[0]
 	}
-	// "127.0.0.1:49153" (possibly several lines for IPv4 and IPv6).
-	hp := strings.Fields(port)[0]
-	ep := "tcp://" + hp
 	hctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 	defer cancel()
 	if err := WaitHealthy(hctx, ep); err != nil {
@@ -69,8 +109,63 @@ func (c *Container) Create(ctx context.Context, id string) (string, error) {
 	return ep, nil
 }
 
+// forward listens on an ephemeral TCP port on Advertise and relays each
+// connection to the sandbox's Unix socket.
+func (c *Container) forward(id, sock string) (string, error) {
+	ln, err := net.Listen("tcp", net.JoinHostPort(c.Advertise, "0"))
+	if err != nil {
+		return "", err
+	}
+	c.mu.Lock()
+	if c.fwds == nil {
+		c.fwds = map[string]net.Listener{}
+	}
+	c.fwds[id] = ln
+	c.mu.Unlock()
+	go func() {
+		for {
+			conn, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go relay(conn, sock)
+		}
+	}()
+	return ln.Addr().String(), nil
+}
+
+func relay(conn net.Conn, sock string) {
+	defer func() { _ = conn.Close() }()
+	up, err := net.DialTimeout("unix", sock, 5*time.Second)
+	if err != nil {
+		return
+	}
+	defer func() { _ = up.Close() }()
+	done := make(chan struct{}, 2)
+	cp := func(dst, src net.Conn) {
+		_, _ = io.Copy(dst, src)
+		if cw, ok := dst.(interface{ CloseWrite() error }); ok {
+			_ = cw.CloseWrite()
+		}
+		done <- struct{}{}
+	}
+	go cp(up, conn)
+	go cp(conn, up)
+	<-done
+	<-done
+}
+
 // Destroy removes the container.
 func (c *Container) Destroy(ctx context.Context, id string) error {
+	c.mu.Lock()
+	if ln, ok := c.fwds[id]; ok {
+		_ = ln.Close()
+		delete(c.fwds, id)
+	}
+	c.mu.Unlock()
+	if c.NoNetwork {
+		defer func() { _ = os.RemoveAll(filepath.Join(c.SockDir, id)) }()
+	}
 	_, err := c.run(ctx, "rm", "-f", "asi-"+id)
 	if err != nil && strings.Contains(err.Error(), "No such container") {
 		return nil

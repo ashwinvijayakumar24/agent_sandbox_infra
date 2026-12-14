@@ -98,7 +98,12 @@ func listenOn(addr string) (net.Listener, error) {
 	case strings.HasPrefix(addr, "unix://"):
 		p := strings.TrimPrefix(addr, "unix://")
 		_ = os.Remove(p)
-		return net.Listen("unix", p)
+		ln, err := net.Listen("unix", p)
+		if err == nil {
+			// The host-side forwarder may run as another uid (rootful Docker).
+			_ = os.Chmod(p, 0o666)
+		}
+		return ln, err
 	case strings.HasPrefix(addr, "vsock://"):
 		port, err := strconv.Atoi(strings.TrimPrefix(addr, "vsock://:"))
 		if err != nil {
