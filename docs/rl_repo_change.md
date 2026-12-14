@@ -24,7 +24,7 @@ With `backend: local` (the default), behaviour is byte-for-byte what it is today
 - **Scale out the sandbox.** Today the trainer's sandbox runs on the trainer's own CPU cores (12 of 16 in the 2-GPU job). With the remote option, code execution moves to separate CPU nodes, which are free on PACE (`embers`) and far more numerous than GPU-node cores.
 - **Isolation the local sandbox cannot give.** The RL repo's own test suite skips network and filesystem tests on Linux because the local sandbox cannot enforce them. The remote sandbox runs in containers with no network; the same suite runs those tests and they pass (`benchmarks/runs/2026-12-14T0012_m6_remote_sandbox_pytest_55ca3ce`).
 
-## The change (about 25 lines, one file plus one dependency)
+## The change (about 25 lines in two files, plus one dependency)
 
 1. `pts/train/grpo_async.py`, where the sandbox is built (line 368 at commit 6fe7388):
 
@@ -46,7 +46,7 @@ With `backend: local` (the default), behaviour is byte-for-byte what it is today
 
 ## Evidence that it is safe
 
-- **Interface parity.** `RemoteSandbox` passes the RL repo's own `tests/test_sandbox.py` unchanged: 30 passed, 4 skipped (two tests are specific to the local sandbox; two properties rootless Podman on PACE cannot enforce are skipped by the suite).
+- **Interface parity.** `RemoteSandbox` passes the RL repo's own `tests/test_sandbox.py` unchanged: 30 passed, 4 skipped in five PACE sessions (two tests are specific to the local sandbox; two properties rootless Podman on PACE cannot enforce are skipped by the suite). In the latest session one test failed: `test_children_are_killed_with_the_group` compares a process ID from inside the sandbox with the test machine's processes, which is meaningless across machines, so it is now treated as local-only; the same property is checked inside the sandbox by this repo's conformance suite.
 - **No reward noise from the sandbox.** Under the RL repo's own sandbox benchmark (`pts.bench.m5_sandbox`), every reference solution passed at every load level through the remote sandbox (`ref_pass_rate` 1.0).
 - **Grading code is the RL repo's.** The harness and runner that grade programs are the RL repo's own files, sent into the sandbox as before; the sandbox only executes them.
 

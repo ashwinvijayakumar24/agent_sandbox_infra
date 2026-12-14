@@ -19,6 +19,8 @@ var (
 	RunOnceSeconds       = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "asi_runonce_seconds", Help: "RunOnce end to end, including the claim wait.", Buckets: prometheus.ExponentialBuckets(0.002, 2, 16)})
 	SessionClaimSeconds  = prometheus.NewHistogram(prometheus.HistogramOpts{Name: "asi_session_claim_seconds", Help: "Waiting for a warm sandbox for a session or RunOnce.", Buckets: prometheus.ExponentialBuckets(0.0005, 2, 18)})
 	SessionClaimTimeouts = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_session_claim_timeouts_total", Help: "Claims that found no warm sandbox within their timeout."})
+	TenantActive         = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "asi_tenant_active", Help: "A tenant's assigned and running attempts, read by the scheduler each tick."}, []string{"tenant"})
+	TenantCap            = prometheus.NewGaugeVec(prometheus.GaugeOpts{Name: "asi_tenant_cap", Help: "A tenant's concurrency quota (absent when unlimited)."}, []string{"tenant"})
 	ReuseEvictions       = prometheus.NewCounter(prometheus.CounterOpts{Name: "asi_reuse_evictions_total", Help: "Idle reuse-key reservations drained so a waiting caller can get a fresh sandbox."})
 	PoolTarget           = prometheus.NewGauge(prometheus.GaugeOpts{Name: "asi_pool_target", Help: "This pool manager's current warm target (fixed or adaptive)."})
 	SandboxResets        = prometheus.NewCounterVec(prometheus.CounterOpts{Name: "asi_sandbox_resets_total", Help: "In-run reuse resets by outcome (full, partial, failed)."}, []string{"outcome"})
@@ -51,7 +53,7 @@ var (
 )
 
 func init() {
-	prometheus.MustRegister(RunOnceTotal, RunOnceSeconds, SessionClaimSeconds, SessionClaimTimeouts, ReuseEvictions, PoolTarget, SandboxResets, SandboxResetSeconds, SchedTicks, SchedTickSeconds, SchedAssignSeconds, SchedDecisions, SchedNoSandbox, SchedIsLeader, SchedLeaderChanges,
+	prometheus.MustRegister(RunOnceTotal, RunOnceSeconds, SessionClaimSeconds, SessionClaimTimeouts, ReuseEvictions, TenantActive, TenantCap, PoolTarget, SandboxResets, SandboxResetSeconds, SchedTicks, SchedTickSeconds, SchedAssignSeconds, SchedDecisions, SchedNoSandbox, SchedIsLeader, SchedLeaderChanges,
 		ReapExpired, ReapRequeued, ReapErrored, ReapTimedOut, TasksByState, WarmSandboxes,
 		WorkerAttempts, WorkerInflight, ClaimToStart, SandboxCallSeconds, RejectedCommits, LostLeases,
 		SandboxCreateSeconds, SandboxCreateErrors, SandboxDestroyed, SandboxVanished, PoolSandboxes)

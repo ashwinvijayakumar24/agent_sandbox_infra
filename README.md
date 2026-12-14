@@ -4,7 +4,9 @@ A control plane and sandbox fleet for running AI agents' code at scale, written 
 
 Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers` nodes (Intel Xeon Gold 6226, 8 cores per node, rootless Podman with no network inside sandboxes). Every number below links to a run folder in [`benchmarks/runs/`](benchmarks/runs/) with its Slurm job, git SHA, node hardware, configuration, raw data and notes. Failed and void runs are kept there too, and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md) is the dated log of what each run taught.
 
-**This is README v1, written at Checkpoint A** (the end of phase 1: the core system on PACE). Claims are listed as earned, not earned, or pending; a claim is earned only by a committed run.
+**This is README v2, written at Checkpoint B** (the end of phase 2). Claims are listed as earned, not earned, blocked or pending; a claim is earned only by a committed run.
+
+**Where the project stands.** Phase 1 (the core system on PACE) and phase 2 (eval mode, the RL integration, fairness) are done, apart from three items that need the owner: Firecracker microVMs on PACE wait for PACE's acceptable-use answer (B1); the RL trainer's own GRPO run through the remote sandbox waits for approval of one small RL-repo change (B2); and the AWS benchmark waits for credentials (B3). The Kubernetes backend (phase 3, M8) is built and tested on kind with gVisor, but has not run on a real cloud cluster. Blockers are in [`docs/BLOCKERS.md`](docs/BLOCKERS.md).
 
 | | Claim | Result | Status |
 |---|---|---|---|
@@ -86,9 +88,9 @@ The first PACE measurement was **void**: the sandbox image had been built four m
 
 ### A6, A7: the RL repo's sandbox, served remotely
 
-`clients/python` provides `RemoteSandbox`, which implements the RL repo's sandbox interface over this system's API. Unchanged RL code can use it.
+`clients/python` provides `RemoteSandbox`, which implements the RL repo's sandbox interface over this system's API. The RL repo's own sandbox tests and sandbox benchmark run against it unchanged, through a wrapper that swaps the sandbox in. The RL trainer builds its sandbox itself, so using it there needs one small RL-repo change, proposed in [`docs/rl_repo_change.md`](docs/rl_repo_change.md) and waiting for approval.
 
-- **Correctness (earned).** The RL repo's own `tests/test_sandbox.py` passes against it on PACE: 30 passed, 4 skipped (two tests are specific to the local sandbox; two isolation properties rootless Podman on PACE cannot provide are skipped by the suite itself). Under the RL repo's sandbox benchmark, every reference solution passed at every concurrency level.
+- **Correctness (earned).** The RL repo's own `tests/test_sandbox.py` passes against it on PACE: 30 passed, 4 skipped in five sessions (two tests are specific to the local sandbox; two isolation properties rootless Podman on PACE cannot provide are skipped by the suite itself). Under the RL repo's sandbox benchmark, every reference solution passed at every concurrency level. In the latest session one test failed, `test_children_are_killed_with_the_group`: it compares a process ID from inside the sandbox with the test machine's processes, which means nothing across machines. That property is now checked inside the sandbox by this repo's conformance suite.
 - **Speed (earned with reuse, up to 128 clients).** 24 remote sandboxes (3 nodes, capped at 8 each) against the RL repo's local sandbox with 24 slots on a 24-core node of the same CPU:
 
 | Concurrent clients | Remote, fresh (exec/s; p99) | Remote, reuse 20 (exec/s; p99) | Local (exec/s; p99) |

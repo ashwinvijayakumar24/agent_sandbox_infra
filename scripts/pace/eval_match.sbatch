@@ -6,7 +6,7 @@
 #
 # Sandboxes use the process backend with the grpo env's Python, the same
 # interpreter the RL repo's LocalSandbox runs, so tracebacks in the feedback
-# the model reads are identical. Concurrency is 48, as in the RL config.
+# the model reads are identical. Concurrency is 24 (8 CPUs; the RL side matches it).
 #SBATCH --job-name=asi_evalmatch
 #SBATCH --account=paceship-simpliearn
 #SBATCH --qos=embers

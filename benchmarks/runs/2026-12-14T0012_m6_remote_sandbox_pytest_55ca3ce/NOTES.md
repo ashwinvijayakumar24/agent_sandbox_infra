@@ -10,3 +10,5 @@ The four skips:
 Unlike on Docker Desktop for Mac, the network tests (`test_proxy_aware_http_fails`, `test_raw_socket_network_blocked`) run and pass here, because the containers have no network.
 
 `pytest-asyncio` (needed by the suite's async tests) was installed into a separate overlay directory, not into the shared grpo env.
+
+Counts: valid (test-suite run; no benchmark).

@@ -116,6 +116,15 @@ func (s *Scheduler) lead(ctx context.Context, l *store.Leader, c Config) {
 			s.Log.Warn("load state", "err", err)
 			continue
 		}
+		// Per-tenant usage and quota, so "no tenant exceeds its concurrency
+		// quota" can be checked from metrics. Active counts assigned and
+		// running attempts, as seen at the start of this tick.
+		for t, n := range st.TenantActive {
+			metrics.TenantActive.WithLabelValues(t).Set(float64(n))
+		}
+		for t, n := range st.TenantCap {
+			metrics.TenantCap.WithLabelValues(t).Set(float64(n))
+		}
 		if c.ReserveWarm > 0 {
 			st.ReserveWarm = map[string]int{}
 			for p := range st.WarmByPool {

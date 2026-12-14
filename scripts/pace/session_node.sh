@@ -92,6 +92,7 @@ if [ "$NODE" = 0 ]; then
     "$BIN/asi-fair" --traces "$ASI_TRACES" --name "${ASI_NAME:-m7_fairness_pace}" --duration "${ASI_FAIR_MIN:-10}m" \
       --latency-scale "${ASI_LATENCY_SCALE:-0.3}" --python python3 \
       --note "PACE session $SLURM_JOB_ID, $want sandbox nodes x ${ASI_TARGET:-32} sandboxes / ${ASI_CAPACITY:-32} slots, podman, sched_flags=${ASI_SCHED_FLAGS:-}" \
+      --scrape "http://$IP:19100/metrics,http://$IP:19101/metrics" \
       --runs "$STORE/asi_runs/bench_runs" > "$LOG/bench.out" 2> "$LOG/bench.err" &
     BENCH=$!
   else

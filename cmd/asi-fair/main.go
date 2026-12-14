@@ -15,11 +15,17 @@
 package main
 
 import (
+	"bufio"
+	"context"
 	"flag"
 	"fmt"
 	"log"
 	"math"
+	"net/http"
 	"os"
+	"strconv"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/bench"
@@ -56,14 +62,19 @@ type window struct {
 }
 
 type summary struct {
-	MeasuredS       float64            `json:"measured_s"`
-	SlotSeconds     map[string]float64 `json:"slot_seconds"`
-	RatioAB         float64            `json:"ratio_a_to_b"`
-	TargetRatio     float64            `json:"target_ratio"`
-	RatioErr        float64            `json:"ratio_relative_error"`
-	WindowsWithin5  float64            `json:"fraction_of_windows_within_5pct"`
-	CappedPeak      int                `json:"capped_tenant_peak"`
-	CappedCap       int                `json:"capped_tenant_cap"`
+	MeasuredS      float64            `json:"measured_s"`
+	SlotSeconds    map[string]float64 `json:"slot_seconds"`
+	RatioAB        float64            `json:"ratio_a_to_b"`
+	TargetRatio    float64            `json:"target_ratio"`
+	RatioErr       float64            `json:"ratio_relative_error"`
+	WindowsWithin5 float64            `json:"fraction_of_windows_within_5pct"`
+	CappedPeak     int                `json:"capped_tenant_peak"`
+	CappedCap      int                `json:"capped_tenant_cap"`
+	// MetricsPeak is the highest asi_tenant_active value scraped from the
+	// schedulers' /metrics (once a second) per tenant: the quota check from
+	// metrics. CappedPeak, from attempt intervals, is exact; the scrape can
+	// miss a spike shorter than a second.
+	MetricsPeak     map[string]float64 `json:"tenant_active_peak_from_metrics,omitempty"`
 	RLTasks         int                `json:"rl_tasks_assigned"`
 	RLWaitP50       float64            `json:"rl_queue_wait_p50_s"`
 	RLWaitP99       float64            `json:"rl_queue_wait_p99_s"`
@@ -101,6 +112,7 @@ func main() {
 	flag.IntVar(&c.ReuseMax, "reuse-max", 0, "in-run reuse for every run")
 	flag.StringVar(&c.Note, "note", "", "free-text note")
 	runs := flag.String("runs", "benchmarks/runs", "where run folders go ('' = do not record)")
+	scrape := flag.String("scrape", "", "comma-separated scheduler /metrics URLs to sample asi_tenant_active from")
 	flag.Parse()
 	c.DurationS, c.WarmupS, c.WindowS, c.RLIntervalS = dur.Seconds(), warm.Seconds(), win.Seconds(), rlEvery.Seconds()
 
@@ -136,6 +148,12 @@ func main() {
 		tB: submit(c.Name+"-b", tB, scheduler.PriorityBatch, c.BatchTasks),
 		tC: submit(c.Name+"-capped", tC, scheduler.PriorityBatch, c.BatchTasks),
 	}
+	peak := map[string]float64{}
+	var peakMu sync.Mutex
+	scrapeCtx, stopScrape := context.WithCancel(ctx)
+	if *scrape != "" {
+		go scrapePeaks(scrapeCtx, strings.Split(*scrape, ","), peak, &peakMu)
+	}
 	t0 := time.Now()
 	from := t0.Add(*warm)
 	until := from.Add(*dur)
@@ -156,6 +174,7 @@ func main() {
 		}
 	}
 	tick.Stop()
+	stopScrape()
 	pending := map[string]int{}
 	for ten, id := range batch {
 		st, _ := s.GetRun(ctx, id)
@@ -202,6 +221,12 @@ func main() {
 	}
 	sum.SharesPass = sum.RatioErr <= 0.05 && pending[tA] > 0 && pending[tB] > 0
 	sum.QuotaPass = sum.CappedPeak <= c.CappedCap
+	if *scrape != "" {
+		peakMu.Lock()
+		sum.MetricsPeak = peak
+		peakMu.Unlock()
+		sum.QuotaPass = sum.QuotaPass && peak[tC] <= float64(c.CappedCap)
+	}
 	sum.PriorityPass = sum.RLTasks > 0 && sum.RLWaitP99 < 5
 	fmt.Printf("%+v\n", sum)
 	if *runs != "" {
@@ -215,5 +240,48 @@ func main() {
 	}
 	if !sum.SharesPass || !sum.QuotaPass || !sum.PriorityPass {
 		os.Exit(1)
+	}
+}
+
+// scrapePeaks samples asi_tenant_active from each URL once a second and
+// keeps the highest value seen per tenant.
+func scrapePeaks(ctx context.Context, urls []string, peak map[string]float64, mu *sync.Mutex) {
+	cl := &http.Client{Timeout: 2 * time.Second}
+	t := time.NewTicker(time.Second)
+	defer t.Stop()
+	for {
+		for _, u := range urls {
+			resp, err := cl.Get(u)
+			if err != nil {
+				continue
+			}
+			sc := bufio.NewScanner(resp.Body)
+			for sc.Scan() {
+				line := sc.Text()
+				if !strings.HasPrefix(line, `asi_tenant_active{tenant="`) {
+					continue
+				}
+				rest := strings.TrimPrefix(line, `asi_tenant_active{tenant="`)
+				i := strings.Index(rest, `"} `)
+				if i < 0 {
+					continue
+				}
+				v, err := strconv.ParseFloat(strings.TrimSpace(rest[i+3:]), 64)
+				if err != nil {
+					continue
+				}
+				mu.Lock()
+				if v > peak[rest[:i]] {
+					peak[rest[:i]] = v
+				}
+				mu.Unlock()
+			}
+			_ = resp.Body.Close()
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
 	}
 }
