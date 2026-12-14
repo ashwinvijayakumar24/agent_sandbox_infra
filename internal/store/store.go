@@ -122,6 +122,9 @@ type RunSpec struct {
 	// task (the default and the safe choice).
 	ReuseMax int
 	Tasks    [][]byte // JSON spec per task
+	// ExpectTasks, if larger than len(Tasks), keeps the run open until
+	// that many tasks exist and finish; the rest arrive by AppendTasks.
+	ExpectTasks int
 }
 
 // CreateRun inserts a run and its tasks. If ClientRequestID was seen before,
@@ -150,7 +153,7 @@ func (s *Store) CreateRun(ctx context.Context, r RunSpec) (id string, created bo
 			max_concurrent, infra_retries, heartbeat_s, task_timeout_s, n_tasks, reuse_max)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
 			r.ID, crid, r.Tenant, r.Kind, r.Priority, r.Pool, r.Spec, r.MaxConcurrent, r.InfraRetries,
-			r.HeartbeatS, r.TaskTimeoutS, len(r.Tasks), r.ReuseMax); e != nil {
+			r.HeartbeatS, r.TaskTimeoutS, max(len(r.Tasks), r.ExpectTasks), r.ReuseMax); e != nil {
 			return e
 		}
 		if _, e := tx.Exec(ctx, `INSERT INTO tenants (id) VALUES ($1) ON CONFLICT DO NOTHING`, r.Tenant); e != nil {
@@ -283,3 +286,39 @@ func (s *Store) ResultsAfter(ctx context.Context, runID string, after int64, lim
 		return x, err
 	})
 }
+
+// AppendTasks adds tasks to a run that is still RUNNING, continuing its
+// task indexes, so a client can submit work over time (an open-loop arrival
+// process) instead of all at once. It returns ErrRunClosed if the run has
+// finished or was cancelled.
+func (s *Store) AppendTasks(ctx context.Context, runID string, tasks [][]byte) error {
+	return s.tx(ctx, func(tx pgx.Tx) error {
+		var tenant, pool string
+		var prio int
+		err := tx.QueryRow(ctx, `SELECT tenant, priority, pool FROM runs WHERE id=$1 AND status='RUNNING' FOR UPDATE`, runID).
+			Scan(&tenant, &prio, &pool)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrRunClosed
+		}
+		if err != nil {
+			return err
+		}
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM tasks WHERE run_id=$1`, runID).Scan(&n); err != nil {
+			return err
+		}
+		rows := make([][]any, len(tasks))
+		for i, t := range tasks {
+			rows[i] = []any{fmt.Sprintf("%s/%06d", runID, n+i), runID, n + i, tenant, prio, pool, t}
+		}
+		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"tasks"},
+			[]string{"id", "run_id", "idx", "tenant", "priority", "pool", "spec"}, pgx.CopyFromRows(rows)); err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE runs SET n_tasks = greatest(n_tasks, $2) WHERE id=$1`, runID, n+len(tasks))
+		return err
+	})
+}
+
+// ErrRunClosed means the run is no longer accepting tasks.
+var ErrRunClosed = errors.New("store: run is finished or cancelled")

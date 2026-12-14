@@ -93,7 +93,11 @@ func (m *Manager) Run(ctx context.Context) error {
 		if err := m.step(ctx); err != nil && ctx.Err() == nil {
 			m.Log.Warn("pool step", "err", err)
 		}
-		if m.Cfg.Auto != nil && time.Since(lastSize) > 2*time.Second {
+		every := 2 * time.Second
+		if m.Cfg.Auto != nil && m.Cfg.Auto.OnDemand {
+			every = 200 * time.Millisecond
+		}
+		if m.Cfg.Auto != nil && time.Since(lastSize) > every {
 			m.resize(ctx)
 			lastSize = time.Now()
 		}

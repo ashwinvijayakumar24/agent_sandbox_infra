@@ -26,3 +26,16 @@ func TestSizing(t *testing.T) {
 		t.Fatalf("max: %d", got)
 	}
 }
+
+func TestOnDemandFollowsWaitingTasks(t *testing.T) {
+	z := Sizing{Max: 16, OnDemand: true}
+	if got := z.Next(10, 100, 2, time.Second, 0); got != 0 {
+		t.Fatalf("no waiting tasks must mean no warm sandboxes, got %d", got)
+	}
+	if got := z.Next(0, 0, 2, time.Second, 5); got != 3 {
+		t.Fatalf("5 waiting over 2 agents: want 3, got %d", got)
+	}
+	if got := z.Next(0, 0, 1, time.Second, 100); got != 16 {
+		t.Fatalf("bounded by Max: got %d", got)
+	}
+}

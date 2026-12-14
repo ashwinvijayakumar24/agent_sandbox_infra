@@ -105,3 +105,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`2026-12-13T2351_m4_pace_faults_0dd3cf7`](runs/2026-12-13T2351_m4_pace_faults_0dd3cf7/) (4 nodes, 6,000 real-trace tasks, 29 faults).
 - **Results:** 6,000/6,000 results, 0 duplicates, 0 rejected commits; 227 tasks retried, 227 recovered (100%); leader failover in 0.78 s; the stream consumer received 6,000 results with 0 gaps and 0 duplicates across 5 reconnects. About 54,200 trajectories per hour.
 - **Learned:** the fencing and lease design holds under every planned PACE fault. Containers with no network are created about 4× faster on PACE (0.18 s versus 0.69 s), so isolation and speed point the same way here. A lost pool manager can leave containers whose creation was in flight; a startup cleanup of dead agents' containers is a follow-up.
+
+## 2026-12-13: fairness, quotas and RL priority hold (M7, laptop)
+
+- **Question:** do two saturating tenants at weights 2:1 get 2:1 shares, is a tenant cap never exceeded, and does RL-priority work wait under 5 s at p99 while batch work saturates the cluster?
+- **Run:** [`2026-12-13T2303_m7_fairness_laptop_process_03190ab`](runs/2026-12-13T2303_m7_fairness_laptop_process_03190ab/) (10 minutes, 24 slots).
+- **Results:** share ratio 1.972 (1.4% from 2:1; every 30 s window within 5%); capped tenant peaked at exactly its cap of 4; RL p99 queue wait 0.83 s across 976 tasks, while batch tasks waited a median of 314 s.
+- **Learned:** strict priority tiers plus weighted fair share inside a tier meet all three targets. The warm reserve matters for the RL wait: without reserved sandboxes, an RL task would wait for a sandbox to be created, not just for a slot.

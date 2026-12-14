@@ -1,0 +1,18 @@
+{
+  "name": "m7_fairness_laptop_process",
+  "traces": "/tmp/asi-e2e/chaos.jsonl",
+  "pool": "default",
+  "duration_s": 600,
+  "warmup_s": 30,
+  "window_s": 30,
+  "batch_tasks_per_tenant": 40000,
+  "weight_a": 2,
+  "weight_b": 1,
+  "capped_tenant_cap": 4,
+  "rl_burst": 8,
+  "rl_interval_s": 5,
+  "latency_scale": 0.3,
+  "python": "python3",
+  "reuse_max": 0,
+  "note": "laptop M-series, process backend, 24 warm / 24 slots, scheduler --reserve-warm 4"
+}

@@ -134,15 +134,51 @@ func Summarize(ctx context.Context, s *store.Store, runID string) (Summary, erro
 // Submit creates a replay run with n tasks cycling through eps.
 func Submit(ctx context.Context, s *store.Store, name, tenant, pool string, priority int, eps []trace.Episode, n int,
 	latencyScale float64, python string, heartbeatS float64, infraRetries, maxConc, reuseMax, recheck int, spec []byte) (string, error) {
+	return SubmitAt(ctx, s, name, tenant, pool, priority, eps, n, latencyScale, python, heartbeatS, infraRetries, maxConc, reuseMax, recheck, spec, 0)
+}
+
+// SubmitAt is Submit with an open-loop arrival process: with rate > 0,
+// tasks are added at that many per second (in 100 ms batches) and SubmitAt
+// returns once the last one is queued. Every task is queued at its own
+// arrival time, so queue wait measures the system, not the backlog.
+func SubmitAt(ctx context.Context, s *store.Store, name, tenant, pool string, priority int, eps []trace.Episode, n int,
+	latencyScale float64, python string, heartbeatS float64, infraRetries, maxConc, reuseMax, recheck int, spec []byte, rate float64) (string, error) {
 	tasks := make([][]byte, n)
 	for i := range tasks {
 		b, _ := json.Marshal(worker.ReplaySpec{Agent: "replay", Episode: eps[i%len(eps)], LatencyScale: latencyScale, Python: python, Recheck: recheck})
 		tasks[i] = b
 	}
 	runID := fmt.Sprintf("%s-%d", name, time.Now().UnixNano())
+	first := tasks
+	if rate > 0 {
+		first = nil
+	}
 	_, _, err := s.CreateRun(ctx, store.RunSpec{ID: runID, Tenant: tenant, Kind: "bench", Priority: priority, Pool: pool,
-		Spec: spec, MaxConcurrent: maxConc, InfraRetries: infraRetries, HeartbeatS: heartbeatS, TaskTimeoutS: 600, ReuseMax: reuseMax, Tasks: tasks})
-	return runID, err
+		Spec: spec, MaxConcurrent: maxConc, InfraRetries: infraRetries, HeartbeatS: heartbeatS, TaskTimeoutS: 600, ReuseMax: reuseMax,
+		Tasks: first, ExpectTasks: n})
+	if err != nil || rate <= 0 {
+		return runID, err
+	}
+	start := time.Now()
+	sent := 0
+	for sent < n {
+		due := int(time.Since(start).Seconds() * rate)
+		if due > n {
+			due = n
+		}
+		if due > sent {
+			if err := s.AppendTasks(ctx, runID, tasks[sent:due]); err != nil {
+				return runID, err
+			}
+			sent = due
+		}
+		select {
+		case <-ctx.Done():
+			return runID, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	return runID, nil
 }
 
 // Wait polls until no task of the run is active or the deadline passes.

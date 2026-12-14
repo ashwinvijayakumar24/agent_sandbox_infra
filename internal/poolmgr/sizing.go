@@ -20,12 +20,23 @@ type Sizing struct {
 	Min, Max int
 	// Headroom is the 1.5 in the formula.
 	Headroom float64
+	// OnDemand is the "cold" arm of the benchmark (PLAN.md section 3.3):
+	// no sandbox exists before a task waits for one. The target is this
+	// agent's share of waiting tasks, with no headroom, bounded by Max.
+	OnDemand bool
 }
 
 // Next returns the new target.
 func (z Sizing) Next(current int, claimsPerSec float64, agents int, p90Create time.Duration, pending int) int {
 	if agents < 1 {
 		agents = 1
+	}
+	if z.OnDemand {
+		want := (pending + agents - 1) / agents
+		if z.Max > 0 && want > z.Max {
+			want = z.Max
+		}
+		return want
 	}
 	h := z.Headroom
 	if h <= 0 {

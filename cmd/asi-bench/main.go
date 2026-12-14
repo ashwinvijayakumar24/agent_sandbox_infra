@@ -33,6 +33,7 @@ type config struct {
 	MaxConc      int     `json:"max_concurrent"`
 	ReuseMax     int     `json:"reuse_max"`
 	Recheck      int     `json:"recheck"`
+	Rate         float64 `json:"arrival_rate_per_s"`
 	Note         string  `json:"note"`
 }
 
@@ -52,6 +53,7 @@ func main() {
 	flag.IntVar(&c.MaxConc, "max-concurrent", 0, "per-run concurrency cap")
 	flag.IntVar(&c.Recheck, "recheck", 8, "reruns of a mismatching step to classify nondeterministic programs")
 	flag.IntVar(&c.ReuseMax, "reuse-max", 0, "in-run reuse: tasks one sandbox may serve (0 = fresh sandbox per task)")
+	flag.Float64Var(&c.Rate, "rate", 0, "open-loop arrivals: submit tasks at this many per second (0 = all at once)")
 	flag.StringVar(&c.Note, "note", "", "free-text note stored in config.json")
 	runs := flag.String("runs", "benchmarks/runs", "where run folders go ('' = do not record)")
 	timeout := flag.Duration("timeout", 2*time.Hour, "give up after this long")
@@ -73,7 +75,7 @@ func main() {
 			log.Fatal(err)
 		}
 		spec, _ := json.Marshal(c)
-		runID, err = bench.Submit(ctx, s, c.Name, c.Tenant, c.Pool, c.Priority, eps, c.Tasks, c.LatencyScale, c.Python, c.HeartbeatS, c.InfraRetries, c.MaxConc, c.ReuseMax, c.Recheck, spec)
+		runID, err = bench.SubmitAt(ctx, s, c.Name, c.Tenant, c.Pool, c.Priority, eps, c.Tasks, c.LatencyScale, c.Python, c.HeartbeatS, c.InfraRetries, c.MaxConc, c.ReuseMax, c.Recheck, spec, c.Rate)
 		if err != nil {
 			log.Fatal(err)
 		}

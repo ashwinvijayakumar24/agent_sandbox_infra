@@ -28,6 +28,7 @@ func main() {
 	pool := flag.String("pool", "default", "pool name")
 	target := flag.Int("target", 16, "warm sandboxes to keep (the starting value with --auto)")
 	auto := flag.Bool("auto", false, "adapt the target to demand: claim rate x p90 create time x 1.5, growing while tasks wait")
+	onDemand := flag.Bool("on-demand", false, "cold arm: create a sandbox only when a task waits for one (target = waiting tasks / agents, up to --max)")
 	minT := flag.Int("min", 2, "smallest adaptive target")
 	maxT := flag.Int("max", 64, "largest adaptive target (bound it by node memory)")
 	maxCreating := flag.Int("max-creating", 8, "concurrent creations")
@@ -90,7 +91,10 @@ func main() {
 		os.Exit(2)
 	}
 	cfg := poolmgr.Config{AgentID: *id, Pool: *pool, Node: cli.Hostname(), Target: *target, MaxCreating: *maxCreating}
-	if *auto {
+	if *onDemand {
+		cfg.Auto = &poolmgr.Sizing{Max: *maxT, OnDemand: true}
+		cfg.Target = 0
+	} else if *auto {
 		cfg.Auto = &poolmgr.Sizing{Min: *minT, Max: *maxT}
 	}
 	m := poolmgr.New(s, b, cfg, log)
