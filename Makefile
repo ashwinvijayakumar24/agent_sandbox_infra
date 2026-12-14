@@ -13,6 +13,7 @@ smoke: build
 # All commands for linux/amd64 (PACE nodes), in bin/linux_amd64.
 linux:
 	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o bin/linux_amd64/ ./cmd/...
+	CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go test -c -trimpath -o bin/linux_amd64/conformance.test ./internal/conformance
 
 .PHONY: sandboxd-linux image
 sandboxd-linux:

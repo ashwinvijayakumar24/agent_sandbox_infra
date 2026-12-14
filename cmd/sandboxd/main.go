@@ -32,11 +32,18 @@ func main() {
 	maxConc := flag.Int("max-concurrent", 0, "bound on concurrent Run/Exec calls (0 = unbounded)")
 	id := flag.String("id", os.Getenv("ASI_SANDBOX_ID"), "sandbox id reported by Health")
 	pathEnv := flag.String("path", "/usr/local/bin:/usr/bin:/bin", "PATH for commands")
+	vmInitF := flag.Bool("vm-init", false, "run as PID 1 of a Firecracker guest: mount /proc, cgroups and tmpfs dirs,\n"+
+		"then run sandboxd as a child and reap orphans (see vminit_linux.go)")
+	vmWorkMB := flag.Int("vm-work-mb", 256, "with --vm-init: size of the memory-backed /work")
+	vmTmpMB := flag.Int("vm-tmp-mb", 256, "with --vm-init: size of the memory-backed /tmp")
 	podPID := flag.Bool("pod-pid-namespace", false, "the process namespace holds only this sandbox's Kubernetes pod (PID 1 is its pause process), so\n"+
 		"Reset kills every other process; never set on a shared host")
 	external := flag.String("external-capabilities", "", "comma-separated protections enforced outside sandboxd (for example no_network by a\n"+
 		"Kubernetes NetworkPolicy, fs_write_isolation by a read-only root filesystem); reported as capabilities, and checked by the conformance suite")
 	flag.Parse()
+	if *vmInitF {
+		vmInit(os.Args[1:], *userName, *vmWorkMB, *vmTmpMB) // never returns
+	}
 	log := slog.New(slog.NewJSONHandler(os.Stderr, nil))
 
 	opt := proc.Options{Path: *pathEnv}
