@@ -37,6 +37,12 @@ type Config struct {
 	// ExtraCapabilities are protections enforced outside the process, such
 	// as no_network when the sandbox has no network interface.
 	ExtraCapabilities []string
+	// PodPIDNamespace says this sandbox shares a process namespace with only
+	// its own pod (Kubernetes shareProcessNamespace, one container), so every
+	// process visible except PID 1, the pod's pause process, belongs to the
+	// sandbox. Reset may then kill them all even though sandboxd is not PID 1.
+	// Never set it on a shared host: Reset would kill unrelated processes.
+	PodPIDNamespace bool
 }
 
 // Server implements the DaemonService.

@@ -132,6 +132,9 @@ func BuildPod(p *v1.SandboxPool) *corev1.Pod {
 					"--session-dir", "/work", "--run-base", "/tmp/asi-runs",
 					"--user", "", "--cgroup-root", "off",
 					"--external-capabilities", externalCaps,
+					// shareProcessNamespace (above) makes the pause process PID 1,
+					// so Reset needs this to kill stray processes.
+					"--pod-pid-namespace",
 				},
 				Ports:     []corev1.ContainerPort{{Name: "sandboxd", ContainerPort: pt}},
 				Resources: res,

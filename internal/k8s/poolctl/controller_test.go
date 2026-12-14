@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -74,6 +75,8 @@ func TestCreatesHardenedWarmPods(t *testing.T) {
 		t.Error("no ephemeral-storage limit")
 	case s.ShareProcessNamespace == nil || !*s.ShareProcessNamespace:
 		t.Error("no shared process namespace (zombies would not be reaped)")
+	case !slices.Contains(c.Args, "--pod-pid-namespace"):
+		t.Error("shared process namespace without --pod-pid-namespace (Reset could not kill strays)")
 	case s.RestartPolicy != corev1.RestartPolicyNever:
 		t.Error("restart policy")
 	}

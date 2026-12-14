@@ -32,6 +32,8 @@ func main() {
 	maxConc := flag.Int("max-concurrent", 0, "bound on concurrent Run/Exec calls (0 = unbounded)")
 	id := flag.String("id", os.Getenv("ASI_SANDBOX_ID"), "sandbox id reported by Health")
 	pathEnv := flag.String("path", "/usr/local/bin:/usr/bin:/bin", "PATH for commands")
+	podPID := flag.Bool("pod-pid-namespace", false, "the process namespace holds only this sandbox's Kubernetes pod (PID 1 is its pause process), so\n"+
+		"Reset kills every other process; never set on a shared host")
 	external := flag.String("external-capabilities", "", "comma-separated protections enforced outside sandboxd (for example no_network by a\n"+
 		"Kubernetes NetworkPolicy, fs_write_isolation by a read-only root filesystem); reported as capabilities, and checked by the conformance suite")
 	flag.Parse()
@@ -69,7 +71,7 @@ func main() {
 			extra = append(extra, c)
 		}
 	}
-	srv, err := sandboxd.New(sandboxd.Config{SessionDir: *session, RunBase: *runBase, SandboxID: *id, MaxConcurrent: *maxConc, Proc: opt, ExtraCapabilities: extra})
+	srv, err := sandboxd.New(sandboxd.Config{SessionDir: *session, RunBase: *runBase, SandboxID: *id, MaxConcurrent: *maxConc, Proc: opt, ExtraCapabilities: extra, PodPIDNamespace: *podPID})
 	if err != nil {
 		log.Error("init", "err", err)
 		os.Exit(1)

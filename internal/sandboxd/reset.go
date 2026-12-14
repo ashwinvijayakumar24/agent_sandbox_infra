@@ -40,9 +40,15 @@ func (s *Server) Reset(ctx context.Context, _ *connect.Request[sandboxdv1.ResetR
 	// Only as init of its own PID namespace (a container or VM) can sandboxd
 	// kill "everything else" safely; on a shared host that would kill the
 	// user's other processes.
-	if os.Getpid() == 1 {
+	switch {
+	case os.Getpid() == 1:
 		out.Full = true
-		out.Killed = int32(killAllButSelf())
+		out.Killed = int32(killAll(false))
+	case s.cfg.PodPIDNamespace:
+		// In a Kubernetes pod with a shared process namespace the pause
+		// process is PID 1 and reaps orphans; everything else is ours.
+		out.Full = true
+		out.Killed = int32(killAll(true))
 	}
 	for _, d := range []string{s.cfg.SessionDir, s.cfg.RunBase} {
 		n, err := emptyDir(d)
@@ -55,20 +61,35 @@ func (s *Server) Reset(ctx context.Context, _ *connect.Request[sandboxdv1.ResetR
 	return connect.NewResponse(out), nil
 }
 
-// killAllButSelf SIGKILLs every process visible in /proc except this one,
-// then reaps zombies (as PID 1, sandboxd inherits orphans).
-func killAllButSelf() int {
+// killTargets returns the pids Reset kills: every visible pid except this
+// process and, when keepInit is set, PID 1.
+func killTargets(pids []int, self int, keepInit bool) []int {
+	var out []int
+	for _, pid := range pids {
+		if pid == self || (keepInit && pid == 1) {
+			continue
+		}
+		out = append(out, pid)
+	}
+	return out
+}
+
+// killAll SIGKILLs every process visible in /proc except this one (and PID 1
+// when keepInit is set), then reaps zombies: as PID 1 sandboxd inherits
+// orphans, and its own killed children need reaping in either case.
+func killAll(keepInit bool) int {
 	ents, err := os.ReadDir("/proc")
 	if err != nil {
 		return 0
 	}
-	n := 0
-	self := os.Getpid()
+	var pids []int
 	for _, e := range ents {
-		pid, err := strconv.Atoi(e.Name())
-		if err != nil || pid == self {
-			continue
+		if pid, err := strconv.Atoi(e.Name()); err == nil {
+			pids = append(pids, pid)
 		}
+	}
+	n := 0
+	for _, pid := range killTargets(pids, os.Getpid(), keepInit) {
 		if syscall.Kill(pid, syscall.SIGKILL) == nil {
 			n++
 		}
