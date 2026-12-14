@@ -1,0 +1,34 @@
+{
+  "run_id": "m8_k8s_chaos_gvisor-1797222893367206000",
+  "tasks": 1000,
+  "by_state": {
+    "SUCCEEDED": 1000
+  },
+  "wall_s": 150.998631,
+  "trajectories_per_hour": 23841.27575302322,
+  "queue_wait_p50_s": 69.845092,
+  "queue_wait_p99_s": 141.82608809,
+  "run_time_p50_s": 1.091893,
+  "run_time_p99_s": 2.947596409999997,
+  "task_latency_p50_s": 71.683672,
+  "task_latency_p99_s": 145.65617663,
+  "sandbox_create_p50_s": 1.0354838960000001,
+  "retried_tasks": 12,
+  "recovered_tasks": 12,
+  "observation_mismatches": 0,
+  "integrity": {
+    "Tasks": 1000,
+    "Results": 1000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 2
+  },
+  "integrity_pass": true,
+  "extra": {
+    "attempts_failed_infra_or_lost": 13,
+    "attempts_lost": 0,
+    "kill_rounds": 15,
+    "pods_deleted": 60,
+    "pods_deleted_claimed": 37
+  }
+}

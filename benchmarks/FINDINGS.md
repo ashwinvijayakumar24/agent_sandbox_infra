@@ -36,3 +36,31 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`2026-12-13T2131_m2_docker_backend_5ce13d0`](runs/2026-12-13T2131_m2_docker_backend_5ce13d0/).
 - **Results:** 300/300 tasks succeeded with 0 infra failures. Container creation p50 is 1.55 s against a task run time p50 of 0.12 s, so pool refill bounds throughput at about 13,000 trajectories per hour.
 - **Learned:** two pool-manager bugs, both fixed with tests. (1) Reconciliation listed containers before reading rows, so a sandbox turning warm in between looked "vanished" and its attempt was failed: 8 of 308 attempts in the first try. (2) Shutdown leaked containers that were still being created. Fresh-container-per-task is expensive on Docker; that is the cost Firecracker snapshots (M3) target.
+
+## 2026-12-13: M8 gVisor on kind on Apple Silicon
+
+- **Question:** can gVisor run in kind's node containers on an Apple Silicon Mac with Docker Desktop, or must the Kubernetes backend fall back to runc?
+- **Run:** no run folder; `scripts/kind/install-gvisor.sh` and `scripts/kind/check-gvisor.sh` on kind v0.32.0 (node image v1.36.1, containerd 2.3.1), Docker Desktop 28.5.1 (linuxkit kernel 6.11.11, arm64).
+- **Results:** it works. gVisor release 20261207.4 for aarch64 runs pods with `runtimeClassName: gvisor`; inside, `uname` reports `4.19.0-gvisor` and `dmesg` shows gVisor's boot lines. Two install details were needed: releases now ship one tarball (`gvisor.tar.bz2` with a SHA-512 file) rather than loose `runsc` binaries, and `runsc` needs its `gvisor-bin` helper directory (for example `gvisor_sentry`) next to it.
+- **Learned:** the laptop can run the real isolation tier, so the Kubernetes backend keeps gVisor rather than runc. `kubectl port-forward` does not reach a gVisor pod's listeners, because gVisor has its own network stack, so tests reach sandboxes from inside the cluster.
+
+## 2026-12-13: M8 conformance suite against sandbox pods (runc and gVisor)
+
+- **Question:** does a sandbox pod pass the conformance suite, including the Kubernetes checks (outbound connections blocked by NetworkPolicy, no service-account token)?
+- **Run:** [`2026-12-13T2240_m8_conformance_k8s_55e0e8c`](runs/2026-12-13T2240_m8_conformance_k8s_55e0e8c/).
+- **Results:** every check passes under both runc and gVisor, including `no_network`, `no_service_account_token`, `fs_write_isolation` (read-only root filesystem), and memory and CPU limits. The kubelet's per-pod PID limit (512) stops a fork loop at 500 children under runc. Under gVisor it does not map one-to-one: `fork` fails with `ENOMEM` after about 228 children and then the gVisor kernel process exits, so the pod fails. The host is unaffected. Two attempts did not count: one where my script reused the runner pod's name while it was still being deleted (the runner was killed, exit 137), and one runc attempt that exposed the bug below.
+- **Learned:** sandboxd was PID 1 in the pod and did not reap orphaned processes, so zombies kept holding PIDs until the pod limit was reached. Pods now share their process namespace, which makes the pause container PID 1 and reaps them. Under gVisor a fork bomb costs the sandbox rather than just the fork; that is safe here, because a failed pod is replaced and its task retried.
+
+## 2026-12-13: M8 chaos test on kind, 20% of sandbox pods deleted every 10 s
+
+- **Question:** with the control plane and gVisor sandboxes on Kubernetes, does every task still get exactly one result when sandbox pods are deleted mid-run?
+- **Run:** [`2026-12-13T2237_m8_k8s_chaos_gvisor_ab164d5`](runs/2026-12-13T2237_m8_k8s_chaos_gvisor_ab164d5/).
+- **Results:** 1,000/1,000 tasks succeeded with 1,000 results and 0 duplicates. 15 rounds deleted 60 pods, 37 of them claimed. 13 attempts failed for infrastructure reasons and all 12 affected tasks recovered; the fencing check rejected 2 stale commits.
+- **Learned:** the M8 chaos "done when" check holds. Most deleted claimed pods were warm sandboxes not yet in use, so reconciliation absorbed them without touching a task.
+
+## 2026-12-13: M8 replay equivalence, Docker backend versus Kubernetes backend
+
+- **Question:** does the same replay run produce the same results on the Docker backend and the Kubernetes backend?
+- **Runs:** [Kubernetes, gVisor](runs/2026-12-13T2238_m8_replay_k8s_gvisor_ab164d5/) and [Docker, runc](runs/2026-12-13T2239_m8_replay_docker_ab164d5/).
+- **Results:** 300/300 tasks succeeded on each, with 515 steps compared and 0 mismatches on each, and all 300 task outputs identical between the two. Task run time p50 is 0.20 s under gVisor against 0.075 s under runc. Throughput was higher on Kubernetes (about 27,400 against 16,400 per hour) because claiming a running pod is faster than creating a container, although the two setups were not sized identically.
+- **Learned:** the M8 equivalence check holds. gVisor's system-call interception roughly triples the time of a short Python program on this laptop; that is the isolation cost to quote, not the pool's.

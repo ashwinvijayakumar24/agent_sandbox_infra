@@ -1,0 +1,14 @@
+{
+  "name": "m8_replay_docker",
+  "traces": "/private/tmp/claude-501/s/590737703686/scratchpad/m8_300.jsonl",
+  "tasks": 300,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0,
+  "python": "python3",
+  "heartbeat_s": 6,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "note": "same traces and tasks as m8_replay_k8s_gvisor; Docker Desktop containers (runc), 1 worker x 16 slots, 1 pool manager (target 12, 6 concurrent creations)"
+}

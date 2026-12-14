@@ -1,0 +1,16 @@
+{
+  "name": "m8_k8s_chaos_gvisor",
+  "traces": "/private/tmp/claude-501/s/590737703686/scratchpad/m8_300.jsonl",
+  "tasks": 1000,
+  "kube_context": "kind-asi",
+  "namespace": "asi",
+  "pool": "default",
+  "kill_fraction": 0.2,
+  "kill_every": 10000000000,
+  "kill_start": 5000000000,
+  "latency_scale": 0.2,
+  "heartbeat_s": 6,
+  "infra_retries": 8,
+  "seed": 1,
+  "note": "kind (1 control-plane + 1 worker node), gVisor pods, 2 workers x 8 slots, 2 pool managers (target 6), SandboxPool replicas 8"
+}

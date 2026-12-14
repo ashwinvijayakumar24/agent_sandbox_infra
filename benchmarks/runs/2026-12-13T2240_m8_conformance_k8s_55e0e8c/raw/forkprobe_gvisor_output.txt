@@ -1,0 +1,14 @@
+# python3 forkprobe.py N in a plain gVisor pod (kubelet podPidsLimit 512), 2026-12-13
+== n=300
+100 0.3
+200 0.57
+blocked 227 [Errno 12] Cannot allocate memory 0.66
+waiting on pid 5: waiting on PID 5 in sandbox "8d68c78c...": urpc method "containerManager.WaitPID" failed: EOF
+command terminated with exit code 128
+== n=700
+100 0.25
+200 0.49
+blocked 228 [Errno 12] Cannot allocate memory 0.6
+waiting on pid 5: waiting on PID 5 in sandbox "bf4b0fa6...": urpc method "containerManager.WaitPID" failed: EOF
+command terminated with exit code 128
+# pod status afterwards: phase Failed, container terminated with exit code 128
