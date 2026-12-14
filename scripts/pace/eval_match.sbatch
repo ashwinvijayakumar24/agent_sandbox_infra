@@ -1,6 +1,6 @@
 #!/bin/bash
 # M5 eval-match, asi side: serve the base Llama 3.2 3B Instruct with vLLM on
-# one embers H100 and run the held-out code eval through asi on the same node.
+# one embers H100 (the same local weights the RL repo resolves through pts.paths.model_dir), and run the held-out code eval through asi on the same node.
 # The RL repo side is scripts/pace/eval_match_rl.sh; compare the two with
 #   asi-eval compare --run <id> --rl <rl out>/eval_code/base/per_item_eval_id.jsonl
 #
@@ -36,7 +36,7 @@ pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait; }
 trap cleanup EXIT
 
-"$PY" -m vllm.entrypoints.openai.api_server --model meta-llama/Llama-3.2-3B-Instruct --served-model-name policy \
+"$PY" -m vllm.entrypoints.openai.api_server --model $STORE/models/Llama-3.2-3B-Instruct --served-model-name policy \
   --host 127.0.0.1 --port 8000 --max-model-len 4096 --gpu-memory-utilization 0.85 --seed 0 > "$J/vllm.log" 2>&1 &
 pids+=($!)
 
