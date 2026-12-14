@@ -20,7 +20,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	k8sruntime "k8s.io/apimachinery/pkg/runtime"
-	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/config"
@@ -54,12 +53,7 @@ func repoRoot() string {
 }
 
 // Scheme has the core and SandboxPool types.
-func Scheme() *k8sruntime.Scheme {
-	s := k8sruntime.NewScheme()
-	_ = clientgoscheme.AddToScheme(s)
-	_ = v1.AddToScheme(s)
-	return s
-}
+func Scheme() *k8sruntime.Scheme { return poolctl.NewScheme() }
 
 // Start launches envtest and, if withController, the pool controller with
 // a short resync. Call Stop when done.

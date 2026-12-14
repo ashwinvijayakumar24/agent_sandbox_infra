@@ -1,3 +1,5 @@
 *
 !bin/linux_amd64/sandboxd
 !bin/linux_arm64/sandboxd
+!bin/linux_amd64/control
+!bin/linux_arm64/control

@@ -28,3 +28,10 @@ generate:
 # the directory; run tests with KUBEBUILDER_ASSETS=$$(make -s envtest).
 envtest:
 	@go run sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.25 use -p path --bin-dir $(HOME)/.local/share/asi-envtest
+
+.PHONY: control-linux control-image
+# The control-plane commands for linux/arm64 and linux/amd64 (the Kubernetes image).
+control-linux:
+	for a in amd64 arm64; do CGO_ENABLED=0 GOOS=linux GOARCH=$$a go build -trimpath -ldflags="-s -w" -o bin/linux_$$a/control/ ./cmd/asi-api ./cmd/asi-scheduler ./cmd/asi-worker ./cmd/asi-poolmgr ./cmd/asi-k8s-controller; done
+control-image: control-linux
+	docker build -t asi-control:dev -f images/control/Dockerfile .

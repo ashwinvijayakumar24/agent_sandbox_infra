@@ -1,0 +1,53 @@
+# The SandboxPool controller (cmd/asi-k8s-controller).
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: asi-controller, namespace: asi}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: asi-controller}
+rules:
+  - apiGroups: [sandbox.asi.dev]
+    resources: [sandboxpools]
+    verbs: [get, list, watch]
+  - apiGroups: [sandbox.asi.dev]
+    resources: [sandboxpools/status]
+    verbs: [get, update, patch]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, create, delete]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [coordination.k8s.io]
+    resources: [leases]
+    verbs: [get, list, watch, create, update, patch]
+  - apiGroups: [""]
+    resources: [events]
+    verbs: [create, patch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: asi-controller}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: asi-controller}
+subjects: [{kind: ServiceAccount, name: asi-controller, namespace: asi}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: asi-controller, namespace: asi}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: asi-controller}}
+  template:
+    metadata: {labels: {app: asi-controller}}
+    spec:
+      serviceAccountName: asi-controller
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: controller
+          image: asi-control:dev
+          imagePullPolicy: Never
+          command: [/usr/local/bin/asi-k8s-controller, --leader-elect]
+          readinessProbe: {httpGet: {path: /readyz, port: 8081}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 256Mi}}

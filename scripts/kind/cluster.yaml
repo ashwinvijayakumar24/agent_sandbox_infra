@@ -1,0 +1,24 @@
+# kind cluster for the M8 Kubernetes backend: one control-plane node and one
+# worker. Created by scripts/kind/up.sh.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: asi
+nodes:
+  - role: control-plane
+  - role: worker
+networking:
+  # kindnet enforces NetworkPolicy (kind v0.24 and later); see the M8 notes.
+  disableDefaultCNI: false
+kubeadmConfigPatches:
+  # The per-pod process limit. Kubernetes has no per-pod field for it; the
+  # kubelet applies podPidsLimit to every pod's cgroup.
+  - |
+    kind: KubeletConfiguration
+    podPidsLimit: 512
+containerdConfigPatches:
+  # The gVisor runtime handler. scripts/kind/install-gvisor.sh copies runsc
+  # and its containerd shim into every node; the RuntimeClass "gvisor"
+  # (deploy/k8s/runtimeclass.yaml) selects this handler.
+  - |-
+    [plugins."io.containerd.grpc.v1.cri".containerd.runtimes.runsc]
+      runtime_type = "io.containerd.runsc.v1"

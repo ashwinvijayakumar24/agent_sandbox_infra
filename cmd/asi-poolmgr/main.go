@@ -1,6 +1,8 @@
 // Command asi-poolmgr keeps a pool of warm sandboxes on this node using the
-// process, docker or podman backend. (The Firecracker node agent and the
-// Kubernetes controller are separate commands.)
+// process, docker, podman or kubernetes backend. With kubernetes it claims
+// pods from a SandboxPool that asi-k8s-controller keeps warm, so it must run
+// where pod IPs are reachable (inside the cluster). The Firecracker node
+// agent is a separate command.
 package main
 
 import (
@@ -9,7 +11,10 @@ import (
 	"os"
 	"path/filepath"
 
+	ctrl "sigs.k8s.io/controller-runtime"
+
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/backend"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/backend/kube"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/cli"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/metrics"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/poolmgr"
@@ -18,7 +23,7 @@ import (
 
 func main() {
 	dsn := flag.String("dsn", cli.Env("ASI_DSN", ""), "Postgres DSN")
-	kind := flag.String("backend", "process", "process | docker | podman")
+	kind := flag.String("backend", "process", "process | docker | podman | kubernetes")
 	pool := flag.String("pool", "default", "pool name")
 	target := flag.Int("target", 16, "warm sandboxes to keep")
 	maxCreating := flag.Int("max-creating", 8, "concurrent creations")
@@ -30,7 +35,13 @@ func main() {
 	baseDir := flag.String("dir", filepath.Join(os.TempDir(), "asi-pool"), "per-sandbox directories (process backend)")
 	id := flag.String("id", fmt.Sprintf("ag-%s-%d", cli.Hostname(), os.Getpid()), "agent id")
 	metricsAddr := flag.String("metrics", "", "address for /metrics")
+	k8sNS := flag.String("k8s-namespace", cli.Env("POD_NAMESPACE", "default"), "namespace of the SandboxPool (kubernetes)")
+	k8sPool := flag.String("k8s-pool", "", "SandboxPool to claim pods from (kubernetes; default: --pool)")
+	k8sPort := flag.Int("k8s-port", 7000, "sandboxd port in sandbox pods (kubernetes)")
 	flag.Parse()
+	if *kind == "kubernetes" {
+		*id = kube.LabelValue(*id) // stored as a pod label
+	}
 	log := cli.Logger("poolmgr").With("agent", *id)
 	ctx, stop := cli.SignalContext()
 	defer stop()
@@ -52,6 +63,21 @@ func main() {
 		b = backend.NewProcess(bin, filepath.Join(*baseDir, *id), *advertise)
 	case "docker", "podman":
 		b = &backend.Container{CLI: *kind, Image: *image, Agent: *id, Advertise: *advertise, MemoryMB: *memMB, PidsLimit: *pids}
+	case "kubernetes":
+		cfg, err := ctrl.GetConfig()
+		if err != nil {
+			log.Error("kubernetes config", "err", err)
+			os.Exit(1)
+		}
+		c, err := kube.NewClient(cfg)
+		if err != nil {
+			log.Error("kubernetes client", "err", err)
+			os.Exit(1)
+		}
+		if *k8sPool == "" {
+			*k8sPool = *pool
+		}
+		b = &kube.Backend{Client: c, Namespace: *k8sNS, Pool: *k8sPool, Agent: *id, Port: *k8sPort}
 	default:
 		log.Error("unknown backend", "backend", *kind)
 		os.Exit(2)

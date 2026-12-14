@@ -24,6 +24,10 @@ type Config struct {
 	// HostSecretEnv is an environment variable set in the test process that
 	// must not be visible inside the sandbox.
 	HostSecretEnv string
+	// PodPidsLimit, when set, is a per-sandbox process limit enforced outside
+	// sandboxd (the kubelet's podPidsLimit on Kubernetes). A fork loop with
+	// no per-call limit must then be stopped below it.
+	PodPidsLimit int
 }
 
 func str(s string) *string { return &s }
@@ -197,6 +201,32 @@ func Run(t *testing.T, r sandbox.Runner, cfg Config) {
 		if strings.Contains(res.Stdout, "CONNECTED") {
 			t.Fatal("outbound connection succeeded")
 		}
+	})
+
+	// Always checked: Kubernetes mounts a service-account token here unless
+	// told not to, and with it sandboxed code could call the API server.
+	t.Run("no_service_account_token", func(t *testing.T) {
+		res := run(t, r, sandbox.RunRequest{Cmd: []string{"/bin/sh", "-c",
+			"for f in /var/run/secrets/kubernetes.io/serviceaccount/token /run/secrets/kubernetes.io/serviceaccount/token; do " +
+				"if cat $f >/dev/null 2>&1; then echo READ $f; fi; done; ls -d /var/run/secrets/kubernetes.io 2>/dev/null; true"}})
+		if strings.Contains(res.Stdout, "READ") || strings.Contains(res.Stdout, "kubernetes.io") {
+			t.Fatalf("service-account credentials visible: %q", res.Stdout)
+		}
+	})
+
+	t.Run("pod_pids_limit", func(t *testing.T) {
+		if cfg.PodPidsLimit <= 0 {
+			t.Skip("no pod PID limit configured")
+		}
+		res := run(t, r, sandbox.RunRequest{
+			Cmd:    []string{cfg.Python, "-c", "import os, time\nn=0\ntry:\n    while n < 100000:\n        if os.fork() == 0:\n            time.sleep(20); os._exit(0)\n        n += 1\nexcept OSError:\n    print('blocked', n)"},
+			Limits: sandbox.Limits{WallS: 15},
+		})
+		var n int
+		if _, err := fmt.Sscanf(res.Stdout, "blocked %d", &n); err != nil || n >= cfg.PodPidsLimit {
+			t.Fatalf("fork loop not stopped below %d: %+v", cfg.PodPidsLimit, res)
+		}
+		t.Logf("fork loop stopped after %d children", n)
 	})
 
 	t.Run("concurrent_runs", func(t *testing.T) {
