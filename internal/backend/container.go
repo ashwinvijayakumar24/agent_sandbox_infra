@@ -191,3 +191,31 @@ func (c *Container) List(ctx context.Context) ([]string, error) {
 	}
 	return ids, nil
 }
+
+// Foreign lists containers on this host made by other pool managers (any
+// asi.agent label but this one), as container name -> agent id. Rootless
+// Podman storage is per node, so these are on this machine.
+func (c *Container) Foreign(ctx context.Context) (map[string]string, error) {
+	tmpl := `{{.Names}} {{index .Labels "asi.agent"}}` // podman: Labels is a map
+	if c.CLI == "docker" {
+		tmpl = `{{.Names}} {{.Label "asi.agent"}}`
+	}
+	out, err := c.run(ctx, "ps", "-a", "--filter", "label=asi.agent", "--format", tmpl)
+	if err != nil {
+		return nil, err
+	}
+	m := map[string]string{}
+	for _, line := range strings.Split(out, "\n") {
+		f := strings.Fields(line)
+		if len(f) == 2 && f[1] != c.Agent {
+			m[f[0]] = f[1]
+		}
+	}
+	return m, nil
+}
+
+// RemoveName force-removes a container by name.
+func (c *Container) RemoveName(ctx context.Context, name string) error {
+	_, err := c.run(ctx, "rm", "-f", name)
+	return err
+}

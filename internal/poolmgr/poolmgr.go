@@ -74,6 +74,7 @@ func (m *Manager) Run(ctx context.Context) error {
 	if err := m.S.HeartbeatAgent(ctx, m.Cfg.AgentID, m.B.Name(), m.Cfg.Pool, m.Cfg.Node); err != nil {
 		return err
 	}
+	m.collectOrphans(ctx)
 	tick := time.NewTicker(m.Cfg.Interval)
 	defer tick.Stop()
 	lastHB, lastRec, lastSize := time.Now(), time.Now(), time.Now()
@@ -289,4 +290,42 @@ func (m *Manager) shutdown() {
 		}(id)
 	}
 	wg.Wait()
+}
+
+// foreignLister is implemented by backends that can see sandboxes made by
+// other pool managers on the same machine (the container backend).
+type foreignLister interface {
+	Foreign(ctx context.Context) (map[string]string, error)
+	RemoveName(ctx context.Context, name string) error
+}
+
+// collectOrphans removes sandboxes left on this machine by pool managers
+// that are dead: for example containers whose creation was in flight when
+// a pool manager was killed (found in the PACE fault session). Sandboxes
+// of live pool managers are left alone.
+func (m *Manager) collectOrphans(ctx context.Context) {
+	fl, ok := m.B.(foreignLister)
+	if !ok {
+		return
+	}
+	foreign, err := fl.Foreign(ctx)
+	if err != nil {
+		m.Log.Warn("list foreign sandboxes", "err", err)
+		return
+	}
+	alive := map[string]bool{}
+	for name, agent := range foreign {
+		a, seen := alive[agent]
+		if !seen {
+			if a, err = m.S.AgentAlive(ctx, agent, 30*time.Second); err != nil {
+				return
+			}
+			alive[agent] = a
+		}
+		if !a {
+			if err := fl.RemoveName(ctx, name); err == nil {
+				m.Log.Info("removed orphan sandbox", "name", name, "dead_agent", agent)
+			}
+		}
+	}
 }
