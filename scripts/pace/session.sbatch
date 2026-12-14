@@ -15,7 +15,8 @@
 # ASI_TARGET (warm sandboxes per node, 32), ASI_CAPACITY (worker slots per
 # node, 32), ASI_LATENCY_SCALE (0), ASI_NAME (m25_podman_session).
 # ASI_BACKEND (podman | firecracker; firecracker needs $STORE/asi_fc from
-# scripts/pace/fc_rootfs.sh), ASI_FC_MEM_MB (512 per VM), ASI_FC_VCPUS (1).
+# scripts/pace/fc_rootfs.sh), ASI_FC_MEM_MB (512 per VM), ASI_FC_VCPUS (1),
+# ASI_FC_SNAPSHOT (1 = create VMs by restoring a template snapshot).
 #SBATCH --job-name=asi_session
 #SBATCH --qos=embers
 #SBATCH --partition=cpu-small

@@ -3,6 +3,8 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
 	"net"
 	"os"
 	"path/filepath"
@@ -14,7 +16,7 @@ import (
 
 func TestFirecrackerConfig(t *testing.T) {
 	f := &Firecracker{Kernel: "/k/vmlinux", Rootfs: "/k/rootfs.ext4", VCPUs: 2, MemoryMB: 384}
-	b, err := f.vmConfig("sb-1", "/d/sb-1")
+	b, err := f.vmConfig("sb-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +50,7 @@ func TestFirecrackerConfig(t *testing.T) {
 		t.Error("VM has a network interface")
 	case cfg.Machine.VCPUs != 2 || cfg.Machine.Mem != 384:
 		t.Errorf("machine config %+v", cfg.Machine)
-	case cfg.Vsock.Path != "/d/sb-1/v.sock" || cfg.Vsock.CID != 3:
+	case cfg.Vsock.Path != "v.sock" || cfg.Vsock.CID != 3:
 		t.Errorf("vsock %+v", cfg.Vsock)
 	}
 	for _, want := range []string{" ro ", "init=/usr/local/bin/sandboxd -- --vm-init", "--listen vsock://:7000", "--user sandbox", "--id sb-1"} {
@@ -140,4 +142,47 @@ func TestFirecrackerForgetsExitedVM(t *testing.T) {
 		t.Error(err)
 	}
 	f.forget("x", vm, dir)
+}
+
+func TestFirecrackerAPI(t *testing.T) {
+	sock := filepath.Join(t.TempDir(), "api.sock")
+	ln, err := net.Listen("unix", sock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+r.URL.Path+" "+string(b))
+		if r.URL.Path == "/bad" {
+			http.Error(w, `{"fault_message":"nope"}`, http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})}
+	go func() { _ = srv.Serve(ln) }()
+	defer func() { _ = srv.Close() }()
+	ctx := context.Background()
+	if err := fcAPI(ctx, sock, http.MethodPatch, "/vm", map[string]any{"state": "Paused"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := fcAPI(ctx, sock, http.MethodPut, "/bad", map[string]any{}); err == nil || !strings.Contains(err.Error(), "nope") {
+		t.Errorf("want the API's error message, got %v", err)
+	}
+	if len(got) < 1 || got[0] != `PATCH /vm {"state":"Paused"}` {
+		t.Errorf("requests: %q", got)
+	}
+}
+
+func TestFirecrackerListSkipsSnapshotDirs(t *testing.T) {
+	f := &Firecracker{Dir: t.TempDir()}
+	for _, d := range []string{"_snap", "_template", "sb-1"} {
+		if err := os.MkdirAll(filepath.Join(f.Dir, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ids, err := f.List(context.Background())
+	if err != nil || len(ids) != 1 || ids[0] != "sb-1" {
+		t.Fatalf("List = %v, %v; want only sb-1", ids, err)
+	}
 }

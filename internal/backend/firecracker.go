@@ -1,11 +1,14 @@
 package backend
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +18,9 @@ import (
 	"syscall"
 	"time"
 
+	"connectrpc.com/connect"
+
+	sandboxdv1 "github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandboxd/v1"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/sandboxd"
 )
 
@@ -46,9 +52,20 @@ type Firecracker struct {
 	Port        uint32
 	// BootTimeout bounds launch-to-Health (default 30 s).
 	BootTimeout time.Duration
+	// Snapshot makes Create restore a snapshot instead of booting (PLAN.md
+	// arm 6). The first Create boots a template VM, waits for sandboxd, runs
+	// Python once so its files are in the guest page cache, pauses it and
+	// snapshots it to Dir/_snap; every VM after that is a restore. Restored
+	// VMs map the one memory file copy-on-write and all report the template's
+	// sandbox id in Health. The guest kernel reseeds its random generator on
+	// restore (VMGenID), so restored VMs do not share random state.
+	Snapshot bool
 
 	mu  sync.Mutex
 	vms map[string]*fcVM
+
+	snapMu    sync.Mutex
+	snapReady bool
 }
 
 type fcVM struct {
@@ -83,7 +100,7 @@ func (f *Firecracker) bootArgs(id string) string {
 }
 
 // vmConfig is Firecracker's --config-file document.
-func (f *Firecracker) vmConfig(id, dir string) ([]byte, error) {
+func (f *Firecracker) vmConfig(id string) ([]byte, error) {
 	vcpus := f.VCPUs
 	if vcpus <= 0 {
 		vcpus = 1
@@ -97,8 +114,10 @@ func (f *Firecracker) vmConfig(id, dir string) ([]byte, error) {
 		"drives": []map[string]any{{"drive_id": "rootfs", "path_on_host": f.Rootfs,
 			"is_root_device": true, "is_read_only": true}},
 		"machine-config": map[string]any{"vcpu_count": vcpus, "mem_size_mib": mem},
-		// Each VM has its own vsock device, so every guest can use CID 3.
-		"vsock": map[string]any{"guest_cid": 3, "uds_path": filepath.Join(dir, "v.sock")},
+		// Each VM has its own vsock device, so every guest can use CID 3. The
+		// path is relative: Firecracker runs in the VM's directory, and a
+		// snapshot records this path, so every restored VM gets its own socket.
+		"vsock": map[string]any{"guest_cid": 3, "uds_path": "v.sock"},
 	}
 	return json.MarshalIndent(cfg, "", "  ")
 }
@@ -137,36 +156,28 @@ func (f *Firecracker) Create(ctx context.Context, id string) (string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return fail(err)
 	}
-	cfg, err := f.vmConfig(id, dir)
-	if err != nil {
-		return fail(err)
+	if f.Snapshot {
+		if err := f.ensureSnapshot(ctx); err != nil {
+			return fail(err)
+		}
+		if err := f.start(id, vm, dir, "--api-sock", filepath.Join(dir, "api.sock")); err != nil {
+			return fail(err)
+		}
+		if err := f.restore(ctx, dir, vm.done); err != nil {
+			return fail(fmt.Errorf("restore: %w (console: %s)", err, filepath.Join(dir, "console.log")))
+		}
+	} else {
+		cfg, err := f.vmConfig(id)
+		if err != nil {
+			return fail(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "vm.json"), cfg, 0o600); err != nil {
+			return fail(err)
+		}
+		if err := f.start(id, vm, dir, "--no-api", "--config-file", filepath.Join(dir, "vm.json")); err != nil {
+			return fail(err)
+		}
 	}
-	if err := os.WriteFile(filepath.Join(dir, "vm.json"), cfg, 0o600); err != nil {
-		return fail(err)
-	}
-	console, err := os.Create(filepath.Join(dir, "console.log"))
-	if err != nil {
-		return fail(err)
-	}
-	cmd := exec.Command(f.Bin, "--no-api", "--config-file", filepath.Join(dir, "vm.json"))
-	cmd.Stdout, cmd.Stderr = console, console
-	// Its own process group: a signal to the pool manager does not reach the
-	// VMs, and Destroy can kill the whole group.
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := cmd.Start(); err != nil {
-		_ = console.Close()
-		return fail(err)
-	}
-	f.mu.Lock()
-	vm.cmd = cmd
-	f.mu.Unlock()
-	_ = os.WriteFile(filepath.Join(dir, "pid"), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
-	go func() {
-		_ = cmd.Wait() // reap; the VM ended (destroyed, crashed or rebooted)
-		_ = console.Close()
-		close(vm.done)
-		f.forget(id, vm, dir)
-	}()
 
 	local := fmt.Sprintf("fcvsock://%s:%d", filepath.Join(dir, "v.sock"), f.port())
 	bt := f.BootTimeout
@@ -191,6 +202,154 @@ func (f *Firecracker) Create(ctx context.Context, id string) (string, error) {
 	default:
 	}
 	return "tcp://" + addr, nil
+}
+
+// start launches a Firecracker process in dir for vm and reaps it when it
+// exits.
+func (f *Firecracker) start(id string, vm *fcVM, dir string, args ...string) error {
+	console, err := os.Create(filepath.Join(dir, "console.log"))
+	if err != nil {
+		return err
+	}
+	cmd := exec.Command(f.Bin, args...)
+	cmd.Dir = dir
+	cmd.Stdout, cmd.Stderr = console, console
+	// Its own process group: a signal to the pool manager does not reach the
+	// VMs, and Destroy can kill the whole group.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if err := cmd.Start(); err != nil {
+		_ = console.Close()
+		return err
+	}
+	f.mu.Lock()
+	vm.cmd = cmd
+	f.mu.Unlock()
+	_ = os.WriteFile(filepath.Join(dir, "pid"), []byte(strconv.Itoa(cmd.Process.Pid)), 0o600)
+	go func() {
+		_ = cmd.Wait() // reap; the VM ended (destroyed, crashed or rebooted)
+		_ = console.Close()
+		close(vm.done)
+		if id != "" {
+			f.forget(id, vm, dir)
+		}
+	}()
+	return nil
+}
+
+func (f *Firecracker) snapDir() string { return filepath.Join(f.Dir, "_snap") }
+
+// restore loads the snapshot into the Firecracker process listening on
+// dir/api.sock and resumes it.
+func (f *Firecracker) restore(ctx context.Context, dir string, done <-chan struct{}) error {
+	sock := filepath.Join(dir, "api.sock")
+	for i := 0; ; i++ {
+		if _, err := os.Stat(sock); err == nil {
+			break
+		}
+		select {
+		case <-done:
+			return errors.New("firecracker exited before its API socket appeared")
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Millisecond):
+		}
+	}
+	return fcAPI(ctx, sock, http.MethodPut, "/snapshot/load", map[string]any{
+		"snapshot_path": filepath.Join(f.snapDir(), "snap"),
+		"mem_backend":   map[string]any{"backend_type": "File", "backend_path": filepath.Join(f.snapDir(), "mem")},
+		"resume_vm":     true,
+	})
+}
+
+// ensureSnapshot builds the template snapshot once.
+func (f *Firecracker) ensureSnapshot(ctx context.Context) error {
+	f.snapMu.Lock()
+	defer f.snapMu.Unlock()
+	if f.snapReady {
+		return nil
+	}
+	tdir := filepath.Join(f.Dir, "_template")
+	_ = os.RemoveAll(tdir)
+	_ = os.RemoveAll(f.snapDir())
+	if err := os.MkdirAll(tdir, 0o700); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(f.snapDir(), 0o700); err != nil {
+		return err
+	}
+	cfg, err := f.vmConfig("template")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(tdir, "vm.json"), cfg, 0o600); err != nil {
+		return err
+	}
+	vm := &fcVM{done: make(chan struct{})}
+	if err := f.start("", vm, tdir, "--api-sock", filepath.Join(tdir, "api.sock"), "--config-file", filepath.Join(tdir, "vm.json")); err != nil {
+		return err
+	}
+	defer func() {
+		_ = syscall.Kill(-vm.cmd.Process.Pid, syscall.SIGKILL)
+		<-vm.done
+		_ = os.RemoveAll(tdir)
+	}()
+	bt := f.BootTimeout
+	if bt <= 0 {
+		bt = 30 * time.Second
+	}
+	hctx, cancel := context.WithTimeout(ctx, bt)
+	defer cancel()
+	addr := fmt.Sprintf("fcvsock://%s:%d", filepath.Join(tdir, "v.sock"), f.port())
+	if err := waitVMHealthy(hctx, addr, vm.done); err != nil {
+		return fmt.Errorf("template: %w", err)
+	}
+	c, err := sandboxd.NewClient(addr)
+	if err != nil {
+		return err
+	}
+	if _, err := c.Run(hctx, connect.NewRequest(&sandboxdv1.RunRequest{Cmd: []string{"python3", "-c", "import json, random, subprocess"}})); err != nil {
+		return fmt.Errorf("template warm-up: %w", err)
+	}
+	sock := filepath.Join(tdir, "api.sock")
+	if err := fcAPI(hctx, sock, http.MethodPatch, "/vm", map[string]any{"state": "Paused"}); err != nil {
+		return fmt.Errorf("pause template: %w", err)
+	}
+	if err := fcAPI(hctx, sock, http.MethodPut, "/snapshot/create", map[string]any{
+		"snapshot_type": "Full", "snapshot_path": filepath.Join(f.snapDir(), "snap"), "mem_file_path": filepath.Join(f.snapDir(), "mem"),
+	}); err != nil {
+		return fmt.Errorf("snapshot template: %w", err)
+	}
+	f.snapReady = true
+	return nil
+}
+
+// fcAPI sends one request to a Firecracker API socket and fails on any
+// status other than 2xx.
+func fcAPI(ctx context.Context, sock, method, path string, body any) error {
+	b, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	hc := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, "unix", sock)
+	}}}
+	defer hc.CloseIdleConnections()
+	req, err := http.NewRequestWithContext(ctx, method, "http://localhost"+path, bytes.NewReader(b))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := hc.Do(req)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode/100 != 2 {
+		msg, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return fmt.Errorf("firecracker API %s %s: %s: %s", method, path, resp.Status, bytes.TrimSpace(msg))
+	}
+	return nil
 }
 
 // forget drops a VM whose process has exited without Destroy (killed,
@@ -285,7 +444,7 @@ func (f *Firecracker) Destroy(_ context.Context, id string) error {
 		// only if that pid is still this VM's Firecracker (pids are reused).
 		if pid, err := strconv.Atoi(string(b)); err == nil && pid > 1 {
 			cl, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
-			if strings.Contains(string(cl), filepath.Join(dir, "vm.json")) {
+			if strings.Contains(string(cl), dir+string(filepath.Separator)) { // vm.json or api.sock in dir
 				_ = syscall.Kill(-pid, syscall.SIGKILL)
 			}
 		}
@@ -313,7 +472,7 @@ func (f *Firecracker) List(_ context.Context) ([]string, error) {
 		return nil, err
 	}
 	for _, e := range ents {
-		if e.IsDir() && !known[e.Name()] {
+		if e.IsDir() && !known[e.Name()] && !strings.HasPrefix(e.Name(), "_") {
 			ids[e.Name()] = true
 		}
 	}

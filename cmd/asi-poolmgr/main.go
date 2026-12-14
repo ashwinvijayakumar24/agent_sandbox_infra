@@ -51,6 +51,7 @@ func main() {
 	fcRootfs := flag.String("fc-rootfs", "", "guest ext4 root filesystem, attached read-only (firecracker)")
 	fcVCPUs := flag.Int("fc-vcpus", 1, "vCPUs per VM (firecracker)")
 	fcMemMB := flag.Int("fc-mem-mb", 512, "memory per VM in MiB, fixed at boot (firecracker)")
+	fcSnapshot := flag.Bool("fc-snapshot", false, "create VMs by restoring a snapshot of a booted template VM (firecracker)")
 	fcBudgetMB := flag.Int("fc-mem-budget-mb", 0, "cap on the sum of VM memory on this node; keep it below the job's memory (firecracker; 0 = none)")
 	flag.Parse()
 	if *kind == "kubernetes" {
@@ -84,7 +85,7 @@ func main() {
 			os.Exit(2)
 		}
 		b = &backend.Firecracker{Bin: *fcBin, Kernel: *fcKernel, Rootfs: *fcRootfs, Dir: filepath.Join(*baseDir, *id),
-			Advertise: *advertise, VCPUs: *fcVCPUs, MemoryMB: *fcMemMB, MemBudgetMB: *fcBudgetMB}
+			Advertise: *advertise, VCPUs: *fcVCPUs, MemoryMB: *fcMemMB, MemBudgetMB: *fcBudgetMB, Snapshot: *fcSnapshot}
 	case "kubernetes":
 		cfg, err := ctrl.GetConfig()
 		if err != nil {

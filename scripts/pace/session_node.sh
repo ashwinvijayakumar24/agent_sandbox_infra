@@ -114,7 +114,7 @@ if [ "$NODE" = 0 ]; then
   "$BIN/asi-bench" --traces "$ASI_TRACES" --tasks "${ASI_TASKS:-4000}" --name "${ASI_NAME:-m25_podman_session}" \
     --latency-scale "${ASI_LATENCY_SCALE:-0}" --python python3 --heartbeat-s 10 --reuse-max "${ASI_REUSE_MAX:-0}" --rate "${ASI_RATE:-0}" \
     --stream-api "http://$IP:18080" \
-    --note "PACE session $SLURM_JOB_ID, $want sandbox nodes, ${ASI_BACKEND:-podman}, faults=${ASI_FAULTS:-0}, reuse_max=${ASI_REUSE_MAX:-0}, rate=${ASI_RATE:-0}/s, cold=${ASI_COLD:-0}, target=${ASI_TARGET:-32}, capacity=${ASI_CAPACITY:-32}, pool_flags=${ASI_POOL_FLAGS:-}" \
+    --note "PACE session $SLURM_JOB_ID, $want sandbox nodes, ${ASI_BACKEND:-podman}, fc_snapshot=${ASI_FC_SNAPSHOT:-0}, faults=${ASI_FAULTS:-0}, reuse_max=${ASI_REUSE_MAX:-0}, rate=${ASI_RATE:-0}/s, cold=${ASI_COLD:-0}, target=${ASI_TARGET:-32}, capacity=${ASI_CAPACITY:-32}, pool_flags=${ASI_POOL_FLAGS:-}" \
     --runs "$STORE/asi_runs/bench_runs" --timeout 70m > "$LOG/bench.out" 2> "$LOG/bench.err" &
   BENCH=$!
   fi
@@ -166,6 +166,7 @@ else
     budget=$(( ${SLURM_MEM_PER_NODE:-24576} - 4096 ))
     POOL_BACKEND="--backend firecracker --fc-bin $FCL/firecracker --fc-kernel $FCL/vmlinux --fc-rootfs $FCL/rootfs.ext4
       --fc-vcpus ${ASI_FC_VCPUS:-1} --fc-mem-mb ${ASI_FC_MEM_MB:-512} --fc-mem-budget-mb $budget --dir $FCL/vms"
+    [ "${ASI_FC_SNAPSHOT:-0}" = 1 ] && POOL_BACKEND="$POOL_BACKEND --fc-snapshot"
     kill_one_sandbox() {
       p=$(pgrep -f "^$FCL/firecracker" | shuf -n 1)
       [ -n "$p" ] && kill -9 "$p" && echo "firecracker pid $p"
