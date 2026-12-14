@@ -202,8 +202,10 @@ func ReadFile(path string) ([]Episode, error) {
 		if err := json.Unmarshal(sc.Bytes(), &e); err != nil {
 			return nil, fmt.Errorf("%s:%d: %w", path, line, err)
 		}
-		if e.Version != Version {
-			return nil, fmt.Errorf("%s:%d: trace version %d, want %d", path, line, e.Version, Version)
+		// Older versions stay readable: version 1 only lacks stored text,
+		// and its steps are compared by hash.
+		if e.Version < 1 || e.Version > Version {
+			return nil, fmt.Errorf("%s:%d: trace version %d, want 1 to %d", path, line, e.Version, Version)
 		}
 		eps = append(eps, e)
 	}

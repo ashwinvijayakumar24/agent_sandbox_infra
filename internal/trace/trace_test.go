@@ -69,3 +69,21 @@ func TestHashVectorsMatchPython(t *testing.T) {
 		}
 	}
 }
+
+func TestReadsOlderVersions(t *testing.T) {
+	dir := t.TempDir()
+	p := dir + "/t.jsonl"
+	if err := os.WriteFile(p, []byte(`{"v":1,"id":"a","steps":[]}`+"\n"+`{"v":2,"id":"b","steps":[]}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	eps, err := ReadFile(p)
+	if err != nil || len(eps) != 2 {
+		t.Fatalf("read: %v %d", err, len(eps))
+	}
+	if err := os.WriteFile(p, []byte(`{"v":99,"id":"a","steps":[]}`+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ReadFile(p); err == nil {
+		t.Fatal("future version accepted")
+	}
+}
