@@ -6,3 +6,4 @@ linters:
         - (*os.File).Close
         - (*compress/gzip.Reader).Close
         - os.RemoveAll
+        - (net.Conn).Close

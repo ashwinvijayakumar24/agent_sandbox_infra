@@ -145,8 +145,8 @@ func Run(ctx context.Context, dir string, cmdv []string, stdin *string, lim sand
 		return sandbox.RunResult{Stderr: err.Error(), WallS: time.Since(start).Seconds()}, nil
 	}
 	pgid := cmd.Process.Pid
-	done := make(chan error, 1)
-	go func() { done <- cmd.Wait() }()
+	done := make(chan struct{})
+	go func() { _ = cmd.Wait(); close(done) }()
 	killAll := func() {
 		_ = syscall.Kill(-pgid, syscall.SIGKILL)
 		cg.kill()
