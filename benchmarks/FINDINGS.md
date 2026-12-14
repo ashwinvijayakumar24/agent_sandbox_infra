@@ -111,4 +111,4 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Question:** do two saturating tenants at weights 2:1 get 2:1 shares, is a tenant cap never exceeded, and does RL-priority work wait under 5 s at p99 while batch work saturates the cluster?
 - **Run:** [`2026-12-13T2303_m7_fairness_laptop_process_03190ab`](runs/2026-12-13T2303_m7_fairness_laptop_process_03190ab/) (10 minutes, 24 slots).
 - **Results:** share ratio 1.972 (1.4% from 2:1; every 30 s window within 5%); capped tenant peaked at exactly its cap of 4; RL p99 queue wait 0.83 s across 976 tasks, while batch tasks waited a median of 314 s.
-- **Learned:** strict priority tiers plus weighted fair share inside a tier meet all three targets. The warm reserve matters for the RL wait: without reserved sandboxes, an RL task would wait for a sandbox to be created, not just for a slot.
+- **Learned:** strict priority tiers plus weighted fair share inside a tier meet all three targets. Whether the warm reserve is needed was not tested: this run used `--reserve-warm 4` throughout, and a run without it is a follow-up.
