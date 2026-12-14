@@ -173,3 +173,11 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`…0138_m7_fairness_pace_08781d3`](runs/2026-12-14T0138_m7_fairness_pace_08781d3/), 3 sandbox nodes, 48 slots, saturated for 10 minutes.
 - **Result:** weighted shares 1.989 against a 2:1 target (0.55% off, every 30 s window within 5%); the capped tenant peaked at its cap of 4; RL-priority p99 queue wait 0.93 s while batch tenants waited a median 424 s.
 - **Also closed:** `Data_Structure_49543_I#5`, the replay mismatch open since M2.5, is a model-written program that asserts on unseeded `random.randint` output, like `Taco_69682_I#3`. The recheck misses both because it compares reruns with each other, and a rare-outcome program fails the same way on almost every rerun.
+
+## 2026-12-14: cancelling a large run stalled the whole cluster for ~100 s (fixed)
+
+- **Run:** [`…0206_m7_fairness_pace_noreserve_08781d3`](runs/2026-12-14T0206_m7_fairness_pace_noreserve_08781d3/), the M7 fairness run without the warm reserve.
+- **What happened:** the last RL burst waited 106 s, while RL p99 was 1.15 s. Nothing was assigned to anyone for ~100 s, exactly while `asi-fair` cancelled three batch runs of ~47,000 pending tasks each.
+- **Cause:** `CancelRun` was a single transaction holding every task row and the run's cursor row while it inserted one result per task. Workers finishing tasks of that run blocked on those rows, so no slot freed.
+- **Fix:** `cb9f2db` cancels in chunks of 1,000, each its own transaction, skipping rows another transaction holds. 20,000 tasks now take 0.4 s instead of 17 s locally. `TestCancelLargeRunDoesNotBlockCommits` (old code: a commit waited 16.9 s) and `TestCancelSkipsHeldRows` both fail on the old code.
+- **Meaning for M7:** the earlier run with the reserve avoided the stall by timing only. Both fairness arms are rerun on the fixed build.
