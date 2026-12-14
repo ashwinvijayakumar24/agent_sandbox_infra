@@ -127,7 +127,7 @@ Four tenants competed for 48 slots on 3 PACE sandbox nodes for 10 minutes: two b
 | Capped tenant | never above 4 | peak 4 |
 | RL p99 queue wait | under 5 s | 0.93 s (976 tasks) |
 
-The scheduler serves priority tiers strictly (RL above interactive above batch) and weighted fair share within a tier, and holds 4 warm sandboxes back from batch work so an RL burst never waits for a batch task to finish.
+The scheduler serves priority tiers strictly (RL above interactive above batch) and weighted fair share within a tier, and was run with 4 warm sandboxes held back from batch work (`--reserve-warm 4`). How much of the low RL wait is due to that reserve, rather than to strict priority alone, was not measured separately.
 
 *Artifacts: [`…0138_m7_fairness_pace_08781d3`](benchmarks/runs/2026-12-14T0138_m7_fairness_pace_08781d3/); laptop run [`…2303_m7_fairness_laptop_process_03190ab`](benchmarks/runs/2026-12-13T2303_m7_fairness_laptop_process_03190ab/).*
 
