@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/metrics"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/store"
 )
 
@@ -23,10 +24,11 @@ type claimQueue struct {
 	s    *store.Store
 	pool string
 
-	mu      sync.Mutex
-	waiters []*waiter
-	running bool
-	kick    chan struct{}
+	mu        sync.Mutex
+	waiters   []*waiter
+	running   bool
+	kick      chan struct{}
+	lastEvict time.Time // throttles eviction attempts that find nothing
 }
 
 type waiter struct {
@@ -34,6 +36,7 @@ type waiter struct {
 	ttl         time.Duration
 	done        chan claimed
 	gone        bool // the caller gave up; skip it
+	evicted     bool // this waiter has already freed one reservation
 }
 
 type claimed struct {
@@ -94,6 +97,21 @@ func (q *claimQueue) claim(ctx context.Context, tenant, key string, ttl, timeout
 	return store.Session{}, store.ErrNoSandbox
 }
 
+// maybeEvict frees one idle reuse-key reservation (of another key) for a
+// waiter that found nothing, at most once per waiter, so the pool manager
+// can replace it with a fresh sandbox. Attempts that find nothing to evict
+// are throttled.
+func (q *claimQueue) maybeEvict(ctx context.Context, w *waiter) {
+	if w.evicted || time.Since(q.lastEvict) < 50*time.Millisecond {
+		return
+	}
+	q.lastEvict = time.Now()
+	if ok, err := q.s.EvictReservation(ctx, q.pool, w.key); err == nil && ok {
+		w.evicted = true
+		metrics.ReuseEvictions.Inc()
+	}
+}
+
 func (q *claimQueue) dispatch() {
 	ctx := context.Background()
 	for {
@@ -134,6 +152,7 @@ func (q *claimQueue) dispatch() {
 			if errors.Is(err, store.ErrNoSandbox) {
 				failed[w.key] = true
 				anyFailed = true
+				q.maybeEvict(ctx, w)
 				continue
 			}
 			q.mu.Lock()

@@ -95,6 +95,26 @@ func (s *Store) CloseSession(ctx context.Context, id, reuseKey string, reuseMax 
 	})
 }
 
+// EvictReservation drains the least recently released warm sandbox held for
+// a reuse key other than exceptKey, so the pool manager replaces it with a
+// fresh one. A caller that finds no free sandbox uses it: reuse-key
+// reservations count toward the pool's target, so without eviction one busy
+// key could hold every sandbox. The evicted sandbox is destroyed, never
+// handed to another key. It reports whether one was evicted.
+func (s *Store) EvictReservation(ctx context.Context, pool, exceptKey string) (bool, error) {
+	except := ""
+	if exceptKey != "" {
+		except = "rk:" + exceptKey
+	}
+	tag, err := s.Pool.Exec(ctx, `UPDATE sandboxes SET state='draining', released_at=now()
+		WHERE id = (SELECT id FROM sandboxes WHERE pool=$1 AND state='warm' AND reserved_run LIKE 'rk:%' AND reserved_run <> $2
+			ORDER BY ready_at LIMIT 1 FOR UPDATE SKIP LOCKED)`, pool, except)
+	if err != nil {
+		return false, err
+	}
+	return tag.RowsAffected() == 1, nil
+}
+
 // AnyWarmEndpoint returns the endpoint of some warm sandbox in pool, for a
 // capability probe that does not claim it.
 func (s *Store) AnyWarmEndpoint(ctx context.Context, pool string) (string, error) {

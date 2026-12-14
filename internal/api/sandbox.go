@@ -54,6 +54,15 @@ func (s *SandboxServer) pool(p string) string {
 	return "default"
 }
 
+// scopedKey puts a reuse key in its tenant's namespace, so tenants that
+// choose the same key string never share a sandbox.
+func scopedKey(tenant, key string) string {
+	if key == "" {
+		return ""
+	}
+	return tenant + "/" + key
+}
+
 // queue returns the claim queue for a pool.
 func (s *SandboxServer) queue(pool string) *claimQueue {
 	s.mu.Lock()
@@ -112,8 +121,9 @@ func (s *SandboxServer) RunOnce(ctx context.Context, req *connect.Request[sandbo
 	ttl := time.Duration((wall + 60) * float64(time.Second))
 	start := time.Now()
 	var lastErr error
+	key := scopedKey(m.Tenant, m.ReuseKey)
 	for try := 0; try < 2; try++ {
-		sess, waited, err := s.claim(ctx, m.Tenant, s.pool(m.Pool), m.ReuseKey, ttl, time.Duration(m.ClaimTimeoutS*float64(time.Second)))
+		sess, waited, err := s.claim(ctx, m.Tenant, s.pool(m.Pool), key, ttl, time.Duration(m.ClaimTimeoutS*float64(time.Second)))
 		if err != nil {
 			return nil, err
 		}
@@ -130,7 +140,7 @@ func (s *SandboxServer) RunOnce(ctx context.Context, req *connect.Request[sandbo
 		}
 		_ = r.Close()
 		if keep {
-			_ = s.S.CloseSession(context.Background(), sess.ID, m.ReuseKey, int(m.ReuseMax), s.reuseIdle())
+			_ = s.S.CloseSession(context.Background(), sess.ID, key, int(m.ReuseMax), s.reuseIdle())
 		} else {
 			_ = s.S.CloseSession(context.Background(), sess.ID, "", 0, 0)
 		}

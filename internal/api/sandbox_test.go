@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -94,7 +95,7 @@ func TestRunOnceReuseKey(t *testing.T) {
 		t.Fatal(err)
 	}
 	sb := first.Msg.SandboxId
-	if st, r := state(t, s, sb); st != "warm" || r == nil || *r != "rk:trainer-1" {
+	if st, r := state(t, s, sb); st != "warm" || r == nil || *r != "rk:t/trainer-1" {
 		t.Fatalf("after a reuse-key call: %s %v", st, r)
 	}
 	// A call with another key (or none) must not take the reserved sandbox.
@@ -176,5 +177,71 @@ func TestRunOnceServesInArrivalOrder(t *testing.T) {
 			t.Fatalf("served out of arrival order: got %d, want %d", got, want)
 		}
 		want++
+	}
+}
+
+func TestReuseKeysAreScopedByTenant(t *testing.T) {
+	s, c := sandboxSetup(t, 2)
+	ctx := context.Background()
+	a, err := c.RunOnce(ctx, connect.NewRequest(runReq("shared")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Another tenant that picks the same key string must get a different sandbox.
+	req := runReq("shared")
+	req.Tenant = "other"
+	b, err := c.RunOnce(ctx, connect.NewRequest(req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.Msg.SandboxId == a.Msg.SandboxId {
+		t.Fatal("two tenants shared a sandbox through the same reuse key")
+	}
+	if _, r := state(t, s, b.Msg.SandboxId); r == nil || *r != "rk:other/shared" {
+		t.Fatalf("reservation %v, want rk:other/shared", r)
+	}
+}
+
+func TestReuseEvictsAnotherKeysIdleReservation(t *testing.T) {
+	s, c := sandboxSetup(t, 1)
+	ctx := context.Background()
+	a, err := c.RunOnce(ctx, connect.NewRequest(runReq("a")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := a.Msg.SandboxId // the only sandbox, now reserved for key a
+	// A caller with key b finds nothing free: it must evict a's idle
+	// reservation (never use it), and get the replacement the pool makes.
+	done := make(chan error, 1)
+	go func() {
+		req := runReq("b")
+		req.ClaimTimeoutS = 10
+		res, err := c.RunOnce(ctx, connect.NewRequest(req))
+		if err == nil && res.Msg.SandboxId == held {
+			err = errors.New("key b was handed key a's sandbox")
+		}
+		done <- err
+	}()
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if st, _ := state(t, s, held); st == "draining" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("key a's idle reservation was not evicted")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	// Stand in for the pool manager: replace the drained sandbox.
+	var ep string
+	_ = s.Pool.QueryRow(ctx, `SELECT endpoint FROM sandboxes WHERE id=$1`, held).Scan(&ep)
+	if err := s.InsertSandbox(ctx, "sb-new", "ag", "test", "default", "n1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MarkWarm(ctx, "sb-new", ep, 0.01); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatal(err)
 	}
 }

@@ -678,7 +678,11 @@ type SandboxRow struct {
 	ID       string
 	State    string
 	Endpoint string
-	// Reserved is set for a reused sandbox held for one run.
+	// Reserved is set for a reused sandbox held for one run (in-run reuse).
+	// Sandboxes held for a RunOnce reuse key ("rk:...") are not Reserved:
+	// they count toward the pool's target, because reuse-key reservations
+	// grow with client concurrency and would otherwise grow the pool with it
+	// (139 sandboxes on a node with target 8, on 2026-12-14).
 	Reserved bool
 }
 
@@ -697,7 +701,7 @@ func (s *Store) MarkWarm(ctx context.Context, id, endpoint string, createS float
 
 // AgentSandboxes lists an agent's sandboxes that are not dead.
 func (s *Store) AgentSandboxes(ctx context.Context, agentID string) ([]SandboxRow, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id, state, endpoint, reserved_run IS NOT NULL FROM sandboxes WHERE agent_id=$1 AND state <> 'dead'`, agentID)
+	rows, err := s.Pool.Query(ctx, `SELECT id, state, endpoint, reserved_run IS NOT NULL AND reserved_run NOT LIKE 'rk:%' FROM sandboxes WHERE agent_id=$1 AND state <> 'dead'`, agentID)
 	if err != nil {
 		return nil, err
 	}

@@ -150,7 +150,9 @@ func (m *Manager) step(ctx context.Context) error {
 		metrics.PoolSandboxes.WithLabelValues(st).Set(float64(counts[st]))
 	}
 	// Sandboxes reserved for one run (in-run reuse) cannot serve other runs,
-	// so they do not count toward the pool's free warm target.
+	// so they do not count toward the pool's free warm target. Sandboxes held
+	// for a RunOnce reuse key do count (see store.SandboxRow.Reserved); a
+	// caller that needs one evicts an idle reservation instead.
 	target := int(m.target.Load())
 	metrics.PoolTarget.Set(float64(target))
 	deficit := target - (counts["warm"] - reservedWarm) - counts["creating"]

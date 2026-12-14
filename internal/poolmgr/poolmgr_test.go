@@ -116,3 +116,37 @@ func TestReconcileNoFalseVanish(t *testing.T) {
 		t.Fatalf("vanished counter %v after one real loss, want 1", got)
 	}
 }
+
+func TestReuseKeyReservationsCountTowardTarget(t *testing.T) {
+	s := openStore(t)
+	fb := &fakeBackend{live: map[string]bool{}}
+	m := New(s, fb, Config{AgentID: "ag", Pool: "p", Node: "n", Target: 4, MaxCreating: 4,
+		Interval: 5 * time.Millisecond, Reconcile: time.Hour}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = m.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	count := func(q string) (n int) {
+		_ = s.Pool.QueryRow(ctx, q).Scan(&n)
+		return
+	}
+	waitFor := func(what string, ok func() bool) {
+		for end := time.Now().Add(5 * time.Second); !ok(); time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatalf("timed out waiting for %s", what)
+			}
+		}
+	}
+	waitFor("4 warm", func() bool { return count(`SELECT count(*) FROM sandboxes WHERE state='warm'`) == 4 })
+	// A RunOnce reuse key holds every warm sandbox. Reservations by a key
+	// grow with the key's client concurrency, so they must not make the pool
+	// grow too: no new sandbox may be created.
+	_, _ = s.Pool.Exec(ctx, `UPDATE sandboxes SET reserved_run='rk:t/k', reserved_until=now() + interval '1 hour' WHERE state='warm'`)
+	time.Sleep(200 * time.Millisecond)
+	if n := count(`SELECT count(*) FROM sandboxes WHERE state <> 'dead'`); n != 4 {
+		t.Fatalf("pool grew to %d sandboxes with all 4 held by a reuse key; want 4", n)
+	}
+	// A run's in-run reservations, by contrast, do not count: the pool tops up.
+	_, _ = s.Pool.Exec(ctx, `UPDATE sandboxes SET reserved_run='run-1' WHERE id IN (SELECT id FROM sandboxes WHERE state='warm' LIMIT 2)`)
+	waitFor("2 replacements", func() bool { return count(`SELECT count(*) FROM sandboxes WHERE state <> 'dead'`) == 6 })
+}
