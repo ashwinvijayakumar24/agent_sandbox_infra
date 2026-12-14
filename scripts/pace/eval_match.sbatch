@@ -12,7 +12,7 @@
 #SBATCH --qos=embers
 #SBATCH --partition=gpu-h100
 #SBATCH --gres=gpu:h100:1
-#SBATCH --cpus-per-task=16
+#SBATCH --cpus-per-task=8
 #SBATCH --mem=96G
 #SBATCH --time=04:00:00
 set -u
@@ -44,9 +44,9 @@ export ASI_DSN="postgres://asi@/asi?host=/tmp&port=15433&sslmode=disable"
 
 "$BIN/asi-scheduler" > "$J/sched.log" 2>&1 & pids+=($!)
 sleep 2
-"$BIN/asi-poolmgr" --backend process --target 56 --max-creating 16 --id ag-$SLURM_JOB_ID \
+"$BIN/asi-poolmgr" --backend process --target 28 --max-creating 8 --id ag-$SLURM_JOB_ID \
   --dir /tmp/asi-sbx-$SLURM_JOB_ID > "$J/poolmgr.log" 2>&1 & pids+=($!)
-"$BIN/asi-worker" --capacity 48 --llm-retries 8 > "$J/worker.log" 2>&1 & pids+=($!)
+"$BIN/asi-worker" --capacity 24 --llm-retries 8 > "$J/worker.log" 2>&1 & pids+=($!)
 
 for _ in $(seq 600); do curl -sf http://127.0.0.1:8000/v1/models > /dev/null && break; sleep 2; done
 curl -sf http://127.0.0.1:8000/v1/models > "$J/models.json" || { echo "vLLM did not start"; tail -50 "$J/vllm.log"; exit 1; }
@@ -60,6 +60,7 @@ s = json.load(open(src))
 s["agent"]["model"]["base_url"] = "http://127.0.0.1:8000/v1"
 s["benchmark"]["source"] = f"jsonl://{rl}/data/code/eval_id.jsonl"
 s["agent"]["python"] = py
+s.setdefault("quotas", {})["max_concurrent"] = 24
 json.dump(s, open(dst, "w"), indent=2)
 PYEOF
 "$BIN/asi-eval" run --runs "$STORE/asi_runs/bench_runs" "$J/spec.json" > "$J/eval_run.out" 2> "$J/eval_run.err"
