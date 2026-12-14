@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -112,8 +113,15 @@ func (f *Firecracker) Create(ctx context.Context, id string) (string, error) {
 	if mem <= 0 {
 		mem = 512
 	}
-	if f.MemBudgetMB > 0 && (len(f.vms)+1)*mem > f.MemBudgetMB {
-		n := len(f.vms)
+	n := 0
+	for _, v := range f.vms {
+		select {
+		case <-v.done:
+		default:
+			n++
+		}
+	}
+	if f.MemBudgetMB > 0 && (n+1)*mem > f.MemBudgetMB {
 		f.mu.Unlock()
 		return "", fmt.Errorf("firecracker: memory budget: %d VMs x %d MiB would exceed %d MiB", n+1, mem, f.MemBudgetMB)
 	}
@@ -157,6 +165,7 @@ func (f *Firecracker) Create(ctx context.Context, id string) (string, error) {
 		_ = cmd.Wait() // reap; the VM ended (destroyed, crashed or rebooted)
 		_ = console.Close()
 		close(vm.done)
+		f.forget(id, vm, dir)
 	}()
 
 	local := fmt.Sprintf("fcvsock://%s:%d", filepath.Join(dir, "v.sock"), f.port())
@@ -176,7 +185,33 @@ func (f *Firecracker) Create(ctx context.Context, id string) (string, error) {
 	f.mu.Lock()
 	vm.fwd = ln
 	f.mu.Unlock()
+	select {
+	case <-vm.done: // exited between the health check and here
+		return fail(errors.New("firecracker exited during create"))
+	default:
+	}
 	return "tcp://" + addr, nil
+}
+
+// forget drops a VM whose process has exited without Destroy (killed,
+// crashed, or its init exited). Reconciliation marks such a sandbox dead
+// but never destroys it, because List no longer returns it; without this,
+// its memory would count against MemBudgetMB forever and its forwarder
+// and directory would leak. (A fault run on 2026-12-14 lost most of a
+// node's capacity this way.)
+func (f *Firecracker) forget(id string, vm *fcVM, dir string) {
+	f.mu.Lock()
+	if f.vms[id] != vm {
+		f.mu.Unlock()
+		return // Destroy already took it
+	}
+	delete(f.vms, id)
+	ln := vm.fwd
+	f.mu.Unlock()
+	if ln != nil {
+		_ = ln.Close()
+	}
+	_ = os.RemoveAll(dir)
 }
 
 // waitVMHealthy is WaitHealthy that also gives up as soon as the VM exits.
@@ -246,9 +281,13 @@ func (f *Firecracker) Destroy(_ context.Context, id string) error {
 			}
 		}
 	} else if b, err := os.ReadFile(filepath.Join(dir, "pid")); err == nil {
-		// A VM from an earlier run of this agent id: kill it by its pid.
+		// A VM from an earlier run of this agent id: kill it by its pid, but
+		// only if that pid is still this VM's Firecracker (pids are reused).
 		if pid, err := strconv.Atoi(string(b)); err == nil && pid > 1 {
-			_ = syscall.Kill(-pid, syscall.SIGKILL)
+			cl, _ := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", pid))
+			if strings.Contains(string(cl), filepath.Join(dir, "vm.json")) {
+				_ = syscall.Kill(-pid, syscall.SIGKILL)
+			}
 		}
 	}
 	return os.RemoveAll(dir)

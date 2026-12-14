@@ -3,6 +3,7 @@ package backend
 import (
 	"context"
 	"encoding/json"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -93,4 +94,50 @@ func TestFirecrackerVMThatExitsFailsFast(t *testing.T) {
 	if len(ids) != 0 {
 		t.Errorf("List after a failed create: %v", ids)
 	}
+}
+
+func TestFirecrackerExitedVMsDoNotCountAgainstBudget(t *testing.T) {
+	dead := make(chan struct{})
+	close(dead)
+	f := &Firecracker{Bin: "/nonexistent", Dir: t.TempDir(), MemoryMB: 512, MemBudgetMB: 1024}
+	f.vms = map[string]*fcVM{"a": {done: make(chan struct{})}, "dead1": {done: dead}, "dead2": {done: dead}}
+	_, err := f.Create(context.Background(), "b")
+	if err == nil || strings.Contains(err.Error(), "memory budget") {
+		t.Fatalf("exited VMs counted against the budget: %v", err)
+	}
+}
+
+func TestFirecrackerForgetsExitedVM(t *testing.T) {
+	f := &Firecracker{Dir: t.TempDir()}
+	dir := filepath.Join(f.Dir, "x")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vm := &fcVM{done: make(chan struct{}), fwd: ln}
+	f.vms = map[string]*fcVM{"x": vm}
+	close(vm.done)
+	f.forget("x", vm, dir)
+	if _, ok := f.vms["x"]; ok {
+		t.Error("exited VM still in the table")
+	}
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Error("directory left behind")
+	}
+	if c, err := net.Dial("tcp", ln.Addr().String()); err == nil {
+		_ = c.Close()
+		t.Error("forwarder still listening")
+	}
+	ids, _ := f.List(context.Background())
+	if len(ids) != 0 {
+		t.Errorf("List: %v", ids)
+	}
+	// A later Destroy (or a second forget) of the same id is harmless.
+	if err := f.Destroy(context.Background(), "x"); err != nil {
+		t.Error(err)
+	}
+	f.forget("x", vm, dir)
 }
