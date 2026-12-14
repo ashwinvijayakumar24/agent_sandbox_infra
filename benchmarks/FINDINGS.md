@@ -147,3 +147,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 
 - **What was wrong:** the 2026-12-14 Checkpoint A entry above, the arms' NOTES and README v1 said 3 sandbox nodes and 24 cores. The arms were 3-node Slurm jobs, and one node is the control node, so they ran on **2 sandbox nodes (16 cores)**. Each arm's `config.json` says so, and `raw/tasks.jsonl` peaks at 16, 32 and 64 concurrent tasks at 1×, 2× and 4×. Found while cross-checking evidence for `benchmarks/checkpoints/checkpoint-a.md`.
 - **Corrected numbers:** sandbox vCPU-hours per 1,000 trajectories are **0.64, 0.34 and 0.23** at 1×, 2× and 4× (not 0.96, 0.51, 0.35). Throughputs and the ratios between overcommit levels are unchanged. The fault run and the M6 runs did use 3 sandbox nodes.
+
+## 2026-12-14: in-run reuse, measured properly (Checkpoint A arm 3)
+
+- **Runs:** [`…0044_ckA_arm3_reuse_44e7ec6`](runs/2026-12-14T0044_ckA_arm3_reuse_44e7ec6/) (8 tasks/s), [`…0042_ckA_arm3_reuse_oc2x_44e7ec6`](runs/2026-12-14T0042_ckA_arm3_reuse_oc2x_44e7ec6/) (2× overcommit, closed loop). Resets verified from worker metrics: 2,863 and 2,866 full, 0 failed.
+- **Result:** creates per 3,000 tasks fell from about 3,000 to about 190. Below capacity, latency was unchanged (p99 5.26 s against 5.27 s). At 2× overcommit, throughput rose 3% (48,374 against 46,916 trajectories/hour).
+- **Learned:** with no-network containers starting in about 0.17 s and created in the background, reuse saves work rather than time. Its payoff should be on paths where creation is slow or on the critical path.
+- **Also found:** RunOnce reuse-key reservations grew with client concurrency and were not counted toward the pool target (139 warm sandboxes on a node with target 8 in the M6 reuse run), and reuse keys were not scoped by tenant. Both fixed in d00d4b9.

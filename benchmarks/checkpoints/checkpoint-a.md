@@ -122,7 +122,7 @@ These are not "done when" checks, so they are not in the counts above. They are 
 | Fault-injection script, runnable with one command | Passed | `ASI_FAULTS=1` in [`scripts/pace/session_node.sh`](../../scripts/pace/session_node.sh); run [`2026-12-13T2351_m4_pace_faults_0dd3cf7`](../runs/2026-12-13T2351_m4_pace_faults_0dd3cf7/) |
 | One Grafana dashboard with the section 3.2 metrics so far | Passed | [`deploy/grafana/asi-dashboard.json`](../../deploy/grafana/asi-dashboard.json) (14 panels); [`deploy/README.md`](../../deploy/README.md) |
 | One full-size PACE session (4 to 8 nodes) covering arms 1, 2, 3 and 5 | Partly | Separate 3-node sessions per arm; see below |
-| Arm 3: warm pool with in-run reuse | Passed at 2× (rate-limited rerun, job 17127349, pending) | [`2026-12-14T0042_ckA_arm3_reuse_oc2x_44e7ec6`](../runs/2026-12-14T0042_ckA_arm3_reuse_oc2x_44e7ec6/): 2,866 full resets, 0 failed, about 97 creates per node; first run [`…0026_ckA_arm3_reuse_c9b29a4`](../runs/2026-12-14T0026_ckA_arm3_reuse_c9b29a4/) is void |
+| Arm 3: warm pool with in-run reuse | Passed (both reruns) | [`2026-12-14T0042_ckA_arm3_reuse_oc2x_44e7ec6`](../runs/2026-12-14T0042_ckA_arm3_reuse_oc2x_44e7ec6/): 2,866 full resets, 0 failed, about 97 creates per node; first run [`…0026_ckA_arm3_reuse_c9b29a4`](../runs/2026-12-14T0026_ckA_arm3_reuse_c9b29a4/) is void |
 
 **Fault injection.** The command is `ASI_FAULTS=1 sbatch -N 4 scripts/pace/session.sbatch`, with `ASI_TASKS=6000` and `ASI_LATENCY_SCALE=0.2` as recorded in the run's `config.json`. Slurm job 17125666 ran 6,000 real-trace tasks on 4 nodes (1 control, 3 sandbox) under 29 faults: a container killed every 20 s, a worker every 60 s, the scheduler leader at 45 s, the API at 75 s, and a whole sandbox node at 100 s. Result: 6,000 results, 0 duplicates, 0 rejected commits, 227 of 227 retried tasks recovered, and the result stream received all 6,000 results with 0 gaps across 5 reconnects. The earlier attempt, [`2026-12-13T2316_m4_pace_faults_FAILED_af37c92`](../runs/2026-12-13T2316_m4_pace_faults_FAILED_af37c92/), is kept as a recorded failure: its fault loop re-fired every second and a pool manager panicked.
 
@@ -191,3 +191,5 @@ The ratios between levels (2× gives 1.87 times the throughput of 1×, and 4× g
 ## Update after this file was drafted
 
 The reuse arm at 2× overcommit now has notes showing its resets worked (`asi_sandbox_resets_total{outcome="full"}` 1,425 and 1,441 on the two sandbox nodes, no failures, 97 and 98 container creates). Reuse cut creation about 10× and raised throughput 3% (48,374 against 46,916 trajectories per hour). The 2-versus-3-node correction is applied everywhere it appeared.
+
+The rate-limited reuse rerun also finished: [`2026-12-14T0044_ckA_arm3_reuse_44e7ec6`](../runs/2026-12-14T0044_ckA_arm3_reuse_44e7ec6/), 2,863 full resets, 0 failed, 190 creates, latency identical to arm 2. All arms 1, 2, 3 and 5 now have valid results.

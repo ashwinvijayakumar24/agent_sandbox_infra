@@ -12,7 +12,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **A2** | Fast leader failover | standby scheduler took over **0.78 s** after `kill -9` of the leader | Earned |
 | **A3** | Throughput, and CPU overcommit | **25.1k → 46.9k → 68.6k** trajectories/hour at 1×, 2×, 4× sandboxes per core on 16 sandbox cores; **0.64 → 0.23** vCPU-hours per 1,000 trajectories | Earned (replayed workload, see below) |
 | **A4** | Warm pool versus cold start | warm cuts queue wait p99 from **0.55 s to 0.05 s** at 8 tasks/s; cold start costs only ~5% of a median episode | Earned, but small: cold start is cheap here |
-| **A5** | In-run sandbox reuse | first run void: the image lacked `Reset`, so nothing was reused | **Pending** (rerun in flight) |
+| **A5** | In-run sandbox reuse | container creates cut **~10×** (3,000 → ~190); throughput **+3%** at 2× overcommit, no change below capacity | Earned, but small: creation was already cheap |
 | **A6** | Drop-in sandbox for the RL repo | RL repo's own sandbox test suite **30 passed, 4 skipped** against the remote sandbox; every reference solution passed under load | Earned for correctness |
 | **A7** | Remote sandbox as fast as local | **41 vs 57** executions/s on equal cores | **Not earned**: the gap is per-call overhead, analysed below |
 | **A8** | Firecracker microVM isolation on PACE | not run | **Blocked** on PACE's acceptable-use answer |
@@ -66,11 +66,21 @@ The warm pool works, but cold start was already cheap: a rootless-Podman sandbox
 
 *Artifacts: [`…0026_ckA_arm1_cold_c9b29a4`](benchmarks/runs/2026-12-14T0026_ckA_arm1_cold_c9b29a4/), [`…0026_ckA_arm2_warm_c9b29a4`](benchmarks/runs/2026-12-14T0026_ckA_arm2_warm_c9b29a4/).*
 
-### A5: in-run sandbox reuse — pending
+### A5: in-run sandbox reuse
 
-Reuse keeps one sandbox for up to 20 tasks of the same run, resetting it between tasks instead of destroying it. The first PACE measurement is **void**: the sandbox image had been built four minutes before `Reset` was added, so every reset failed and every task silently got a fresh sandbox. The results were still correct, which is exactly why the bug was easy to miss. The image now records its commit, and sessions refuse reuse runs on an image without one.
+Reuse keeps one sandbox for up to 20 tasks of the same run, resetting it between tasks instead of destroying it.
 
-*Artifacts: void run [`…0026_ckA_arm3_reuse_c9b29a4`](benchmarks/runs/2026-12-14T0026_ckA_arm3_reuse_c9b29a4/).*
+| | Without reuse | Reuse 20 |
+|---|---|---|
+| 8 tasks/s: task latency p50 / p99 | 2.32 s / 5.27 s | 2.30 s / 5.26 s |
+| 2× overcommit, closed loop: trajectories/hour | 46,916 | 48,374 |
+| Containers created per 3,000 tasks | about 3,000 | about 190 |
+
+Reuse works (2,863 and 2,866 successful resets in the two runs, none failed) and removes most container creation. It barely moves throughput, because a no-network container starts in about 0.17 s and the warm pool creates them in the background. It should matter more where creation is expensive (microVMs) and on the remote-sandbox path, where a create follows every call.
+
+The first PACE measurement was **void**: the sandbox image had been built four minutes before `Reset` was added, so every reset failed and every task silently got a fresh sandbox. The results were still correct, which is exactly why the bug was easy to miss. The image now records its commit, sessions refuse reuse runs on an image without one, and reuse notes now report reset counts.
+
+*Artifacts: [`…0044_ckA_arm3_reuse_44e7ec6`](benchmarks/runs/2026-12-14T0044_ckA_arm3_reuse_44e7ec6/), [`…0042_ckA_arm3_reuse_oc2x_44e7ec6`](benchmarks/runs/2026-12-14T0042_ckA_arm3_reuse_oc2x_44e7ec6/); void [`…0026_ckA_arm3_reuse_c9b29a4`](benchmarks/runs/2026-12-14T0026_ckA_arm3_reuse_c9b29a4/).*
 
 ### A6, A7: the RL repo's sandbox, served remotely
 
