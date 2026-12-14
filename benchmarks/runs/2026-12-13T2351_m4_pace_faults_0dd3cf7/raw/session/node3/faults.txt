@@ -1,0 +1,2 @@
+1797223505.648948496 killed container asi-sb-33097b46ee237ecb
+1797223586.238980060 losing node: kill -9 pool manager 3952445, worker 3952446 and all containers

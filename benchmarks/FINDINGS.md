@@ -98,3 +98,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`2026-12-13T2316_m4_pace_faults_FAILED_af37c92`](runs/2026-12-13T2316_m4_pace_faults_FAILED_af37c92/) (Slurm 17124766, cancelled).
 - **What happened:** progress stopped at 4,541 of 6,000 tasks. The session's fault loop re-ran every fault each second because it matched its own `*.done` markers, and the pool manager on one node panicked on an empty `podman port` result from a container killed at start.
 - **Learned:** a fault harness needs its own tests: this one turned a 60 s worker-kill schedule into a once-per-second one. The panic was a real backend bug that only a fault at exactly the wrong moment exposes. Both are fixed; the session is rerunning.
+
+## 2026-12-13: PACE fault injection, every guarantee held (M4)
+
+- **Question:** with workers, containers, the scheduler leader and the API killed on a schedule, and one sandbox node lost entirely, does every task still end with exactly one result, and does a result-stream consumer miss nothing?
+- **Run:** [`2026-12-13T2351_m4_pace_faults_0dd3cf7`](runs/2026-12-13T2351_m4_pace_faults_0dd3cf7/) (4 nodes, 6,000 real-trace tasks, 29 faults).
+- **Results:** 6,000/6,000 results, 0 duplicates, 0 rejected commits; 227 tasks retried, 227 recovered (100%); leader failover in 0.78 s; the stream consumer received 6,000 results with 0 gaps and 0 duplicates across 5 reconnects. About 54,200 trajectories per hour.
+- **Learned:** the fencing and lease design holds under every planned PACE fault. Containers with no network are created about 4× faster on PACE (0.18 s versus 0.69 s), so isolation and speed point the same way here. A lost pool manager can leave containers whose creation was in flight; a startup cleanup of dead agents' containers is a follow-up.
