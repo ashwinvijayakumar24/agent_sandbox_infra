@@ -4,7 +4,7 @@ Part of the Checkpoint A comparison; the write-up across all arms is `benchmarks
 
 ## Setup
 
-3 `embers` nodes for sandboxes plus the control node (Postgres, two schedulers, `asi-api`, `asi-bench`); Xeon Gold 6226, 8 cores per node; rootless Podman, no network. Workload: 3,000 replayed RL trajectories (traces `rl_v2`) at latency scale 0.2, so the simulated model wait is one fifth of the recorded one while every sandbox command really runs.
+2 `embers` nodes for sandboxes plus the control node (a 3-node Slurm job) (Postgres, two schedulers, `asi-api`, `asi-bench`); Xeon Gold 6226, 8 cores per node; rootless Podman, no network. Workload: 3,000 replayed RL trajectories (traces `rl_v2`) at latency scale 0.2, so the simulated model wait is one fifth of the recorded one while every sandbox command really runs.
 
 No warm sandboxes. `--on-demand --max 16` per node: the pool manager starts sandboxes only as tasks wait (target = ceil(waiting tasks / agents)). Open-loop arrivals at 8 tasks/s, worker capacity 16 per node.
 

@@ -10,7 +10,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 |---|---|---|---|
 | **A1** | Exactly one result per task under faults | **6,000 / 6,000** results, **0** duplicates, **227 / 227** retried tasks recovered, while workers, containers, the scheduler leader, the API and a whole node were killed | Earned |
 | **A2** | Fast leader failover | standby scheduler took over **0.78 s** after `kill -9` of the leader | Earned |
-| **A3** | Throughput, and CPU overcommit | **25.1k → 46.9k → 68.6k** trajectories/hour at 1×, 2×, 4× sandboxes per core on 24 cores; **0.96 → 0.35** vCPU-hours per 1,000 trajectories | Earned (replayed workload, see below) |
+| **A3** | Throughput, and CPU overcommit | **25.1k → 46.9k → 68.6k** trajectories/hour at 1×, 2×, 4× sandboxes per core on 16 sandbox cores; **0.64 → 0.23** vCPU-hours per 1,000 trajectories | Earned (replayed workload, see below) |
 | **A4** | Warm pool versus cold start | warm cuts queue wait p99 from **0.55 s to 0.05 s** at 8 tasks/s; cold start costs only ~5% of a median episode | Earned, but small: cold start is cheap here |
 | **A5** | In-run sandbox reuse | first run void: the image lacked `Reset`, so nothing was reused | **Pending** (rerun in flight) |
 | **A6** | Drop-in sandbox for the RL repo | RL repo's own sandbox test suite **30 passed, 4 skipped** against the remote sandbox; every reference solution passed under load | Earned for correctness |
@@ -41,15 +41,15 @@ One result per task comes from leases with fencing: each retry of a task is a ne
 
 ### A3: throughput and CPU overcommit
 
-All 3,000 tasks submitted at once to 3 sandbox nodes (24 cores), with 1, 2 or 4 sandboxes per core.
+All 3,000 tasks submitted at once to 2 sandbox nodes (16 cores), with 1, 2 or 4 sandboxes per core.
 
 | Sandboxes per core | Trajectories/hour | Run time p50 / p99 | vCPU-h per 1k trajectories |
 |---|---|---|---|
-| 1× | 25,113 | 2.25 s / 5.22 s | 0.96 |
-| 2× | 46,916 | 2.37 s / 5.27 s | 0.51 |
-| 4× | 68,648 | 3.24 s / 7.03 s | 0.35 |
+| 1× | 25,113 | 2.25 s / 5.22 s | 0.64 |
+| 2× | 46,916 | 2.37 s / 5.27 s | 0.34 |
+| 4× | 68,648 | 3.24 s / 7.03 s | 0.23 |
 
-An agent episode spends most of its time waiting for the model, and during that wait its sandbox's core is idle. So packing two sandboxes per core nearly doubles throughput at a 5% slower median; four per core gives 2.7× at a 44% slower median. **With real (5×) model latency the idle share is larger**, so these ratios understate the headroom rather than overstate it. vCPU-hours count sandbox-node cores only (24), not the control node.
+An agent episode spends most of its time waiting for the model, and during that wait its sandbox's core is idle. So packing two sandboxes per core nearly doubles throughput at a 5% slower median; four per core gives 2.7× at a 44% slower median. **With real (5×) model latency the idle share is larger**, so these ratios understate the headroom rather than overstate it. vCPU-hours count sandbox-node cores only (16), not the control node.
 
 *Artifacts: [`…0027_ckA_arm5_oc1x_c9b29a4`](benchmarks/runs/2026-12-14T0027_ckA_arm5_oc1x_c9b29a4/), [`…0012_ckA_arm5_oc2x_7ff4045`](benchmarks/runs/2026-12-14T0012_ckA_arm5_oc2x_7ff4045/), [`…0010_ckA_arm5_oc4x_7ff4045`](benchmarks/runs/2026-12-14T0010_ckA_arm5_oc4x_7ff4045/).*
 

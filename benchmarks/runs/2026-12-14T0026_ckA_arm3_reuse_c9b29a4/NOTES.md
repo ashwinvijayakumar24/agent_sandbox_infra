@@ -4,7 +4,7 @@ Part of the Checkpoint A comparison; the write-up across all arms is `benchmarks
 
 ## Setup
 
-3 `embers` nodes for sandboxes plus the control node (Postgres, two schedulers, `asi-api`, `asi-bench`); Xeon Gold 6226, 8 cores per node; rootless Podman, no network. Workload: 3,000 replayed RL trajectories (traces `rl_v2`) at latency scale 0.2, so the simulated model wait is one fifth of the recorded one while every sandbox command really runs.
+2 `embers` nodes for sandboxes plus the control node (a 3-node Slurm job) (Postgres, two schedulers, `asi-api`, `asi-bench`); Xeon Gold 6226, 8 cores per node; rootless Podman, no network. Workload: 3,000 replayed RL trajectories (traces `rl_v2`) at latency scale 0.2, so the simulated model wait is one fifth of the recorded one while every sandbox command really runs.
 
 Meant to reuse each sandbox for up to 20 tasks of the run. **Void:** the PACE sandbox image predated sandboxd's `Reset`, so all 3,000 resets failed with HTTP 404 and every task fell back to a fresh sandbox. This arm therefore repeats arm 2. The image is rebuilt and the arm will be rerun.
 

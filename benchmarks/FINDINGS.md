@@ -142,3 +142,8 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`…0020_m6_remote_sandbox_c9b29a4`](runs/2026-12-14T0020_m6_remote_sandbox_c9b29a4/).
 - **Result:** p99 at 256 clients fell from 12.4 s to 10.3 s and at 128 from 5.6 s to 3.7 s; throughput unchanged at about 41 executions/s against LocalSandbox's 57.
 - **Learned:** the ceiling is time a sandbox is held but not executing: a `RunOnce` holds its sandbox about 0.59 s for 0.42 s of execution, and 24 / 0.59 ≈ 41/s. The remote path's fixed overhead per call, plus destroying and recreating each sandbox on the same cores, is the gap; working reuse is the next measurement.
+
+## 2026-12-14: correction — the Checkpoint A arms used 2 sandbox nodes, not 3
+
+- **What was wrong:** the 2026-12-14 Checkpoint A entry above, the arms' NOTES and README v1 said 3 sandbox nodes and 24 cores. The arms were 3-node Slurm jobs, and one node is the control node, so they ran on **2 sandbox nodes (16 cores)**. Each arm's `config.json` says so, and `raw/tasks.jsonl` peaks at 16, 32 and 64 concurrent tasks at 1×, 2× and 4×. Found while cross-checking evidence for `benchmarks/checkpoints/checkpoint-a.md`.
+- **Corrected numbers:** sandbox vCPU-hours per 1,000 trajectories are **0.64, 0.34 and 0.23** at 1×, 2× and 4× (not 0.96, 0.51, 0.35). Throughputs and the ratios between overcommit levels are unchanged. The fault run and the M6 runs did use 3 sandbox nodes.

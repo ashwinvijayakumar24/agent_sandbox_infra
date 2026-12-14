@@ -1,0 +1,35 @@
+{
+  "run_id": "ckA_arm3_reuse_oc2x-1797226715842633556",
+  "tasks": 3000,
+  "by_state": {
+    "SUCCEEDED": 3000
+  },
+  "wall_s": 223.261883,
+  "trajectories_per_hour": 48373.68499664585,
+  "queue_wait_p50_s": 110.3264855,
+  "queue_wait_p99_s": 211.249108,
+  "run_time_p50_s": 2.2839665,
+  "run_time_p99_s": 5.247632659999997,
+  "task_latency_p50_s": 111.91636199999999,
+  "task_latency_p99_s": 214.11432496,
+  "sandbox_create_p50_s": 0.16916096,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 7,
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 3000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}
