@@ -1,5 +1,14 @@
 #!/bin/bash
 # One node's part of scripts/pace/session.sbatch (run by srun on every node).
+#
+# With ASI_FAULTS=1, node 0 injects the PACE faults of PLAN.md section 3.1
+# while the benchmark runs, by writing command files that sandbox nodes act
+# on (no SSH between nodes needed):
+#   every 60 s  kill -9 the worker on a random sandbox node (restarted 1 s later)
+#   every 20 s  kill -9 a random sandbox container on a random node
+#   at 45 s     kill -9 the scheduler leader (the standby takes over; restarted)
+#   at 75 s     kill -9 and restart asi-api while asi-bench streams results through it
+#   at 100 s    lose the last sandbox node entirely (pool manager, worker, containers)
 set -u
 STORE=$ASI_STORE
 ASI=$STORE/asi
@@ -14,6 +23,7 @@ export ASI_GIT_SHA=$(awk '{print $1}' GIT_SHA 2>/dev/null)
 pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait; }
 trap cleanup EXIT
+fault() { echo "$(date +%s.%N) $*" | tee -a "$LOG/faults.txt"; }
 
 if [ "$NODE" = 0 ]; then
   PG=$STORE/envs/asi_pg/bin
@@ -26,11 +36,12 @@ if [ "$NODE" = 0 ]; then
     "-p 15432 -k /tmp -c listen_addresses=$IP -c max_connections=400 -c shared_buffers=2GB -c synchronous_commit=off"
   "$PG/createdb" -h /tmp -p 15432 -U asi asi
   DSN="postgres://asi:$PW@$IP:15432/asi?sslmode=disable"
-  umask 077; echo "$DSN" > "$J/dsn.tmp" && mv "$J/dsn.tmp" "$J/dsn"
+  umask 077; echo "$DSN" > "$J/dsn.tmp" && mv "$J/dsn.tmp" "$J/dsn"; umask 022
   export ASI_DSN=$DSN
-  "$BIN/asi-api" --listen "$IP:18080" --metrics "$IP:19090" > "$LOG/api.log" 2>&1 & pids+=($!)
-  sleep 2  # the API applies migrations
-  for i in 0 1; do "$BIN/asi-scheduler" --metrics "$IP:1910$i" > "$LOG/sched$i.log" 2>&1 & pids+=($!); done
+  start_api() { "$BIN/asi-api" --listen "$IP:18080" --metrics "$IP:19090" >> "$LOG/api.log" 2>&1 & API=$!; }
+  start_sched() { "$BIN/asi-scheduler" --metrics "$IP:1910$1" >> "$LOG/sched$1.log" 2>&1 & eval "SCHED$1=$!"; }
+  start_api; sleep 2  # the API applies migrations
+  start_sched 0; start_sched 1
   # Wait for every sandbox node to report ready, then for warm pools.
   want=$((SLURM_JOB_NUM_NODES - 1))
   for _ in $(seq 600); do [ "$(ls "$J"/ready_* 2>/dev/null | wc -l)" -ge "$want" ] && break; sleep 1; done
@@ -41,10 +52,35 @@ if [ "$NODE" = 0 ]; then
   done
   echo "warm sandboxes at start: $n (target $target)" | tee "$LOG/warm.txt"
   "$BIN/asi-bench" --traces "$ASI_TRACES" --tasks "${ASI_TASKS:-4000}" --name "${ASI_NAME:-m25_podman_session}" \
-    --latency-scale "${ASI_LATENCY_SCALE:-0}" --python python3 --heartbeat-s 10 \
-    --note "PACE session $SLURM_JOB_ID, $want sandbox nodes, podman" \
-    --runs "$STORE/asi_runs/bench_runs" --timeout 70m > "$LOG/bench.out" 2> "$LOG/bench.err"
-  echo "bench_exit=$?" | tee -a "$LOG/bench.out"
+    --latency-scale "${ASI_LATENCY_SCALE:-0}" --python python3 --heartbeat-s 10 --reuse-max "${ASI_REUSE_MAX:-0}" \
+    --stream-api "http://$IP:18080" \
+    --note "PACE session $SLURM_JOB_ID, $want sandbox nodes, podman, faults=${ASI_FAULTS:-0}, reuse_max=${ASI_REUSE_MAX:-0}" \
+    --runs "$STORE/asi_runs/bench_runs" --timeout 70m > "$LOG/bench.out" 2> "$LOG/bench.err" &
+  BENCH=$!
+  if [ "${ASI_FAULTS:-0}" = 1 ]; then
+    t0=$(date +%s); lost=""; leader_done=0; api_done=0; node_done=0
+    while kill -0 $BENCH 2>/dev/null; do
+      sleep 1; t=$(( $(date +%s) - t0 ))
+      live=(); for k in $(seq 1 "$want"); do [ "$k" != "$lost" ] && live+=("$k"); done
+      if [ $((t % 60)) = 59 ]; then k=${live[$RANDOM % ${#live[@]}]}; fault "kill_worker node$k"; touch "$J/fault_${k}_worker_$t"; fi
+      if [ $((t % 20)) = 19 ]; then k=${live[$RANDOM % ${#live[@]}]}; fault "kill_sandbox node$k"; touch "$J/fault_${k}_sandbox_$t"; fi
+      if [ $t -ge 45 ] && [ $leader_done = 0 ]; then
+        leader_done=1
+        for i in 0 1; do
+          if curl -s "http://$IP:1910$i/metrics" | grep -q '^asi_sched_is_leader 1'; then
+            p=$(eval echo \$SCHED$i); fault "kill_leader sched$i pid $p"; kill -9 "$p"; sleep 2; start_sched "$i"; break
+          fi
+        done
+      fi
+      if [ $t -ge 75 ] && [ $api_done = 0 ]; then
+        api_done=1; fault "kill_api pid $API"; kill -9 "$API"; sleep 2; start_api
+      fi
+      if [ $t -ge 100 ] && [ $node_done = 0 ] && [ "$want" -ge 2 ]; then
+        node_done=1; lost=$want; fault "lose_node node$lost"; touch "$J/fault_${lost}_node_$t"
+      fi
+    done
+  fi
+  wait $BENCH; echo "bench_exit=$?" | tee -a "$LOG/bench.out"
   for p in 19100 19101 19090; do curl -s "http://$IP:$p/metrics" > "$LOG/metrics_$p.txt"; done
   "$PG/psql" -h /tmp -p 15432 -U asi -d asi -c "select state, coalesce(failure,'') failure, count(*) from attempts group by 1,2 order by 3 desc" > "$LOG/attempts.txt"
   "$PG/pg_dump" -h /tmp -p 15432 -U asi -d asi | gzip > "$LOG/db.sql.gz"
@@ -52,7 +88,7 @@ if [ "$NODE" = 0 ]; then
   # Sandbox nodes need the database while they shut down (to mark their
   # sandboxes dead), so wait for their "stopped" markers first.
   for _ in $(seq 120); do [ "$(ls "$J"/stopped_* 2>/dev/null | wc -l)" -ge "$want" ] && break; sleep 1; done
-  cleanup; trap - EXIT
+  kill "$API" "$SCHED0" "$SCHED1" 2>/dev/null; cleanup; trap - EXIT
   "$PG/pg_ctl" -D "$D" -m fast stop
   rm -rf "$D" /tmp/asi-pgpw-$SLURM_JOB_ID
 else
@@ -62,14 +98,33 @@ else
   export ASI_DSN=$(cat "$J/dsn")
   AG=ag-$SLURM_JOB_ID-$NODE
   "$BIN/asi-poolmgr" --backend podman --image localhost/asi-sandbox:pace --advertise "$IP" \
-    --target "${ASI_TARGET:-32}" --max-creating 8 --memory-mb 0 --pids-limit 0 --id "$AG" \
-    --metrics "$IP:19200" > "$LOG/poolmgr.log" 2>&1 & pids+=($!)
-  "$BIN/asi-worker" --capacity "${ASI_CAPACITY:-32}" --id "w-$SLURM_JOB_ID-$NODE" --metrics "$IP:19300" > "$LOG/worker.log" 2>&1 & pids+=($!)
+    --target "${ASI_TARGET:-32}" --max-creating 8 --memory-mb 0 --pids-limit 0 --id "$AG" ${ASI_POOL_FLAGS:-} \
+    --metrics "$IP:19200" > "$LOG/poolmgr.log" 2>&1 &
+  PM=$!
+  nw=0
+  start_worker() { "$BIN/asi-worker" --capacity "${ASI_CAPACITY:-32}" --id "w-$SLURM_JOB_ID-$NODE-$nw" --metrics "$IP:19300" >> "$LOG/worker.log" 2>&1 & WK=$!; nw=$((nw + 1)); }
+  start_worker
   touch "$J/ready_$NODE"
-  while [ ! -e "$J/done" ]; do sleep 2; done
-  curl -s "http://$IP:19200/metrics" > "$LOG/metrics_poolmgr.txt"
-  curl -s "http://$IP:19300/metrics" > "$LOG/metrics_worker.txt"
-  cleanup; trap - EXIT
+  lostnode=0
+  while [ ! -e "$J/done" ]; do
+    sleep 1
+    for f in "$J"/fault_${NODE}_*; do
+      [ -e "$f" ] || continue
+      case "$f" in
+        *_worker_*) kill -9 "$WK"; fault "killed worker pid $WK"; sleep 1; start_worker ;;
+        *_sandbox_*) c=$(podman ps --filter "label=asi.agent=$AG" --format '{{.Names}}' | shuf -n 1)
+                     [ -n "$c" ] && podman kill --signal KILL "$c" > /dev/null 2>&1 && fault "killed container $c" ;;
+        *_node_*) fault "losing node: kill -9 pool manager $PM, worker $WK and all containers"
+                  kill -9 "$PM" "$WK"; podman kill --all --signal KILL > /dev/null 2>&1; lostnode=1 ;;
+      esac
+      mv "$f" "$f.done"
+    done
+  done
+  if [ $lostnode = 0 ]; then
+    curl -s "http://$IP:19200/metrics" > "$LOG/metrics_poolmgr.txt"
+    curl -s "http://$IP:19300/metrics" > "$LOG/metrics_worker.txt"
+    kill "$PM" "$WK" 2>/dev/null; wait "$PM" 2>/dev/null
+  fi
   podman ps -a --format '{{.Names}} {{.Status}}' > "$LOG/containers_left.txt"
   podman rm -af > /dev/null 2>&1
   touch "$J/stopped_$NODE"

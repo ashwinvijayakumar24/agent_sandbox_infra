@@ -56,6 +56,7 @@ func main() {
 	runs := flag.String("runs", "benchmarks/runs", "where run folders go ('' = do not record)")
 	timeout := flag.Duration("timeout", 2*time.Hour, "give up after this long")
 	submitOnly := flag.Bool("submit-only", false, "submit and print the run id without waiting")
+	streamAPI := flag.String("stream-api", "", "also follow results through asi-api at this URL (http://host:port), reconnecting on errors, and check each arrives exactly once")
 	waitRun := flag.String("wait", "", "do not submit; wait for this run id and report")
 	flag.Parse()
 
@@ -82,12 +83,36 @@ func main() {
 			return
 		}
 	}
+	var stream *bench.StreamStats
+	streamDone := make(chan struct{})
+	if *streamAPI != "" {
+		sctx, scancel := context.WithTimeout(ctx, *timeout+time.Minute)
+		defer scancel()
+		go func() {
+			defer close(streamDone)
+			st := bench.Follow(sctx, *streamAPI, runID, c.Tasks)
+			stream = &st
+		}()
+	} else {
+		close(streamDone)
+	}
 	if err := bench.Wait(ctx, s, runID, time.Now().Add(*timeout), log.Printf); err != nil {
 		log.Print(err)
+	}
+	select {
+	case <-streamDone:
+	case <-time.After(30 * time.Second):
+		log.Print("stream consumer did not finish within 30 s of the run")
 	}
 	sum, err := bench.Summarize(ctx, s, runID)
 	if err != nil {
 		log.Fatal(err)
+	}
+	if stream != nil {
+		sum.Stream = stream
+		if !stream.Complete || stream.Duplicates > 0 {
+			sum.Pass = false
+		}
 	}
 	b, _ := json.MarshalIndent(sum, "", "  ")
 	fmt.Println(string(b))

@@ -37,6 +37,7 @@ type Summary struct {
 	Integrity         store.Integrity    `json:"integrity"`
 	Pass              bool               `json:"integrity_pass"`
 	Extra             map[string]float64 `json:"extra,omitempty"`
+	Stream            *StreamStats       `json:"stream,omitempty"`
 }
 
 func LoadTraces(p string) ([]trace.Episode, error) {
