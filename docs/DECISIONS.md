@@ -21,3 +21,17 @@ The M0 probe showed rootless Podman works in `embers` jobs once `XDG_RUNTIME_DIR
 ## D5. Recorded traces come from the RL repo's own episode code, injected from outside (2026-12-13)
 
 The RL repo passes sandbox objects directly into `run_code_episode` and `evaluate_checkpoint`, and its training CLI imports `LocalSandbox` inside `run()`. So the recorder calls those library functions with a `RecordingSandbox` that wraps `LocalSandbox`, and the GRPO test later swaps the class at import time. No change to the RL repo is needed. The RL harness sends `cmd[0] = sys.executable`, so replay rewrites recorded Python paths to the target's interpreter.
+
+## D6. On Kubernetes, the pool manager claims pods from a SandboxPool instead of creating pods (2026-12-13)
+
+The Kubernetes backend's `Create` does not start a pod. It takes a ready pod that the `SandboxPool` controller already started, and claims it by adding the sandbox id as a label. The label patch carries a resourceVersion precondition (optimistic locking: the write fails if anyone changed the pod since it was read), so two pool managers can never claim the same pod, and the controller cannot delete a pod for a resize at the moment it is claimed. A claimed pod stops counting toward the pool's `replicas`, so the controller starts a replacement.
+
+**The alternative** was the Container backend's pattern: `Create` makes a pod and waits for it. It is simpler, with no controller at all. It was rejected for three reasons:
+
+1. *Latency.* A pod has to be scheduled, get an IP and start sandboxd under gVisor before it is useful, which takes seconds. Claiming is one API write. The pool manager's own warm buffer in Postgres would hide part of the start time, but a controller-side buffer hides all of it and absorbs bursts.
+2. *Cleanup when a node agent dies.* Pods created directly by a pool manager that is killed are never deleted, because the replacement manager has a new agent id and does not list them. With a controller, every sandbox pod has an owner that outlives the agents. The controller deletes dead pods, pods whose pool is gone, and claimed pods whose claiming agent's pod no longer exists.
+3. *It is the milestone's point.* Writing a reconcile loop is one of the skills this project exists to practice (`PLAN.md` section 2.7), and the controller is the piece a design review would ask about.
+
+**What stays in Postgres.** The claim is not a Kubernetes object. Upstream Agent Sandbox records each claim as a `SandboxClaim` in etcd; here the sandbox row, its state, and the attempt using it live in Postgres (D2), and Kubernetes only sees the label. The pool manager and the scheduler are therefore identical on every backend.
+
+**The cost** is two buffers instead of one: the pool manager's `--target` (sandboxes already claimed and published to Postgres as warm) and the pool's `replicas` (unclaimed pods). Total pods are about `target × managers + replicas + in-use`. On a small cluster, keep `replicas` near the expected claim burst, not larger.

@@ -1,0 +1,27 @@
+{
+  "run_id": "m8_replay_k8s_gvisor-1797223057267389000",
+  "tasks": 300,
+  "by_state": {
+    "SUCCEEDED": 300
+  },
+  "wall_s": 39.359228,
+  "trajectories_per_hour": 27439.56258491655,
+  "queue_wait_p50_s": 18.9305345,
+  "queue_wait_p99_s": 38.73080212,
+  "run_time_p50_s": 0.19989,
+  "run_time_p99_s": 2.0632507500000004,
+  "task_latency_p50_s": 19.183304,
+  "task_latency_p99_s": 39.228515400000006,
+  "sandbox_create_p50_s": 0.9735561669999999,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "integrity": {
+    "Tasks": 300,
+    "Results": 300,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}

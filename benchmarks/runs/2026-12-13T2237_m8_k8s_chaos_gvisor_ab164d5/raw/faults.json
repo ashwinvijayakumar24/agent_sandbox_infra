@@ -1,0 +1,182 @@
+[
+ {
+  "t_s": 5.020330708,
+  "pods_total": 16,
+  "pods_claimed": 9,
+  "deleted": [
+   "default-c8lfz",
+   "default-pl5xv",
+   "default-j8nwz",
+   "default-m8ct4"
+  ],
+  "deleted_claimed": 2
+ },
+ {
+  "t_s": 15.006041833,
+  "pods_total": 17,
+  "pods_claimed": 9,
+  "deleted": [
+   "default-6m7rf",
+   "default-rbxq4",
+   "default-df6l4",
+   "default-lzdwg"
+  ],
+  "deleted_claimed": 2
+ },
+ {
+  "t_s": 25.021561,
+  "pods_total": 19,
+  "pods_claimed": 11,
+  "deleted": [
+   "default-j5lq2",
+   "default-wf786",
+   "default-q4x26",
+   "default-hzbcb"
+  ],
+  "deleted_claimed": 1
+ },
+ {
+  "t_s": 35.030729708,
+  "pods_total": 20,
+  "pods_claimed": 13,
+  "deleted": [
+   "default-87bcs",
+   "default-c2msk",
+   "default-c8n67",
+   "default-grz5r"
+  ],
+  "deleted_claimed": 4
+ },
+ {
+  "t_s": 45.009528291,
+  "pods_total": 18,
+  "pods_claimed": 10,
+  "deleted": [
+   "default-9sbk4",
+   "default-tnchm",
+   "default-hwj64",
+   "default-2gljd"
+  ],
+  "deleted_claimed": 3
+ },
+ {
+  "t_s": 55.025299791,
+  "pods_total": 19,
+  "pods_claimed": 12,
+  "deleted": [
+   "default-zx5kv",
+   "default-wm4jq",
+   "default-6hzhb",
+   "default-bxbcj"
+  ],
+  "deleted_claimed": 3
+ },
+ {
+  "t_s": 65.029438625,
+  "pods_total": 19,
+  "pods_claimed": 12,
+  "deleted": [
+   "default-5fz4v",
+   "default-x4m2w",
+   "default-qbflk",
+   "default-x6cgb"
+  ],
+  "deleted_claimed": 3
+ },
+ {
+  "t_s": 75.067344958,
+  "pods_total": 18,
+  "pods_claimed": 10,
+  "deleted": [
+   "default-6xmv5",
+   "default-94vpw",
+   "default-jv6hz",
+   "default-4j9vf"
+  ],
+  "deleted_claimed": 2
+ },
+ {
+  "t_s": 85.029986125,
+  "pods_total": 18,
+  "pods_claimed": 10,
+  "deleted": [
+   "default-ghkxg",
+   "default-mvqfc",
+   "default-jrnmq",
+   "default-hbp77"
+  ],
+  "deleted_claimed": 2
+ },
+ {
+  "t_s": 95.014475208,
+  "pods_total": 18,
+  "pods_claimed": 10,
+  "deleted": [
+   "default-sjqsc",
+   "default-pffjp",
+   "default-6qq72",
+   "default-8wmvc"
+  ],
+  "deleted_claimed": 2
+ },
+ {
+  "t_s": 105.029801458,
+  "pods_total": 19,
+  "pods_claimed": 11,
+  "deleted": [
+   "default-c57st",
+   "default-6qm64",
+   "default-ffrwc",
+   "default-7tfm2"
+  ],
+  "deleted_claimed": 3
+ },
+ {
+  "t_s": 115.024053166,
+  "pods_total": 13,
+  "pods_claimed": 5,
+  "deleted": [
+   "default-sq2jx",
+   "default-jj9b9",
+   "default-6tgx9"
+  ],
+  "deleted_claimed": 1
+ },
+ {
+  "t_s": 125.067175416,
+  "pods_total": 20,
+  "pods_claimed": 12,
+  "deleted": [
+   "default-qkcpp",
+   "default-dx4hs",
+   "default-cmbkw",
+   "default-qhm8n"
+  ],
+  "deleted_claimed": 3
+ },
+ {
+  "t_s": 135.020997041,
+  "pods_total": 20,
+  "pods_claimed": 12,
+  "deleted": [
+   "default-nx5ps",
+   "default-4lplz",
+   "default-4qxgs",
+   "default-kv68z"
+  ],
+  "deleted_claimed": 3
+ },
+ {
+  "t_s": 145.037903125,
+  "pods_total": 22,
+  "pods_claimed": 14,
+  "deleted": [
+   "default-scktr",
+   "default-xjm4l",
+   "default-svz5r",
+   "default-qmgcm",
+   "default-6cqsg"
+  ],
+  "deleted_claimed": 3
+ }
+]

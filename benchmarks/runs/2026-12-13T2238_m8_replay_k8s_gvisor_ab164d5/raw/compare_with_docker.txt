@@ -1,0 +1,4 @@
+tasks kubernetes: 300 docker: 300 same task indices: True
+tasks whose (state, output) differ: 0 []
+kubernetes steps compared: 515 mismatches: 0 nondeterministic: 0
+docker steps compared: 515 mismatches: 0 nondeterministic: 0

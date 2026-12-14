@@ -1,0 +1,99 @@
+{"Time":"2026-12-13T22:28:03.338337-06:00","Action":"start","Package":"internal/conformance"}
+{"Time":"2026-12-13T22:28:03.340338-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote"}
+{"Time":"2026-12-13T22:28:03.340365-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote","Output":"=== RUN   TestRemote\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:03.342401-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote","Output":"    conformance.go:60: capabilities: [wall_timeout cpu_limit file_size_limit clean_env fresh_workdir output_cap memory_limit no_network fs_write_isolation]\n"}
+{"Time":"2026-12-13T22:28:03.342423-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/files_and_stdin"}
+{"Time":"2026-12-13T22:28:03.342428-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/files_and_stdin","Output":"=== RUN   TestRemote/files_and_stdin\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:03.350549-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/files_and_stdin","Output":"--- PASS: TestRemote/files_and_stdin (0.01s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:03.350578-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/files_and_stdin","Elapsed":0.01}
+{"Time":"2026-12-13T22:28:03.350596-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/exit_code_and_stderr"}
+{"Time":"2026-12-13T22:28:03.350598-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/exit_code_and_stderr","Output":"=== RUN   TestRemote/exit_code_and_stderr\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:03.353279-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/exit_code_and_stderr","Output":"--- PASS: TestRemote/exit_code_and_stderr (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:03.3533-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/exit_code_and_stderr","Elapsed":0}
+{"Time":"2026-12-13T22:28:03.353305-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/python_grading"}
+{"Time":"2026-12-13T22:28:03.353308-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/python_grading","Output":"=== RUN   TestRemote/python_grading\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:03.368982-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/python_grading","Output":"--- PASS: TestRemote/python_grading (0.02s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:03.369019-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/python_grading","Elapsed":0.02}
+{"Time":"2026-12-13T22:28:03.369026-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/wall_timeout_kills_group"}
+{"Time":"2026-12-13T22:28:03.369029-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/wall_timeout_kills_group","Output":"=== RUN   TestRemote/wall_timeout_kills_group\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.372462-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/wall_timeout_kills_group","Output":"--- PASS: TestRemote/wall_timeout_kills_group (1.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.372568-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/wall_timeout_kills_group","Elapsed":1}
+{"Time":"2026-12-13T22:28:04.372581-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/output_cap"}
+{"Time":"2026-12-13T22:28:04.372589-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/output_cap","Output":"=== RUN   TestRemote/output_cap\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.383355-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/output_cap","Output":"--- PASS: TestRemote/output_cap (0.01s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.383384-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/output_cap","Elapsed":0.01}
+{"Time":"2026-12-13T22:28:04.383407-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/rejects_escaping_paths"}
+{"Time":"2026-12-13T22:28:04.383414-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/rejects_escaping_paths","Output":"=== RUN   TestRemote/rejects_escaping_paths\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.384911-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/rejects_escaping_paths","Output":"--- PASS: TestRemote/rejects_escaping_paths (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.384939-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/rejects_escaping_paths","Elapsed":0}
+{"Time":"2026-12-13T22:28:04.384948-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/fresh_workdir"}
+{"Time":"2026-12-13T22:28:04.384953-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/fresh_workdir","Output":"=== RUN   TestRemote/fresh_workdir\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.392648-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/fresh_workdir","Output":"--- PASS: TestRemote/fresh_workdir (0.01s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.392679-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/fresh_workdir","Elapsed":0.01}
+{"Time":"2026-12-13T22:28:04.392688-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/clean_env"}
+{"Time":"2026-12-13T22:28:04.392694-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/clean_env","Output":"=== RUN   TestRemote/clean_env\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.395443-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/clean_env","Output":"--- PASS: TestRemote/clean_env (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:04.395454-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/clean_env","Elapsed":0}
+{"Time":"2026-12-13T22:28:04.395475-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/cpu_limit"}
+{"Time":"2026-12-13T22:28:04.395481-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/cpu_limit","Output":"=== RUN   TestRemote/cpu_limit\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:05.505569-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/cpu_limit","Output":"--- PASS: TestRemote/cpu_limit (1.11s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:05.505668-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/cpu_limit","Elapsed":1.11}
+{"Time":"2026-12-13T22:28:05.505688-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/memory_limit"}
+{"Time":"2026-12-13T22:28:05.505701-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/memory_limit","Output":"=== RUN   TestRemote/memory_limit\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:05.514547-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/memory_limit","Output":"--- PASS: TestRemote/memory_limit (0.01s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:05.514589-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/memory_limit","Elapsed":0.01}
+{"Time":"2026-12-13T22:28:05.5146-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/process_limit"}
+{"Time":"2026-12-13T22:28:05.514605-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/process_limit","Output":"=== RUN   TestRemote/process_limit\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:05.514612-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/process_limit","Output":"    conformance.go:172: process_limit not claimed\n"}
+{"Time":"2026-12-13T22:28:05.514618-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/process_limit","Output":"--- SKIP: TestRemote/process_limit (0.00s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:05.514634-06:00","Action":"skip","Package":"internal/conformance","Test":"TestRemote/process_limit","Elapsed":0}
+{"Time":"2026-12-13T22:28:05.514639-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/fs_write_isolation"}
+{"Time":"2026-12-13T22:28:05.514643-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/fs_write_isolation","Output":"=== RUN   TestRemote/fs_write_isolation\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:05.520151-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/fs_write_isolation","Output":"--- PASS: TestRemote/fs_write_isolation (0.01s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:05.520184-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/fs_write_isolation","Elapsed":0.01}
+{"Time":"2026-12-13T22:28:05.520217-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/no_network"}
+{"Time":"2026-12-13T22:28:05.520224-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/no_network","Output":"=== RUN   TestRemote/no_network\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:08.557475-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/no_network","Output":"--- PASS: TestRemote/no_network (3.04s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:08.557542-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/no_network","Elapsed":3.04}
+{"Time":"2026-12-13T22:28:08.557556-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/no_service_account_token"}
+{"Time":"2026-12-13T22:28:08.557562-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/no_service_account_token","Output":"=== RUN   TestRemote/no_service_account_token\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:08.564238-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/no_service_account_token","Output":"--- PASS: TestRemote/no_service_account_token (0.01s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:28:08.564265-06:00","Action":"pass","Package":"internal/conformance","Test":"TestRemote/no_service_account_token","Elapsed":0.01}
+{"Time":"2026-12-13T22:28:08.564273-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit"}
+{"Time":"2026-12-13T22:28:08.564278-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"=== RUN   TestRemote/pod_pids_limit\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:29:08.598151-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"    conformance.go:225: run [python3 -c import os, time\n","OutputType":"error"}
+{"Time":"2026-12-13T22:29:08.598861-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"        n=0\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.598885-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"        try:\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.598895-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"            while n \u003c 544:\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.598903-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"                if os.fork() == 0:\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.598911-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"                    os.execv('/bin/sleep', ['sleep', '5'])\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.598918-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"                n += 1\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.598926-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"            print('notblocked', n)\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.598944-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"        except OSError:\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.59895-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"            print('blocked', n)]: deadline_exceeded: context deadline exceeded\n","OutputType":"error-continue"}
+{"Time":"2026-12-13T22:29:08.598959-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Output":"--- FAIL: TestRemote/pod_pids_limit (60.03s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:29:08.598983-06:00","Action":"fail","Package":"internal/conformance","Test":"TestRemote/pod_pids_limit","Elapsed":60.03}
+{"Time":"2026-12-13T22:29:08.598991-06:00","Action":"run","Package":"internal/conformance","Test":"TestRemote/concurrent_runs"}
+{"Time":"2026-12-13T22:29:08.598996-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"=== RUN   TestRemote/concurrent_runs\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:30:08.657452-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.65824-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658258-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658266-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658274-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658281-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.65829-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658297-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658303-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658309-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658315-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658324-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658331-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658349-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658355-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.65836-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"    conformance.go:253: deadline_exceeded: context deadline exceeded\n","OutputType":"error"}
+{"Time":"2026-12-13T22:30:08.658369-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Output":"--- FAIL: TestRemote/concurrent_runs (60.06s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:30:08.658376-06:00","Action":"fail","Package":"internal/conformance","Test":"TestRemote/concurrent_runs","Elapsed":60.06}
+{"Time":"2026-12-13T22:30:08.658387-06:00","Action":"output","Package":"internal/conformance","Test":"TestRemote","Output":"--- FAIL: TestRemote (125.32s)\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:30:08.658393-06:00","Action":"fail","Package":"internal/conformance","Test":"TestRemote","Elapsed":125.32}
+{"Time":"2026-12-13T22:30:08.658398-06:00","Action":"output","Package":"internal/conformance","Output":"FAIL\n","OutputType":"frame"}
+{"Time":"2026-12-13T22:30:08.662736-06:00","Action":"fail","Package":"internal/conformance","Elapsed":125.325}

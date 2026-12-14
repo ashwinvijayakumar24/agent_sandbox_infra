@@ -1,0 +1,87 @@
+# The asi control plane inside the cluster: schedulers, pool managers on the
+# kubernetes backend, and workers. They run in the cluster because sandboxes
+# are reached by pod IP, which a macOS host cannot route to. Postgres stays
+# outside; scripts/kind/deploy.sh creates the asi-db Secret with its DSN.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: asi-poolmgr, namespace: asi}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: asi-poolmgr, namespace: asi}
+rules:
+  # Claim (patch), list and delete sandbox pods. Nothing else.
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [get, list, watch, patch, delete, deletecollection]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: asi-poolmgr, namespace: asi}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: asi-poolmgr}
+subjects: [{kind: ServiceAccount, name: asi-poolmgr, namespace: asi}]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: asi-scheduler, namespace: asi}
+spec:
+  replicas: 2 # leader plus standby (Postgres advisory lock)
+  selector: {matchLabels: {app: asi-scheduler}}
+  template:
+    metadata: {labels: {app: asi-scheduler}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: scheduler
+          image: asi-control:dev
+          imagePullPolicy: Never
+          command: [/usr/local/bin/asi-scheduler, --metrics, ":9100"]
+          env: [{name: ASI_DSN, valueFrom: {secretKeyRef: {name: asi-db, key: dsn}}}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 256Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: asi-poolmgr, namespace: asi}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: asi-poolmgr}}
+  template:
+    metadata: {labels: {app: asi-poolmgr}}
+    spec:
+      serviceAccountName: asi-poolmgr
+      terminationGracePeriodSeconds: 30
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: poolmgr
+          image: asi-control:dev
+          imagePullPolicy: Never
+          command: [/usr/local/bin/asi-poolmgr, --backend, kubernetes, --pool, default, --k8s-pool, default,
+                    --target, "6", --max-creating, "6", --metrics, ":9100"]
+          env:
+            - {name: ASI_DSN, valueFrom: {secretKeyRef: {name: asi-db, key: dsn}}}
+            - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+            - {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 256Mi}}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: asi-worker, namespace: asi}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: asi-worker}}
+  template:
+    metadata: {labels: {app: asi-worker}}
+    spec:
+      automountServiceAccountToken: false
+      securityContext: {runAsNonRoot: true, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: worker
+          image: asi-control:dev
+          imagePullPolicy: Never
+          command: [/usr/local/bin/asi-worker, --capacity, "8", --metrics, ":9100"]
+          env: [{name: ASI_DSN, valueFrom: {secretKeyRef: {name: asi-db, key: dsn}}}]
+          securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
+          resources: {requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 256Mi}}

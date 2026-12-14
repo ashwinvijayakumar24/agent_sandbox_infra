@@ -1,0 +1,8 @@
+{
+  "suite": "internal/conformance TestRemote",
+  "runner": "scripts/kind/conformance.sh (test binary in a runner pod labelled app=asi-worker; sandbox pod from a one-replica SandboxPool)",
+  "runtimes": ["runc", "gvisor"],
+  "pod_limits": {"cpu": "2", "memory": "1Gi", "ephemeral-storage": "1Gi"},
+  "kubelet_podPidsLimit": 512,
+  "ASI_CONFORMANCE_POD_PIDS_LIMIT": {"runc": 512, "gvisor": 0, "gvisor_with_pod_pids_check": 512}
+}
