@@ -57,3 +57,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`2026-12-13T2211_m4_laptop_docker_autosize_8e2fa51`](runs/2026-12-13T2211_m4_laptop_docker_autosize_8e2fa51/).
 - **Results:** the target went 2 → 40 in seven 2-second steps while tasks were pending, and decayed 40 → 12 after the queue emptied. 300/300 succeeded, 0 mismatches, about 17,000 trajectories per hour at 1× model latency.
 - **Learned:** sizing works, but with a burst arrival the limit is how fast the backend can create sandboxes (about 4 per second on Docker Desktop), so creation speed (or reuse, or snapshots) decides burst latency. The growth rule is needed because the claim rate alone can never exceed what a too-small pool allows.
+
+## 2026-12-13: first multi-node PACE session on rootless Podman (M2.5)
+
+- **Question:** does the control plane run across PACE nodes, with Postgres on one node and Podman sandboxes on others, and keep exactly one result per task?
+- **Run:** [`2026-12-13T2316_m25_podman_3node_af37c92`](runs/2026-12-13T2316_m25_podman_3node_af37c92/).
+- **Results:** 3,000/3,000 results, 0 duplicates, 0 infrastructure failures, about 65,700 trajectories per hour on 2 sandbox nodes with 8 cores each. Podman container creation p50 0.69 s. 7 observation mismatches, 5 of them known nondeterministic programs and 1 episode still to explain.
+- **Learned:** the M2.5 path works on PACE without Firecracker. Rootless Podman needs node-local storage and `ignore_chown_errors`, and cannot enforce memory or process limits there. Fresh-container-per-task throughput is bounded by creation, as on the laptop. The session script had a shutdown-order bug (database stopped before the sandbox nodes finished), now fixed.

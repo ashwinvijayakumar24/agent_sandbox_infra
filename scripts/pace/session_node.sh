@@ -49,6 +49,9 @@ if [ "$NODE" = 0 ]; then
   "$PG/psql" -h /tmp -p 15432 -U asi -d asi -c "select state, coalesce(failure,'') failure, count(*) from attempts group by 1,2 order by 3 desc" > "$LOG/attempts.txt"
   "$PG/pg_dump" -h /tmp -p 15432 -U asi -d asi | gzip > "$LOG/db.sql.gz"
   touch "$J/done"
+  # Sandbox nodes need the database while they shut down (to mark their
+  # sandboxes dead), so wait for their "stopped" markers first.
+  for _ in $(seq 120); do [ "$(ls "$J"/stopped_* 2>/dev/null | wc -l)" -ge "$want" ] && break; sleep 1; done
   cleanup; trap - EXIT
   "$PG/pg_ctl" -D "$D" -m fast stop
   rm -rf "$D" /tmp/asi-pgpw-$SLURM_JOB_ID
@@ -69,4 +72,5 @@ else
   cleanup; trap - EXIT
   podman ps -a --format '{{.Names}} {{.Status}}' > "$LOG/containers_left.txt"
   podman rm -af > /dev/null 2>&1
+  touch "$J/stopped_$NODE"
 fi

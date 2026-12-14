@@ -32,6 +32,8 @@ type Summary struct {
 	RetriedTasks      int                `json:"retried_tasks"`
 	RecoveredTasks    int                `json:"recovered_tasks"`
 	Mismatches        int                `json:"observation_mismatches"`
+	Nondeterministic  int                `json:"nondeterministic_steps"`
+	MismatchEpisodes  []string           `json:"mismatch_episodes,omitempty"`
 	Integrity         store.Integrity    `json:"integrity"`
 	Pass              bool               `json:"integrity_pass"`
 	Extra             map[string]float64 `json:"extra,omitempty"`
@@ -96,9 +98,17 @@ func Summarize(ctx context.Context, s *store.Store, runID string) (Summary, erro
 				sum.RecoveredTasks++
 			}
 		}
-		var o struct{ Mismatches int }
+		var o struct {
+			Mismatches       int
+			Nondeterministic int
+			Episode          string
+		}
 		if json.Unmarshal(t.Output, &o) == nil {
 			sum.Mismatches += o.Mismatches
+			sum.Nondeterministic += o.Nondeterministic
+			if o.Mismatches > 0 && len(sum.MismatchEpisodes) < 50 {
+				sum.MismatchEpisodes = append(sum.MismatchEpisodes, o.Episode)
+			}
 		}
 	}
 	sum.WallS = last.Sub(first).Seconds()
@@ -122,10 +132,10 @@ func Summarize(ctx context.Context, s *store.Store, runID string) (Summary, erro
 
 // Submit creates a replay run with n tasks cycling through eps.
 func Submit(ctx context.Context, s *store.Store, name, tenant, pool string, priority int, eps []trace.Episode, n int,
-	latencyScale float64, python string, heartbeatS float64, infraRetries, maxConc, reuseMax int, spec []byte) (string, error) {
+	latencyScale float64, python string, heartbeatS float64, infraRetries, maxConc, reuseMax, recheck int, spec []byte) (string, error) {
 	tasks := make([][]byte, n)
 	for i := range tasks {
-		b, _ := json.Marshal(worker.ReplaySpec{Agent: "replay", Episode: eps[i%len(eps)], LatencyScale: latencyScale, Python: python})
+		b, _ := json.Marshal(worker.ReplaySpec{Agent: "replay", Episode: eps[i%len(eps)], LatencyScale: latencyScale, Python: python, Recheck: recheck})
 		tasks[i] = b
 	}
 	runID := fmt.Sprintf("%s-%d", name, time.Now().UnixNano())

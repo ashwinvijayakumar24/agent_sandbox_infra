@@ -1,0 +1,30 @@
+{
+  "run_id": "m25_podman_3node-1797221628007422722",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 7,
+    "SUCCEEDED": 2993
+  },
+  "wall_s": 164.453957,
+  "trajectories_per_hour": 65671.87677946842,
+  "queue_wait_p50_s": 80.11622750000001,
+  "queue_wait_p99_s": 154.388772,
+  "run_time_p50_s": 0.864491,
+  "run_time_p99_s": 2.421503279999996,
+  "task_latency_p50_s": 81.110102,
+  "task_latency_p99_s": 155.7413263,
+  "sandbox_create_p50_s": 0.688375006,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 7,
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/bench_runs/2026-12-13T2316_m25_podman_3node_af37c92
+bench_exit=0

@@ -278,6 +278,15 @@ func (ReplayAgent) Run(ctx context.Context, raw json.RawMessage, sb sandbox.Runn
 		return Outcome{}, ctx.Err()
 	}
 	mism, compared, nondet := 0, 0, 0
+	type diag struct {
+		Step      int    `json:"step"`
+		WantLen   int    `json:"want_stdout_len"`
+		GotLen    int    `json:"got_stdout_len"`
+		WantRC    *int   `json:"want_exit_code"`
+		GotRC     *int   `json:"got_exit_code"`
+		GotStdout string `json:"got_stdout,omitempty"`
+	}
+	var diags []diag
 	for _, s := range res.Steps {
 		if s.Err != "" {
 			return Outcome{}, fmt.Errorf("sandbox call failed: %s", s.Err)
@@ -289,6 +298,14 @@ func (ReplayAgent) Run(ctx context.Context, raw json.RawMessage, sb sandbox.Runn
 				nondet++
 			case !s.Match:
 				mism++
+				d := diag{Step: s.Step, WantLen: s.Recorded.StdoutLen, GotLen: s.Got.StdoutLen, WantRC: s.Recorded.ExitCode, GotRC: s.Got.ExitCode}
+				if s.Got.Stdout != nil {
+					d.GotStdout = *s.Got.Stdout
+					if len(d.GotStdout) > 4000 {
+						d.GotStdout = d.GotStdout[:4000]
+					}
+				}
+				diags = append(diags, d)
 			}
 		}
 	}
@@ -298,8 +315,9 @@ func (ReplayAgent) Run(ctx context.Context, raw json.RawMessage, sb sandbox.Runn
 	}
 	return Outcome{
 		Passed: mism == 0, Score: &score,
-		Output: map[string]any{"steps": len(res.Steps), "compared": compared, "mismatches": mism, "nondeterministic": nondet, "class": sp.Episode.Class},
-		Spans:  map[string]float64{"model_s": res.ModelS, "sandbox_s": res.SandboxS},
+		Output: map[string]any{"steps": len(res.Steps), "compared": compared, "mismatches": mism, "nondeterministic": nondet, "class": sp.Episode.Class,
+			"episode": sp.Episode.ID, "mismatch_steps": diags},
+		Spans: map[string]float64{"model_s": res.ModelS, "sandbox_s": res.SandboxS},
 	}, nil
 }
 

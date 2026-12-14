@@ -194,7 +194,7 @@ func main() {
 	}
 	time.Sleep(3 * time.Second)
 	spec, _ := json.Marshal(c)
-	runID, err := bench.Submit(ctx, s, c.Name, "chaos", "default", 0, eps, c.Tasks, c.LatencyScale, "python3", c.HeartbeatS, c.InfraRetries, 0, 0, spec)
+	runID, err := bench.Submit(ctx, s, c.Name, "chaos", "default", 0, eps, c.Tasks, c.LatencyScale, "python3", c.HeartbeatS, c.InfraRetries, 0, 0, 8, spec)
 	if err != nil {
 		log.Fatal(err)
 	}
