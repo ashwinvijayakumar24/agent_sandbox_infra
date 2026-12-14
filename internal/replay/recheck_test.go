@@ -26,7 +26,7 @@ func (f *fakeRunner) Close() error           { return nil }
 func episode(recorded string) trace.Episode {
 	zero := 0
 	obs := trace.Observe(sandbox.RunResult{ExitCode: &zero, Stdout: recorded})
-	return trace.Episode{ID: "e", Steps: []trace.Step{{Run: sandbox.RunRequest{Cmd: []string{"x"}}, Obs: obs}}}
+	return trace.Episode{Version: trace.Version, ID: "e", Steps: []trace.Step{{Run: sandbox.RunRequest{Cmd: []string{"x"}}, Obs: obs}}}
 }
 
 func TestRecheckClassifiesFlakySteps(t *testing.T) {
@@ -65,5 +65,20 @@ func TestMatchesRenormalizesText(t *testing.T) {
 	got := trace.Observe(sandbox.RunResult{ExitCode: &zero, Stdout: `File "/usr/local/lib/python3.12/re/__init__.py"`})
 	if !old.Matches(got) {
 		t.Fatal("re-normalized text should match")
+	}
+}
+
+// A version 1 trace stored hashes under version 1 rules; identical output
+// must still match after later versions added normalization rules.
+func TestOldVersionHashesStillMatch(t *testing.T) {
+	zero := 0
+	out := `File "/storage/x/lib/python3.12/re/__init__.py", line 1`
+	ep := trace.Episode{Version: 1, ID: "old", Steps: []trace.Step{{
+		Run: sandbox.RunRequest{Cmd: []string{"x"}},
+		Obs: trace.Observation{ExitCode: &zero, StdoutSHA: trace.HashVersion(1, out), StdoutLen: len(out)},
+	}}}
+	r := Episode(context.Background(), &fakeRunner{out: func(int64) string { return out }}, ep, Options{})
+	if !r.Steps[0].Match {
+		t.Fatalf("identical output did not match its version 1 hash: %+v", r.Steps[0])
 	}
 }

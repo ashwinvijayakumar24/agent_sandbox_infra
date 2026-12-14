@@ -18,6 +18,7 @@ cd "$ASI"
 . scripts/pace/podman_env.sh
 mkdir -p "$STORE/asi_images"
 podman build -t localhost/asi-sandbox:pace -f images/sandbox/Containerfile.pace .
+rm -f "$STORE/asi_images/asi-sandbox-pace.tar"
 podman save -o "$STORE/asi_images/asi-sandbox-pace.tar" localhost/asi-sandbox:pace
 ls -la "$STORE/asi_images/"
 IP=$(hostname -I | awk '{print $1}')

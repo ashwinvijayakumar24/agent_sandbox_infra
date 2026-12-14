@@ -121,11 +121,11 @@ func Episode(ctx context.Context, r sandbox.Runner, ep trace.Episode, opt Option
 				if err != nil {
 					sr.Err = err.Error()
 				} else {
-					sr.Got = trace.Observe(out)
+					sr.Got = trace.ObserveVersion(ep.Version, out)
 					sr.Compared = !st.Obs.TimedOut && !out.TimedOut
 					sr.Match = sr.Compared && st.Obs.Matches(sr.Got)
 					if sr.Compared && !sr.Match {
-						sr.Nondeterministic, sr.Rechecks = recheck(ctx, r, req, sr.Got, opt.Recheck)
+						sr.Nondeterministic, sr.Rechecks = recheck(ctx, r, req, sr.Got, opt.Recheck, ep.Version)
 					}
 				}
 				// Keep output text only where it helps debugging.
@@ -145,13 +145,13 @@ func Episode(ctx context.Context, r sandbox.Runner, ep trace.Episode, opt Option
 
 // recheck reruns a step up to n times and reports whether any rerun's
 // stdout differs from the first replay's.
-func recheck(ctx context.Context, r sandbox.Runner, req sandbox.RunRequest, first trace.Observation, n int) (bool, int) {
+func recheck(ctx context.Context, r sandbox.Runner, req sandbox.RunRequest, first trace.Observation, n, version int) (bool, int) {
 	for k := 1; k <= n; k++ {
 		out, err := r.Run(ctx, req)
 		if err != nil || out.TimedOut {
 			return false, k
 		}
-		got := trace.Observe(out)
+		got := trace.ObserveVersion(version, out)
 		if got.StdoutSHA != first.StdoutSHA || !intEq(got.ExitCode, first.ExitCode) {
 			return true, k
 		}

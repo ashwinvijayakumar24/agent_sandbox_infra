@@ -82,23 +82,39 @@ var tmpPath = regexp.MustCompile(`(?:/private)?(?:/var/folders/[^\s'"]+?/T|/tmp)
 // the same environment (the RL repo runs the realpath of sys.executable).
 var pyLib = regexp.MustCompile(`[^\s'"\\]*/lib/python3\.\d+/`)
 
-// Normalize removes run-specific noise from output before hashing.
-func Normalize(s string) string {
-	s = pyLib.ReplaceAllString(s, "<PYLIB>/")
+// Normalize removes run-specific noise from output before hashing, under
+// the current version's rules.
+func Normalize(s string) string { return NormalizeVersion(Version, s) }
+
+// NormalizeVersion applies the rules of a given trace version. A replay of
+// an older trace must hash with that trace's rules, or identical output
+// would compare unequal to the stored hash.
+func NormalizeVersion(v int, s string) string {
+	if v >= 2 {
+		s = pyLib.ReplaceAllString(s, "<PYLIB>/")
+	}
 	return tmpPath.ReplaceAllString(s, "<WORKDIR>")
 }
 
 // Hash returns the hex SHA-256 of the normalized text.
-func Hash(s string) string {
-	h := sha256.Sum256([]byte(Normalize(s)))
+func Hash(s string) string { return HashVersion(Version, s) }
+
+// HashVersion hashes under a given trace version's rules.
+func HashVersion(v int, s string) string {
+	h := sha256.Sum256([]byte(NormalizeVersion(v, s)))
 	return hex.EncodeToString(h[:])
 }
 
-// Observe reduces a result to an Observation.
-func Observe(r sandbox.RunResult) Observation {
+// Observe reduces a result to an Observation under the current rules.
+func Observe(r sandbox.RunResult) Observation { return ObserveVersion(Version, r) }
+
+// ObserveVersion reduces a result to an Observation whose hashes follow a
+// given trace version's rules, for comparison with a recording of that
+// version. The stored text always uses the current rules.
+func ObserveVersion(v int, r sandbox.RunResult) Observation {
 	o := Observation{
 		ExitCode: r.ExitCode, TimedOut: r.TimedOut,
-		StdoutSHA: Hash(r.Stdout), StderrSHA: Hash(r.Stderr),
+		StdoutSHA: HashVersion(v, r.Stdout), StderrSHA: HashVersion(v, r.Stderr),
 		StdoutLen: len(r.Stdout), StderrLen: len(r.Stderr), WallS: r.WallS,
 	}
 	n := Normalize(r.Stdout)

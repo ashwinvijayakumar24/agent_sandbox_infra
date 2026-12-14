@@ -43,7 +43,7 @@ func main() {
 	flag.IntVar(&c.Concurrency, "concurrency", 8, "episodes in flight")
 	flag.Float64Var(&c.LatencyScale, "latency-scale", 0, "model latency multiplier")
 	flag.StringVar(&c.Python, "python", "python3", "interpreter that replaces recorded python paths")
-	flag.IntVar(&c.Recheck, "recheck", 4, "reruns of a mismatching step to detect nondeterministic programs (0 = off)")
+	flag.IntVar(&c.Recheck, "recheck", 8, "reruns of a mismatching step to detect nondeterministic programs (0 = off)")
 	resolve := flag.Bool("resolve-python", true, "resolve symlinks in --python, as the RL repo's LocalSandbox does with sys.executable (local executors only)")
 	flag.StringVar(&c.Name, "name", "replay", "run name used in the folder name")
 	runs := flag.String("runs", "benchmarks/runs", "where run folders go ('' = do not record)")
