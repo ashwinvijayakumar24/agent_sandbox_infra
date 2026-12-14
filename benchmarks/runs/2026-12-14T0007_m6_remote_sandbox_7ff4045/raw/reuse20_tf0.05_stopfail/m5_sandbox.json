@@ -1,0 +1,61 @@
+{
+ "meta": {
+  "host": "atl1-1-02-009-8-1.pace.gatech.edu",
+  "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+  "cpu_count": 24,
+  "slots": 24,
+  "capabilities": [
+   "clean_env",
+   "cpu_limit",
+   "file_size_limit",
+   "fresh_workdir",
+   "memory_limit",
+   "no_network",
+   "output_cap",
+   "wall_timeout"
+  ],
+  "per_test_s": 4.0,
+  "timeout_frac": 0.05,
+  "stop_on": "fail",
+  "problems": 500,
+  "seed": 0
+ },
+ "levels": [
+  {
+   "concurrency": 64,
+   "executions": 128,
+   "wall_s": 5.735062936320901,
+   "execs_per_s": 22.31884835811641,
+   "latency_p50_s": 1.095777272246778,
+   "latency_p99_s": 4.26282795984298,
+   "latency_mean_s": 1.3486870660781278,
+   "exec_p50_s": 1.07273722,
+   "exec_p99_s": 4.2088585,
+   "timeout_rate": 0.0859375,
+   "timeout_programs": 11,
+   "ref_pass_rate": 1.0,
+   "ref_timeouts": 0,
+   "ref_fail_kinds": {},
+   "ref_failures": [],
+   "tests_per_exec_mean": 5.5078125
+  },
+  {
+   "concurrency": 256,
+   "executions": 512,
+   "wall_s": 15.625937547069043,
+   "execs_per_s": 32.76603393925863,
+   "latency_p50_s": 3.310975316911936,
+   "latency_p99_s": 13.065265661105514,
+   "latency_mean_s": 4.872725827296563,
+   "exec_p50_s": 0.791521884,
+   "exec_p99_s": 4.259464904,
+   "timeout_rate": 0.052734375,
+   "timeout_programs": 27,
+   "ref_pass_rate": 1.0,
+   "ref_timeouts": 0,
+   "ref_fail_kinds": {},
+   "ref_failures": [],
+   "tests_per_exec_mean": 5.5859375
+  }
+ ]
+}
