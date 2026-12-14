@@ -101,7 +101,10 @@ func main() {
 	done := 0
 	start := time.Now()
 	c.PythonUsed = c.Python
-	if *resolve {
+	// Resolving only makes sense where commands run on this host: the local
+	// executor, or a sandboxd reached over a Unix socket. A sandbox in a
+	// container or VM has its own interpreter at its own path.
+	if *resolve && (c.Executor == "local" || strings.HasPrefix(c.Executor, "sandboxd=unix:")) {
 		c.PythonUsed = replay.ResolvePython(c.Python)
 	}
 	res := replay.All(ctx, r, eps, c.Concurrency, replay.Options{LatencyScale: c.LatencyScale, Python: c.PythonUsed, Recheck: c.Recheck}, func(er replay.EpisodeResult) {
