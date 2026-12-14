@@ -1,0 +1,46 @@
+{
+  "episodes": 1976,
+  "steps": 6218,
+  "errors": 0,
+  "compared_steps": 6218,
+  "mismatches": 3,
+  "nondeterministic_steps": 4,
+  "mismatch_rate": 0.00048247024766806047,
+  "timed_out_steps": 0,
+  "wall_s": 95.787914952,
+  "trajectories_per_hour": 74264.06560331411,
+  "episode_latency_p50_s": 0.570190244,
+  "episode_latency_p99_s": 1.2079069367500002,
+  "exec_wall_p50_s": 0.17970840700000001,
+  "exec_wall_p99_s": 0.53356043146,
+  "exec_slowdown_p50": 0.1276884497365847,
+  "episodes_by_class": {
+    "short": 1976
+  },
+  "mismatch_samples": [
+    {
+      "episode": "kodcode/Apps_6224_I#0",
+      "step": 0,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 462,
+      "got_stdout_len": 462
+    },
+    {
+      "episode": "kodcode/Apps_6224_I#7",
+      "step": 0,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 2596,
+      "got_stdout_len": 2596
+    },
+    {
+      "episode": "kodcode/Apps_6224_I#7",
+      "step": 1,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 2170,
+      "got_stdout_len": 2170
+    }
+  ]
+}

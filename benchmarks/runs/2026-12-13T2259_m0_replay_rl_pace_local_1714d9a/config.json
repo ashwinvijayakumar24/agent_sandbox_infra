@@ -1,0 +1,11 @@
+{
+  "executor": "local",
+  "traces": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/traces_rl_v1/traces.jsonl.gz",
+  "limit": 0,
+  "concurrency": 12,
+  "latency_scale": 0,
+  "python": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/envs/grpo/bin/python",
+  "python_used": "",
+  "recheck": 8,
+  "name": "m0_replay_rl_pace_local"
+}

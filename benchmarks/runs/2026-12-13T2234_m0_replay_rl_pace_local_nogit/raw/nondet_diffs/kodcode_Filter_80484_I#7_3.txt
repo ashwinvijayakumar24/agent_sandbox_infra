@@ -1,0 +1,16 @@
+=== run A ===
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": true, "got": "[]", "error": null, "audit": [], "index": 0}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": true, "got": "[]", "error": null, "audit": [], "index": 1}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": true, "got": "[3.0, '2']", "error": null, "audit": [], "index": 2}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": true, "got": "[2]", "error": null, "audit": [], "index": 3}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": true, "got": "[3, 4]", "error": null, "audit": [], "index": 4}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": true, "got": "[1, 2, 3]", "error": null, "audit": [], "index": 5}
+PTS-ALL-PASSED 5fbbdbe68ccc09eea606211c1492b8a9
+
+=== run B ===
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": true, "got": "[]", "error": null, "audit": [], "index": 0}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": true, "got": "[]", "error": null, "audit": [], "index": 1}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": false, "got": "['2', 3.0]", "error": null, "audit": [], "index": 2}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": false, "got": null, "audit": [], "index": 3, "error": "skipped: grading stopped after test 2"}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": false, "got": null, "audit": [], "index": 4, "error": "skipped: grading stopped after test 2"}
+PTS-RESULT 5fbbdbe68ccc09eea606211c1492b8a9 {"passed": false, "got": null, "audit": [], "index": 5, "error": "skipped: grading stopped after test 2"}

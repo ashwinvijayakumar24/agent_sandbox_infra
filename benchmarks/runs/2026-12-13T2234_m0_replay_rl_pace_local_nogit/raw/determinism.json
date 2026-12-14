@@ -1,0 +1,91 @@
+{
+ "steps_checked": 14,
+ "nondeterministic": 5,
+ "deterministic_but_different": 9,
+ "steps": [
+  {
+   "episode": "kodcode/Algorithm_30835_I#7",
+   "step": 1,
+   "distinct_hashes": 2,
+   "recorded_hash_reproduced": true
+  },
+  {
+   "episode": "kodcode/Filter_80484_I#6",
+   "step": 2,
+   "distinct_hashes": 2,
+   "recorded_hash_reproduced": true
+  },
+  {
+   "episode": "kodcode/Filter_80484_I#7",
+   "step": 3,
+   "distinct_hashes": 2,
+   "recorded_hash_reproduced": true
+  },
+  {
+   "episode": "kodcode/Prefill_20368_I#6",
+   "step": 3,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Prefill_20368_I#6",
+   "step": 4,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Apps_6224_I#0",
+   "step": 0,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Apps_6224_I#7",
+   "step": 0,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Apps_6224_I#7",
+   "step": 1,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Apps_6224_I#7",
+   "step": 3,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Apps_6224_I#7",
+   "step": 4,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Prefill_20019_I#1",
+   "step": 3,
+   "distinct_hashes": 6,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Prefill_20019_I#4",
+   "step": 2,
+   "distinct_hashes": 6,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Apps_1978_I#2",
+   "step": 0,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  },
+  {
+   "episode": "kodcode/Apps_18209_I#5",
+   "step": 0,
+   "distinct_hashes": 1,
+   "recorded_hash_reproduced": false
+  }
+ ]
+}

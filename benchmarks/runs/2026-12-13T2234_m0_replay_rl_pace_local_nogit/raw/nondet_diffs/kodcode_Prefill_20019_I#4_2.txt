@@ -1,0 +1,7 @@
+=== run A ===
+PTS-RESULT d8b7c10f155606132912a7173d6f619b {"passed": false, "got": "'Soy, Wheat, Shellfish, Eggs, Dairy, Peanuts, Chocolate'", "error": null, "audit": [], "index": 0}
+PTS-RESULT d8b7c10f155606132912a7173d6f619b {"passed": false, "got": "'Eggs, Dairy, Peanuts, Chocolate, Soy, Wheat, Shellfish'", "error": null, "audit": [], "index": 1}
+
+=== run B ===
+PTS-RESULT d8b7c10f155606132912a7173d6f619b {"passed": false, "got": "'Wheat, Dairy, Soy, Eggs, Chocolate, Shellfish, Peanuts'", "error": null, "audit": [], "index": 0}
+PTS-RESULT d8b7c10f155606132912a7173d6f619b {"passed": false, "got": "'Soy, Wheat, Peanuts, Dairy, Eggs, Shellfish, Chocolate'", "error": null, "audit": [], "index": 1}

@@ -1,0 +1,11 @@
+=== run A ===
+PTS-RESULT b1f0b0e315ffd3e93b245c7ab0083ccf {"passed": true, "got": "''", "error": null, "audit": [], "index": 0}
+PTS-RESULT b1f0b0e315ffd3e93b245c7ab0083ccf {"passed": false, "got": "'Fish, Milk, Sulfites, Shellfish, Tree nuts, Eggs, Peanuts, Live cod'", "error": null, "audit": [], "index": 1}
+PTS-RESULT b1f0b0e315ffd3e93b245c7ab0083ccf {"passed": false, "got": null, "audit": [], "index": 2, "error": "skipped: grading stopped after test 1"}
+PTS-RESULT b1f0b0e315ffd3e93b245c7ab0083ccf {"passed": false, "got": null, "audit": [], "index": 3, "error": "skipped: grading stopped after test 1"}
+
+=== run B ===
+PTS-RESULT b1f0b0e315ffd3e93b245c7ab0083ccf {"passed": true, "got": "''", "error": null, "audit": [], "index": 0}
+PTS-RESULT b1f0b0e315ffd3e93b245c7ab0083ccf {"passed": false, "got": "'Shellfish, Sulfites, Tree nuts, Peanuts, Fish, Milk, Live cod, Eggs'", "error": null, "audit": [], "index": 1}
+PTS-RESULT b1f0b0e315ffd3e93b245c7ab0083ccf {"passed": false, "got": null, "audit": [], "index": 2, "error": "skipped: grading stopped after test 1"}
+PTS-RESULT b1f0b0e315ffd3e93b245c7ab0083ccf {"passed": false, "got": null, "audit": [], "index": 3, "error": "skipped: grading stopped after test 1"}

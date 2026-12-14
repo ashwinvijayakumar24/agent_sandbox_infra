@@ -1,0 +1,20 @@
+{
+  "episodes": 2000,
+  "steps": 6327,
+  "errors": 0,
+  "compared_steps": 6327,
+  "mismatches": 0,
+  "nondeterministic_steps": 2,
+  "mismatch_rate": 0,
+  "timed_out_steps": 0,
+  "wall_s": 94.420435277,
+  "trajectories_per_hour": 76254.67917911471,
+  "episode_latency_p50_s": 0.5684830405,
+  "episode_latency_p99_s": 1.12989232494,
+  "exec_wall_p50_s": 0.178816125,
+  "exec_wall_p99_s": 0.52824013462,
+  "exec_slowdown_p50": 0.1603103879721449,
+  "episodes_by_class": {
+    "short": 2000
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "episodes": 1976,
+  "steps": 6218,
+  "errors": 0,
+  "compared_steps": 6218,
+  "mismatches": 14,
+  "mismatch_rate": 0.002251527822450949,
+  "timed_out_steps": 0,
+  "wall_s": 104.848853109,
+  "trajectories_per_hour": 67846.23569134095,
+  "episode_latency_p50_s": 0.6291791824999999,
+  "episode_latency_p99_s": 1.245148221,
+  "exec_wall_p50_s": 0.201266689,
+  "exec_wall_p99_s": 0.5880763281,
+  "exec_slowdown_p50": 0.14173202038491195,
+  "episodes_by_class": {
+    "short": 1976
+  },
+  "mismatch_samples": [
+    {
+      "episode": "kodcode/Algorithm_30835_I#7",
+      "step": 1,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 274,
+      "got_stdout_len": 367
+    },
+    {
+      "episode": "kodcode/Filter_80484_I#6",
+      "step": 2,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 801,
+      "got_stdout_len": 752
+    },
+    {
+      "episode": "kodcode/Filter_80484_I#7",
+      "step": 3,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 801,
+      "got_stdout_len": 752
+    },
+    {
+      "episode": "kodcode/Prefill_20368_I#6",
+      "step": 3,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 962,
+      "got_stdout_len": 962
+    },
+    {
+      "episode": "kodcode/Prefill_20368_I#6",
+      "step": 4,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 362,
+      "got_stdout_len": 362
+    },
+    {
+      "episode": "kodcode/Apps_6224_I#0",
+      "step": 0,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 462,
+      "got_stdout_len": 462
+    },
+    {
+      "episode": "kodcode/Apps_6224_I#7",
+      "step": 0,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 2596,
+      "got_stdout_len": 2644
+    },
+    {
+      "episode": "kodcode/Apps_6224_I#7",
+      "step": 1,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 2170,
+      "got_stdout_len": 2218
+    },
+    {
+      "episode": "kodcode/Apps_6224_I#7",
+      "step": 3,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 1822,
+      "got_stdout_len": 1834
+    },
+    {
+      "episode": "kodcode/Apps_6224_I#7",
+      "step": 4,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 1222,
+      "got_stdout_len": 1234
+    },
+    {
+      "episode": "kodcode/Prefill_20019_I#1",
+      "step": 3,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 596,
+      "got_stdout_len": 596
+    },
+    {
+      "episode": "kodcode/Prefill_20019_I#4",
+      "step": 2,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 338,
+      "got_stdout_len": 338
+    },
+    {
+      "episode": "kodcode/Apps_1978_I#2",
+      "step": 0,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 452,
+      "got_stdout_len": 452
+    },
+    {
+      "episode": "kodcode/Apps_18209_I#5",
+      "step": 0,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 727,
+      "got_stdout_len": 733
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "episodes": 2000,
+  "steps": 6327,
+  "errors": 0,
+  "compared_steps": 6327,
+  "mismatches": 1,
+  "nondeterministic_steps": 2,
+  "mismatch_rate": 0.000158052789631737,
+  "timed_out_steps": 0,
+  "wall_s": 94.143444236,
+  "trajectories_per_hour": 76479.03747764898,
+  "episode_latency_p50_s": 0.5648806264999999,
+  "episode_latency_p99_s": 1.07622061655,
+  "exec_wall_p50_s": 0.178031554,
+  "exec_wall_p99_s": 0.5203868255799998,
+  "exec_slowdown_p50": 0.15920241113871558,
+  "episodes_by_class": {
+    "short": 2000
+  },
+  "mismatch_samples": [
+    {
+      "episode": "kodcode/Taco_69682_I#3",
+      "step": 1,
+      "want_exit_code": 0,
+      "got_exit_code": 0,
+      "want_stdout_len": 668,
+      "got_stdout_len": 704
+    }
+  ]
+}
