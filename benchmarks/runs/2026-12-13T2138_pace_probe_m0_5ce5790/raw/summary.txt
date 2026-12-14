@@ -1,0 +1,36 @@
+nodes=atl1-1-02-006-4-2 atl1-1-02-006-25-2
+host=atl1-1-02-006-25-2
+cpu_model=Intel(R) Xeon(R) Gold 6226 CPU @ 2.70GHz
+node_cpus=24 alloc_cpus=4
+mem_total_kb=196137376
+kernel=5.14.0-687.64.1.el9_8.x86_64
+kvm=crw-rw-rw-. 1 root kvm 10, 232 Nov  4 01:50 /dev/kvm
+tmpdir=/tmp
+df: Filesystem                 Size  Used Avail Use% Mounted on
+df: /dev/mapper/sysvg-scratch  1.4T  9.6G  1.4T   1% /tmp
+df: /dev/mapper/sysvg-scratch  1.4T  9.6G  1.4T   1% /tmp
+subuid=0
+0
+podman: time="2026-12-13T21:38:30-05:00" level=warning msg="Additional gid=27 is not present in the user namespace, skip setting it"
+podman: podman_ok
+podman: time="2026-12-13T21:38:30-05:00" level=warning msg="Failed to add pause process to systemd sandbox cgroup: dbus: couldn't determine address of session bus"
+ips=172.27.145.179 172.27.65.222 
+host=atl1-1-02-006-4-2
+cpu_model=Intel(R) Xeon(R) Gold 6226 CPU @ 2.70GHz
+node_cpus=24 alloc_cpus=4
+mem_total_kb=196137380
+kernel=5.14.0-687.64.1.el9_8.x86_64
+kvm=crw-rw-rw-. 1 root kvm 10, 232 Nov  4 22:04 /dev/kvm
+tmpdir=/tmp
+df: Filesystem                 Size  Used Avail Use% Mounted on
+df: /dev/mapper/sysvg-scratch  1.4T  9.6G  1.4T   1% /tmp
+df: /dev/mapper/sysvg-scratch  1.4T  9.6G  1.4T   1% /tmp
+subuid=0
+0
+podman: time="2026-12-13T21:38:30-05:00" level=warning msg="Additional gid=27 is not present in the user namespace, skip setting it"
+podman: podman_ok
+podman: time="2026-12-13T21:38:30-05:00" level=warning msg="Failed to add pause process to systemd sandbox cgroup: dbus: couldn't determine address of session bus"
+ips=172.27.145.137 172.27.65.180 
+connect_ms=1.85 gbit_per_s=9.87
+server_received_bytes 2147483648
+PROBE_DONE

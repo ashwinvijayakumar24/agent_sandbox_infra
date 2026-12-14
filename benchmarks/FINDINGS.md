@@ -8,3 +8,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** Slurm job 17101468, node atl1-1-02-002-27-2, 4 CPUs, 187 GB node memory.
 - **Results:** `/dev/kvm` read-write; unprivileged user and network namespaces work; the job's cgroup directory is root-owned and not writable; rootless Podman failed because `XDG_RUNTIME_DIR` was unset; outbound HTTPS to PyPI returned 200.
 - **Learned:** Firecracker is possible on PACE; Kubernetes is not. This fixed the two-backend design (`docs/DECISIONS.md` D1).
+
+## 2026-12-13: PACE two-node probe (M0)
+
+- **Question:** do cross-node networking, local disk and rootless Podman work in `embers` CPU jobs?
+- **Run:** [`2026-12-13T2138_pace_probe_m0_5ce5790`](runs/2026-12-13T2138_pace_probe_m0_5ce5790/), Slurm job 17120845, two Xeon Gold 6226 nodes.
+- **Results:** cross-node TCP connects in 1.85 ms and streams 9.87 Gbit/s; `/tmp` is 1.4 TB local scratch; rootless Podman works once `XDG_RUNTIME_DIR` is set, using a single-UID mapping because there are no subuid entries.
+- **Learned:** a multi-node session with the control plane on node 0 is viable. Podman gives a container backend on PACE that does not wait on the Firecracker acceptable-use answer, so it is used as the first real PACE backend (`docs/DECISIONS.md` D4) and as the runc arm of arm 4 later.

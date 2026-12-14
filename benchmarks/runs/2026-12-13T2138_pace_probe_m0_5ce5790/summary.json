@@ -1,0 +1,17 @@
+{
+  "slurm_job_id": "17120845",
+  "partition": "cpu-small",
+  "qos": "embers",
+  "nodes": 2,
+  "cpu_model": "Intel(R) Xeon(R) Gold 6226 CPU @ 2.70GHz",
+  "node_cpus": 24,
+  "node_memory_gb": 187,
+  "kernel": "5.14.0-687.64.1.el9_8.x86_64",
+  "kvm_rw": true,
+  "local_tmp_size_tb": 1.4,
+  "subuid_entries": 0,
+  "rootless_podman": "works with XDG_RUNTIME_DIR=/tmp/xdg-$UID (single-UID mapping, warnings only)",
+  "cross_node_tcp_connect_ms": 1.85,
+  "cross_node_tcp_gbit_per_s": 9.87,
+  "queue_wait_s": "under 60"
+}
