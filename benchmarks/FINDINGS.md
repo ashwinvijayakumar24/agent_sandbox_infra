@@ -92,3 +92,9 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Runs:** [Kubernetes, gVisor](runs/2026-12-13T2238_m8_replay_k8s_gvisor_ab164d5/) and [Docker, runc](runs/2026-12-13T2239_m8_replay_docker_ab164d5/).
 - **Results:** 300/300 tasks succeeded on each, with 515 steps compared and 0 mismatches on each, and all 300 task outputs identical between the two. Task run time p50 is 0.20 s under gVisor against 0.075 s under runc. Throughput was higher on Kubernetes (about 27,400 against 16,400 per hour) because claiming a running pod is faster than creating a container, although the two setups were not sized identically.
 - **Learned:** the M8 equivalence check holds. gVisor's system-call interception roughly triples the time of a short Python program on this laptop; that is the isolation cost to quote, not the pool's.
+
+## 2026-12-13: first PACE fault-injection session failed (two bugs)
+
+- **Run:** [`2026-12-13T2316_m4_pace_faults_FAILED_af37c92`](runs/2026-12-13T2316_m4_pace_faults_FAILED_af37c92/) (Slurm 17124766, cancelled).
+- **What happened:** progress stopped at 4,541 of 6,000 tasks. The session's fault loop re-ran every fault each second because it matched its own `*.done` markers, and the pool manager on one node panicked on an empty `podman port` result from a container killed at start.
+- **Learned:** a fault harness needs its own tests: this one turned a 60 s worker-kill schedule into a once-per-second one. The panic was a real backend bug that only a fault at exactly the wrong moment exposes. Both are fixed; the session is rerunning.
