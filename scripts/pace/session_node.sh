@@ -166,7 +166,10 @@ else
     budget=$(( ${SLURM_MEM_PER_NODE:-24576} - 4096 ))
     POOL_BACKEND="--backend firecracker --fc-bin $FCL/firecracker --fc-kernel $FCL/vmlinux --fc-rootfs $FCL/rootfs.ext4
       --fc-vcpus ${ASI_FC_VCPUS:-1} --fc-mem-mb ${ASI_FC_MEM_MB:-512} --fc-mem-budget-mb $budget --dir $FCL/vms"
-    kill_one_sandbox() { pgrep -f "$FCL/firecracker" | shuf -n 1 | xargs -r kill -9; }
+    kill_one_sandbox() {
+      p=$(pgrep -f "^$FCL/firecracker" | shuf -n 1)
+      [ -n "$p" ] && kill -9 "$p" && echo "firecracker pid $p"
+    }
     kill_all_sandboxes() { pkill -9 -f "$FCL/firecracker"; }
   else
     . "$ASI/scripts/pace/podman_env.sh"
