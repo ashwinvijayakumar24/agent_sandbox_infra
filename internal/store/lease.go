@@ -190,6 +190,7 @@ func (s *Store) LoadSchedState(ctx context.Context, perTenant int, workerStale t
 // Decision assigns one task to one worker; the sandbox is claimed by Assign.
 type Decision struct {
 	TaskID   string
+	RunID    string
 	WorkerID string
 	Pool     string
 }
@@ -216,18 +217,13 @@ func (s *Store) Assign(ctx context.Context, ds []Decision) ([]Assignment, error)
 			byPool[d.Pool] = append(byPool[d.Pool], d)
 		}
 		for pool, list := range byPool {
-			rows, err := tx.Query(ctx, `SELECT id FROM sandboxes WHERE pool=$1 AND state='warm'
-				ORDER BY ready_at LIMIT $2 FOR UPDATE SKIP LOCKED`, pool, len(list))
-			if err != nil {
-				return err
-			}
-			sbs, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			sbs, err := claimable(ctx, tx, pool, list)
 			if err != nil {
 				return err
 			}
 			for i, d := range list {
-				if i >= len(sbs) {
-					break
+				if sbs[i] == "" {
+					continue // no sandbox this run may use; the task stays PENDING
 				}
 				var k int
 				var hb float64
@@ -244,7 +240,7 @@ func (s *Store) Assign(ctx context.Context, ds []Decision) ([]Assignment, error)
 					VALUES ($1,$2,$3,$4,'ASSIGNED', now() + make_interval(secs => $5))`, d.TaskID, k, d.WorkerID, sbs[i], hb); err != nil {
 					return err
 				}
-				if _, err := tx.Exec(ctx, `UPDATE sandboxes SET state='claimed', task_id=$2, attempt=$3, claimed_at=now() WHERE id=$1`,
+				if _, err := tx.Exec(ctx, `UPDATE sandboxes SET state='claimed', task_id=$2, attempt=$3, claimed_at=now(), uses=uses+1 WHERE id=$1`,
 					sbs[i], d.TaskID, k); err != nil {
 					return err
 				}
@@ -254,6 +250,59 @@ func (s *Store) Assign(ctx context.Context, ds []Decision) ([]Assignment, error)
 		return nil
 	})
 	return out, err
+}
+
+// claimable locks one warm sandbox per decision, or "" where none is left.
+// A decision first takes a sandbox reserved for its own run (in-run reuse),
+// then an unreserved one; it never takes a sandbox reserved for another run.
+func claimable(ctx context.Context, tx pgx.Tx, pool string, list []Decision) ([]string, error) {
+	out := make([]string, len(list))
+	byRun := map[string][]int{}
+	for i, d := range list {
+		if d.RunID != "" {
+			byRun[d.RunID] = append(byRun[d.RunID], i)
+		}
+	}
+	for run, idx := range byRun {
+		rows, err := tx.Query(ctx, `SELECT id FROM sandboxes WHERE pool=$1 AND state='warm' AND reserved_run=$2
+			ORDER BY ready_at LIMIT $3 FOR UPDATE SKIP LOCKED`, pool, run, len(idx))
+		if err != nil {
+			return nil, err
+		}
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return nil, err
+		}
+		for j, id := range ids {
+			out[idx[j]] = id
+		}
+	}
+	need := 0
+	for _, id := range out {
+		if id == "" {
+			need++
+		}
+	}
+	if need == 0 {
+		return out, nil
+	}
+	rows, err := tx.Query(ctx, `SELECT id FROM sandboxes WHERE pool=$1 AND state='warm' AND reserved_run IS NULL
+		ORDER BY ready_at LIMIT $2 FOR UPDATE SKIP LOCKED`, pool, need)
+	if err != nil {
+		return nil, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	j := 0
+	for i := range out {
+		if out[i] == "" && j < len(ids) {
+			out[i] = ids[j]
+			j++
+		}
+	}
+	return out, nil
 }
 
 // ---------------------------------------------------------------- failures and the reaper
@@ -395,6 +444,14 @@ func (s *Store) Reap(ctx context.Context, agentStale time.Duration, limit int) (
 	if err != nil {
 		return rs, err
 	}
+	// Reuse housekeeping: warm sandboxes reserved for a run that has ended,
+	// and resets that never completed (the worker died mid-reset), drain.
+	if _, err := s.Pool.Exec(ctx, `UPDATE sandboxes s SET state='draining', released_at=now()
+		WHERE (s.state='warm' AND s.reserved_run IS NOT NULL
+		       AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id=s.reserved_run AND r.status='RUNNING'))
+		   OR (s.state='resetting' AND s.released_at < now() - interval '60 seconds')`); err != nil {
+		return rs, err
+	}
 	// 3. Tasks over their run's task timeout (the task's fault, not retried).
 	err = s.tx(ctx, func(tx pgx.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT a.task_id, a.attempt, t.run_id FROM attempts a
@@ -513,11 +570,12 @@ func (s *Store) Heartbeat(ctx context.Context, taskID string, k int, leaseS floa
 // Commit records attempt k's result if and only if k still owns the task.
 // state must be SUCCEEDED or FAILED (a valid result either way). A rejected
 // commit is recorded in rejected_commits and returns ErrFenced.
-func (s *Store) Commit(ctx context.Context, taskID string, k int, state string, score *float64, output, timings []byte) error {
+func (s *Store) Commit(ctx context.Context, taskID string, k int, state string, score *float64, output, timings []byte) (kept bool, err error) {
 	if state != Succeeded && state != Failed {
-		return fmt.Errorf("store: commit state %q", state)
+		return false, fmt.Errorf("store: commit state %q", state)
 	}
-	err := s.tx(ctx, func(tx pgx.Tx) error {
+	err = s.tx(ctx, func(tx pgx.Tx) error {
+		kept = false
 		var runID, cur string
 		var ca int
 		err := tx.QueryRow(ctx, `SELECT run_id, state, current_attempt FROM tasks WHERE id=$1 FOR UPDATE`, taskID).Scan(&runID, &cur, &ca)
@@ -541,12 +599,42 @@ func (s *Store) Commit(ctx context.Context, taskID string, k int, state string, 
 			taskID, k, timings); err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE sandboxes SET state='draining', released_at=now() WHERE task_id=$1 AND attempt=$2 AND state='claimed'`, taskID, k)
+		// With in-run reuse on and uses left, the sandbox goes to
+		// 'resetting': the worker resets it and returns it to the pool for
+		// this run only. Otherwise it drains and is destroyed.
+		var next string
+		err = tx.QueryRow(ctx, `UPDATE sandboxes s SET
+				state = CASE WHEN r.reuse_max > 0 AND s.uses < r.reuse_max THEN 'resetting' ELSE 'draining' END,
+				reserved_run = CASE WHEN r.reuse_max > 0 AND s.uses < r.reuse_max THEN r.id ELSE s.reserved_run END,
+				released_at = now()
+			FROM runs r WHERE s.task_id=$1 AND s.attempt=$2 AND s.state='claimed' AND r.id=$3
+			RETURNING s.state`, taskID, k, runID).Scan(&next)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // the sandbox was already declared dead
+		}
+		kept = next == "resetting"
 		return err
 	})
 	if errors.Is(err, ErrFenced) {
 		_, _ = s.Pool.Exec(ctx, `INSERT INTO rejected_commits (task_id, attempt, reason) VALUES ($1,$2,'fenced')`, taskID, k)
 	}
+	return kept, err
+}
+
+// ReturnSandbox puts a reset sandbox back in the warm pool, reserved for
+// the run it served. If that run is no longer running, the sandbox drains.
+func (s *Store) ReturnSandbox(ctx context.Context, id string) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE sandboxes s SET
+			state = CASE WHEN EXISTS (SELECT 1 FROM runs r WHERE r.id = s.reserved_run AND r.status = 'RUNNING') THEN 'warm' ELSE 'draining' END,
+			task_id = NULL, attempt = NULL, ready_at = now()
+		WHERE id=$1 AND state='resetting'`, id)
+	return err
+}
+
+// DrainSandbox sends a sandbox to be destroyed (for example, after a failed
+// reset).
+func (s *Store) DrainSandbox(ctx context.Context, id string) error {
+	_, err := s.Pool.Exec(ctx, `UPDATE sandboxes SET state='draining', released_at=now() WHERE id=$1 AND state IN ('resetting','warm')`, id)
 	return err
 }
 
@@ -573,6 +661,8 @@ type SandboxRow struct {
 	ID       string
 	State    string
 	Endpoint string
+	// Reserved is set for a reused sandbox held for one run.
+	Reserved bool
 }
 
 // InsertSandbox records a sandbox being created.
@@ -590,13 +680,13 @@ func (s *Store) MarkWarm(ctx context.Context, id, endpoint string, createS float
 
 // AgentSandboxes lists an agent's sandboxes that are not dead.
 func (s *Store) AgentSandboxes(ctx context.Context, agentID string) ([]SandboxRow, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT id, state, endpoint FROM sandboxes WHERE agent_id=$1 AND state <> 'dead'`, agentID)
+	rows, err := s.Pool.Query(ctx, `SELECT id, state, endpoint, reserved_run IS NOT NULL FROM sandboxes WHERE agent_id=$1 AND state <> 'dead'`, agentID)
 	if err != nil {
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (SandboxRow, error) {
 		var x SandboxRow
-		return x, r.Scan(&x.ID, &x.State, &x.Endpoint)
+		return x, r.Scan(&x.ID, &x.State, &x.Endpoint, &x.Reserved)
 	})
 }
 

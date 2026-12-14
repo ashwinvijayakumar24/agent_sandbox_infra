@@ -111,7 +111,7 @@ func Decide(st store.SchedState, maxDecisions int) []store.Decision {
 		warm[c.Pool]--
 		active[best]++
 		runActive[c.RunID]++
-		out = append(out, store.Decision{TaskID: c.TaskID, WorkerID: workers[wi].id, Pool: c.Pool})
+		out = append(out, store.Decision{TaskID: c.TaskID, RunID: c.RunID, WorkerID: workers[wi].id, Pool: c.Pool})
 	}
 	return out
 }

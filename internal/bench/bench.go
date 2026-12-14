@@ -122,7 +122,7 @@ func Summarize(ctx context.Context, s *store.Store, runID string) (Summary, erro
 
 // Submit creates a replay run with n tasks cycling through eps.
 func Submit(ctx context.Context, s *store.Store, name, tenant, pool string, priority int, eps []trace.Episode, n int,
-	latencyScale float64, python string, heartbeatS float64, infraRetries, maxConc int, spec []byte) (string, error) {
+	latencyScale float64, python string, heartbeatS float64, infraRetries, maxConc, reuseMax int, spec []byte) (string, error) {
 	tasks := make([][]byte, n)
 	for i := range tasks {
 		b, _ := json.Marshal(worker.ReplaySpec{Agent: "replay", Episode: eps[i%len(eps)], LatencyScale: latencyScale, Python: python})
@@ -130,7 +130,7 @@ func Submit(ctx context.Context, s *store.Store, name, tenant, pool string, prio
 	}
 	runID := fmt.Sprintf("%s-%d", name, time.Now().UnixNano())
 	_, _, err := s.CreateRun(ctx, store.RunSpec{ID: runID, Tenant: tenant, Kind: "bench", Priority: priority, Pool: pool,
-		Spec: spec, MaxConcurrent: maxConc, InfraRetries: infraRetries, HeartbeatS: heartbeatS, TaskTimeoutS: 600, Tasks: tasks})
+		Spec: spec, MaxConcurrent: maxConc, InfraRetries: infraRetries, HeartbeatS: heartbeatS, TaskTimeoutS: 600, ReuseMax: reuseMax, Tasks: tasks})
 	return runID, err
 }
 

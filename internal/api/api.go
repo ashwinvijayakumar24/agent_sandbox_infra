@@ -66,7 +66,7 @@ func (s *Server) SubmitRun(ctx context.Context, req *connect.Request[runv1.Submi
 	id := fmt.Sprintf("run-%d", time.Now().UnixNano())
 	runID, created, err := s.S.CreateRun(ctx, store.RunSpec{ID: id, ClientRequestID: m.ClientRequestId, Tenant: m.Tenant,
 		Kind: m.Kind, Priority: int(m.Priority), Pool: pool, Spec: m.SpecJson, MaxConcurrent: int(m.MaxConcurrent),
-		InfraRetries: retries, HeartbeatS: hb, TaskTimeoutS: to, Tasks: m.TasksJson})
+		InfraRetries: retries, HeartbeatS: hb, TaskTimeoutS: to, ReuseMax: int(m.ReuseMax), Tasks: m.TasksJson})
 	if err != nil {
 		return nil, err
 	}

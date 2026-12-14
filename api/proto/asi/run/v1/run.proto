@@ -33,6 +33,9 @@ message SubmitRunRequest {
   double task_timeout_s = 10;
   // One JSON task spec per task, e.g. {"agent":"replay","episode":{...}}.
   repeated bytes tasks_json = 11;
+  // In-run reuse: how many tasks of this run one sandbox may serve, with a
+  // reset in between. 0 (the default) gives every task a fresh sandbox.
+  int32 reuse_max = 12;
 }
 
 message SubmitRunResponse {

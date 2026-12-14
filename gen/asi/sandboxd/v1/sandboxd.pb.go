@@ -744,6 +744,114 @@ func (x *ExecResponse) GetResult() *RunResult {
 	return nil
 }
 
+type ResetRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetRequest) Reset() {
+	*x = ResetRequest{}
+	mi := &file_asi_sandboxd_v1_sandboxd_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetRequest) ProtoMessage() {}
+
+func (x *ResetRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_asi_sandboxd_v1_sandboxd_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetRequest.ProtoReflect.Descriptor instead.
+func (*ResetRequest) Descriptor() ([]byte, []int) {
+	return file_asi_sandboxd_v1_sandboxd_proto_rawDescGZIP(), []int{12}
+}
+
+type ResetResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Processes killed (always 0 unless sandboxd is PID 1).
+	Killed int32 `protobuf:"varint,1,opt,name=killed,proto3" json:"killed,omitempty"`
+	// Directory entries removed.
+	Removed int32   `protobuf:"varint,2,opt,name=removed,proto3" json:"removed,omitempty"`
+	WallS   float64 `protobuf:"fixed64,3,opt,name=wall_s,json=wallS,proto3" json:"wall_s,omitempty"`
+	// False when sandboxd could not kill stray processes (it is not PID 1),
+	// so a reused sandbox may carry processes from the previous task.
+	Full          bool `protobuf:"varint,4,opt,name=full,proto3" json:"full,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResetResponse) Reset() {
+	*x = ResetResponse{}
+	mi := &file_asi_sandboxd_v1_sandboxd_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResetResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResetResponse) ProtoMessage() {}
+
+func (x *ResetResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_asi_sandboxd_v1_sandboxd_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResetResponse.ProtoReflect.Descriptor instead.
+func (*ResetResponse) Descriptor() ([]byte, []int) {
+	return file_asi_sandboxd_v1_sandboxd_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *ResetResponse) GetKilled() int32 {
+	if x != nil {
+		return x.Killed
+	}
+	return 0
+}
+
+func (x *ResetResponse) GetRemoved() int32 {
+	if x != nil {
+		return x.Removed
+	}
+	return 0
+}
+
+func (x *ResetResponse) GetWallS() float64 {
+	if x != nil {
+		return x.WallS
+	}
+	return 0
+}
+
+func (x *ResetResponse) GetFull() bool {
+	if x != nil {
+		return x.Full
+	}
+	return false
+}
+
 var File_asi_sandboxd_v1_sandboxd_proto protoreflect.FileDescriptor
 
 const file_asi_sandboxd_v1_sandboxd_proto_rawDesc = "" +
@@ -809,14 +917,21 @@ const file_asi_sandboxd_v1_sandboxd_proto_rawDesc = "" +
 	"\vRunResponse\x122\n" +
 	"\x06result\x18\x01 \x01(\v2\x1a.asi.sandboxd.v1.RunResultR\x06result\"B\n" +
 	"\fExecResponse\x122\n" +
-	"\x06result\x18\x01 \x01(\v2\x1a.asi.sandboxd.v1.RunResultR\x06result2\x89\x03\n" +
+	"\x06result\x18\x01 \x01(\v2\x1a.asi.sandboxd.v1.RunResultR\x06result\"\x0e\n" +
+	"\fResetRequest\"l\n" +
+	"\rResetResponse\x12\x16\n" +
+	"\x06killed\x18\x01 \x01(\x05R\x06killed\x12\x18\n" +
+	"\aremoved\x18\x02 \x01(\x05R\aremoved\x12\x15\n" +
+	"\x06wall_s\x18\x03 \x01(\x01R\x05wallS\x12\x12\n" +
+	"\x04full\x18\x04 \x01(\bR\x04full2\xd1\x03\n" +
 	"\rDaemonService\x12@\n" +
 	"\x03Run\x12\x1b.asi.sandboxd.v1.RunRequest\x1a\x1c.asi.sandboxd.v1.RunResponse\x12C\n" +
 	"\x04Exec\x12\x1c.asi.sandboxd.v1.ExecRequest\x1a\x1d.asi.sandboxd.v1.ExecResponse\x12U\n" +
 	"\n" +
 	"WriteFiles\x12\".asi.sandboxd.v1.WriteFilesRequest\x1a#.asi.sandboxd.v1.WriteFilesResponse\x12O\n" +
 	"\bReadFile\x12 .asi.sandboxd.v1.ReadFileRequest\x1a!.asi.sandboxd.v1.ReadFileResponse\x12I\n" +
-	"\x06Health\x12\x1e.asi.sandboxd.v1.HealthRequest\x1a\x1f.asi.sandboxd.v1.HealthResponseBSZQgithub.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandboxd/v1;sandboxdv1b\x06proto3"
+	"\x06Health\x12\x1e.asi.sandboxd.v1.HealthRequest\x1a\x1f.asi.sandboxd.v1.HealthResponse\x12F\n" +
+	"\x05Reset\x12\x1d.asi.sandboxd.v1.ResetRequest\x1a\x1e.asi.sandboxd.v1.ResetResponseBSZQgithub.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandboxd/v1;sandboxdv1b\x06proto3"
 
 var (
 	file_asi_sandboxd_v1_sandboxd_proto_rawDescOnce sync.Once
@@ -830,7 +945,7 @@ func file_asi_sandboxd_v1_sandboxd_proto_rawDescGZIP() []byte {
 	return file_asi_sandboxd_v1_sandboxd_proto_rawDescData
 }
 
-var file_asi_sandboxd_v1_sandboxd_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
+var file_asi_sandboxd_v1_sandboxd_proto_msgTypes = make([]protoimpl.MessageInfo, 16)
 var file_asi_sandboxd_v1_sandboxd_proto_goTypes = []any{
 	(*Limits)(nil),             // 0: asi.sandboxd.v1.Limits
 	(*RunRequest)(nil),         // 1: asi.sandboxd.v1.RunRequest
@@ -844,14 +959,16 @@ var file_asi_sandboxd_v1_sandboxd_proto_goTypes = []any{
 	(*HealthResponse)(nil),     // 9: asi.sandboxd.v1.HealthResponse
 	(*RunResponse)(nil),        // 10: asi.sandboxd.v1.RunResponse
 	(*ExecResponse)(nil),       // 11: asi.sandboxd.v1.ExecResponse
-	nil,                        // 12: asi.sandboxd.v1.RunRequest.FilesEntry
-	nil,                        // 13: asi.sandboxd.v1.WriteFilesRequest.FilesEntry
+	(*ResetRequest)(nil),       // 12: asi.sandboxd.v1.ResetRequest
+	(*ResetResponse)(nil),      // 13: asi.sandboxd.v1.ResetResponse
+	nil,                        // 14: asi.sandboxd.v1.RunRequest.FilesEntry
+	nil,                        // 15: asi.sandboxd.v1.WriteFilesRequest.FilesEntry
 }
 var file_asi_sandboxd_v1_sandboxd_proto_depIdxs = []int32{
-	12, // 0: asi.sandboxd.v1.RunRequest.files:type_name -> asi.sandboxd.v1.RunRequest.FilesEntry
+	14, // 0: asi.sandboxd.v1.RunRequest.files:type_name -> asi.sandboxd.v1.RunRequest.FilesEntry
 	0,  // 1: asi.sandboxd.v1.RunRequest.limits:type_name -> asi.sandboxd.v1.Limits
 	0,  // 2: asi.sandboxd.v1.ExecRequest.limits:type_name -> asi.sandboxd.v1.Limits
-	13, // 3: asi.sandboxd.v1.WriteFilesRequest.files:type_name -> asi.sandboxd.v1.WriteFilesRequest.FilesEntry
+	15, // 3: asi.sandboxd.v1.WriteFilesRequest.files:type_name -> asi.sandboxd.v1.WriteFilesRequest.FilesEntry
 	2,  // 4: asi.sandboxd.v1.RunResponse.result:type_name -> asi.sandboxd.v1.RunResult
 	2,  // 5: asi.sandboxd.v1.ExecResponse.result:type_name -> asi.sandboxd.v1.RunResult
 	1,  // 6: asi.sandboxd.v1.DaemonService.Run:input_type -> asi.sandboxd.v1.RunRequest
@@ -859,13 +976,15 @@ var file_asi_sandboxd_v1_sandboxd_proto_depIdxs = []int32{
 	4,  // 8: asi.sandboxd.v1.DaemonService.WriteFiles:input_type -> asi.sandboxd.v1.WriteFilesRequest
 	6,  // 9: asi.sandboxd.v1.DaemonService.ReadFile:input_type -> asi.sandboxd.v1.ReadFileRequest
 	8,  // 10: asi.sandboxd.v1.DaemonService.Health:input_type -> asi.sandboxd.v1.HealthRequest
-	10, // 11: asi.sandboxd.v1.DaemonService.Run:output_type -> asi.sandboxd.v1.RunResponse
-	11, // 12: asi.sandboxd.v1.DaemonService.Exec:output_type -> asi.sandboxd.v1.ExecResponse
-	5,  // 13: asi.sandboxd.v1.DaemonService.WriteFiles:output_type -> asi.sandboxd.v1.WriteFilesResponse
-	7,  // 14: asi.sandboxd.v1.DaemonService.ReadFile:output_type -> asi.sandboxd.v1.ReadFileResponse
-	9,  // 15: asi.sandboxd.v1.DaemonService.Health:output_type -> asi.sandboxd.v1.HealthResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
+	12, // 11: asi.sandboxd.v1.DaemonService.Reset:input_type -> asi.sandboxd.v1.ResetRequest
+	10, // 12: asi.sandboxd.v1.DaemonService.Run:output_type -> asi.sandboxd.v1.RunResponse
+	11, // 13: asi.sandboxd.v1.DaemonService.Exec:output_type -> asi.sandboxd.v1.ExecResponse
+	5,  // 14: asi.sandboxd.v1.DaemonService.WriteFiles:output_type -> asi.sandboxd.v1.WriteFilesResponse
+	7,  // 15: asi.sandboxd.v1.DaemonService.ReadFile:output_type -> asi.sandboxd.v1.ReadFileResponse
+	9,  // 16: asi.sandboxd.v1.DaemonService.Health:output_type -> asi.sandboxd.v1.HealthResponse
+	13, // 17: asi.sandboxd.v1.DaemonService.Reset:output_type -> asi.sandboxd.v1.ResetResponse
+	12, // [12:18] is the sub-list for method output_type
+	6,  // [6:12] is the sub-list for method input_type
 	6,  // [6:6] is the sub-list for extension type_name
 	6,  // [6:6] is the sub-list for extension extendee
 	0,  // [0:6] is the sub-list for field type_name
@@ -885,7 +1004,7 @@ func file_asi_sandboxd_v1_sandboxd_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_asi_sandboxd_v1_sandboxd_proto_rawDesc), len(file_asi_sandboxd_v1_sandboxd_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   14,
+			NumMessages:   16,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

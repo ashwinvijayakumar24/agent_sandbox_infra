@@ -35,7 +35,10 @@ type SubmitRunRequest struct {
 	HeartbeatS    float64 `protobuf:"fixed64,9,opt,name=heartbeat_s,json=heartbeatS,proto3" json:"heartbeat_s,omitempty"`
 	TaskTimeoutS  float64 `protobuf:"fixed64,10,opt,name=task_timeout_s,json=taskTimeoutS,proto3" json:"task_timeout_s,omitempty"`
 	// One JSON task spec per task, e.g. {"agent":"replay","episode":{...}}.
-	TasksJson     [][]byte `protobuf:"bytes,11,rep,name=tasks_json,json=tasksJson,proto3" json:"tasks_json,omitempty"`
+	TasksJson [][]byte `protobuf:"bytes,11,rep,name=tasks_json,json=tasksJson,proto3" json:"tasks_json,omitempty"`
+	// In-run reuse: how many tasks of this run one sandbox may serve, with a
+	// reset in between. 0 (the default) gives every task a fresh sandbox.
+	ReuseMax      int32 `protobuf:"varint,12,opt,name=reuse_max,json=reuseMax,proto3" json:"reuse_max,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -145,6 +148,13 @@ func (x *SubmitRunRequest) GetTasksJson() [][]byte {
 		return x.TasksJson
 	}
 	return nil
+}
+
+func (x *SubmitRunRequest) GetReuseMax() int32 {
+	if x != nil {
+		return x.ReuseMax
+	}
+	return 0
 }
 
 type SubmitRunResponse struct {
@@ -608,7 +618,7 @@ var File_asi_run_v1_run_proto protoreflect.FileDescriptor
 const file_asi_run_v1_run_proto_rawDesc = "" +
 	"\n" +
 	"\x14asi/run/v1/run.proto\x12\n" +
-	"asi.run.v1\"\xe9\x02\n" +
+	"asi.run.v1\"\x86\x03\n" +
 	"\x10SubmitRunRequest\x12*\n" +
 	"\x11client_request_id\x18\x01 \x01(\tR\x0fclientRequestId\x12\x16\n" +
 	"\x06tenant\x18\x02 \x01(\tR\x06tenant\x12\x12\n" +
@@ -623,7 +633,8 @@ const file_asi_run_v1_run_proto_rawDesc = "" +
 	"\x0etask_timeout_s\x18\n" +
 	" \x01(\x01R\ftaskTimeoutS\x12\x1d\n" +
 	"\n" +
-	"tasks_json\x18\v \x03(\fR\ttasksJson\"D\n" +
+	"tasks_json\x18\v \x03(\fR\ttasksJson\x12\x1b\n" +
+	"\treuse_max\x18\f \x01(\x05R\breuseMax\"D\n" +
 	"\x11SubmitRunResponse\x12\x15\n" +
 	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12\x18\n" +
 	"\acreated\x18\x02 \x01(\bR\acreated\"&\n" +

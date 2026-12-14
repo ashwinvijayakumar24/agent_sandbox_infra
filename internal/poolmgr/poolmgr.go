@@ -117,18 +117,24 @@ func (m *Manager) step(ctx context.Context) error {
 		return err
 	}
 	counts := map[string]int{}
+	reservedWarm := 0
 	for _, r := range rows {
 		counts[r.State]++
+		if r.State == "warm" && r.Reserved {
+			reservedWarm++
+		}
 		if r.State == "draining" && !m.busy(r.ID) {
 			m.setBusy(r.ID, true)
 			m.ops.Add(1)
 			go m.destroy(r.ID, "drained")
 		}
 	}
-	for _, st := range []string{"creating", "warm", "claimed", "draining"} {
+	for _, st := range []string{"creating", "warm", "claimed", "resetting", "draining"} {
 		metrics.PoolSandboxes.WithLabelValues(st).Set(float64(counts[st]))
 	}
-	deficit := m.Cfg.Target - counts["warm"] - counts["creating"]
+	// Sandboxes reserved for one run (in-run reuse) cannot serve other runs,
+	// so they do not count toward the pool's free warm target.
+	deficit := m.Cfg.Target - (counts["warm"] - reservedWarm) - counts["creating"]
 	for i := 0; i < deficit; i++ {
 		select {
 		case m.sem <- struct{}{}:
@@ -204,7 +210,7 @@ func (m *Manager) reconcile(ctx context.Context) error {
 		exists[id] = true
 	}
 	for _, r := range before {
-		if (r.State == "warm" || r.State == "claimed") && !exists[r.ID] && !m.busy(r.ID) {
+		if (r.State == "warm" || r.State == "claimed" || r.State == "resetting") && !exists[r.ID] && !m.busy(r.ID) {
 			metrics.SandboxVanished.WithLabelValues(m.B.Name()).Inc()
 			m.Log.Warn("sandbox vanished", "id", r.ID, "state", r.State)
 			if err := m.S.MarkDead(ctx, r.ID, "sandbox vanished"); err != nil {

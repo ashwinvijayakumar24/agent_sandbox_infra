@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"os"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -63,4 +64,26 @@ func TestSessionWriteExecRead(t *testing.T) {
 	}
 	_ = dir
 	_ = http.StatusOK
+}
+
+// Reset empties the session and run directories but keeps them usable.
+// (Killing stray processes needs sandboxd to be PID 1; the Docker image
+// test covers that.)
+func TestReset(t *testing.T) {
+	r, dir := start(t)
+	ctx := context.Background()
+	if _, err := r.C.WriteFiles(ctx, connect.NewRequest(&sandboxdv1.WriteFilesRequest{Files: map[string][]byte{"a/b.txt": []byte("x"), "c.txt": []byte("y")}})); err != nil {
+		t.Fatal(err)
+	}
+	res, err := r.C.Reset(ctx, connect.NewRequest(&sandboxdv1.ResetRequest{}))
+	if err != nil || res.Msg.Removed != 2 || res.Msg.Full {
+		t.Fatalf("reset: %v %+v", err, res)
+	}
+	ents, _ := os.ReadDir(dir + "/work")
+	if len(ents) != 0 {
+		t.Fatalf("session dir not empty: %v", ents)
+	}
+	if _, err := r.C.WriteFiles(ctx, connect.NewRequest(&sandboxdv1.WriteFilesRequest{Files: map[string][]byte{"z.txt": []byte("z")}})); err != nil {
+		t.Fatalf("write after reset: %v", err)
+	}
 }

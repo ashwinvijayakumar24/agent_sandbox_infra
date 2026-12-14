@@ -31,6 +31,7 @@ type config struct {
 	HeartbeatS   float64 `json:"heartbeat_s"`
 	InfraRetries int     `json:"infra_retries"`
 	MaxConc      int     `json:"max_concurrent"`
+	ReuseMax     int     `json:"reuse_max"`
 	Note         string  `json:"note"`
 }
 
@@ -48,6 +49,7 @@ func main() {
 	flag.Float64Var(&c.HeartbeatS, "heartbeat-s", 6, "lease length")
 	flag.IntVar(&c.InfraRetries, "infra-retries", 5, "infra retry budget per task")
 	flag.IntVar(&c.MaxConc, "max-concurrent", 0, "per-run concurrency cap")
+	flag.IntVar(&c.ReuseMax, "reuse-max", 0, "in-run reuse: tasks one sandbox may serve (0 = fresh sandbox per task)")
 	flag.StringVar(&c.Note, "note", "", "free-text note stored in config.json")
 	runs := flag.String("runs", "benchmarks/runs", "where run folders go ('' = do not record)")
 	timeout := flag.Duration("timeout", 2*time.Hour, "give up after this long")
@@ -68,7 +70,7 @@ func main() {
 			log.Fatal(err)
 		}
 		spec, _ := json.Marshal(c)
-		runID, err = bench.Submit(ctx, s, c.Name, c.Tenant, c.Pool, c.Priority, eps, c.Tasks, c.LatencyScale, c.Python, c.HeartbeatS, c.InfraRetries, c.MaxConc, spec)
+		runID, err = bench.Submit(ctx, s, c.Name, c.Tenant, c.Pool, c.Priority, eps, c.Tasks, c.LatencyScale, c.Python, c.HeartbeatS, c.InfraRetries, c.MaxConc, c.ReuseMax, spec)
 		if err != nil {
 			log.Fatal(err)
 		}

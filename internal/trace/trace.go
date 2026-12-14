@@ -27,7 +27,9 @@ import (
 //   - 2: Python installation paths normalized too, and the normalized
 //     stdout text (capped) stored next to its hash, so a later replay can
 //     re-normalize both sides and show a real diff.
-const Version = 2
+//   - 3: memory addresses in object reprs ("at 0x155554e71120") normalized;
+//     they are stable on one machine but differ between machines.
+const Version = 3
 
 // MaxStoredOutput caps the stdout text kept in an Observation.
 const MaxStoredOutput = 64 << 10
@@ -82,6 +84,10 @@ var tmpPath = regexp.MustCompile(`(?:/private)?(?:/var/folders/[^\s'"]+?/T|/tmp)
 // the same environment (the RL repo runs the realpath of sys.executable).
 var pyLib = regexp.MustCompile(`[^\s'"\\]*/lib/python3\.\d+/`)
 
+// hexAddr matches a memory address as Python prints it in a repr. Eight or
+// more hex digits keeps ordinary small hex values (0xff) intact.
+var hexAddr = regexp.MustCompile(`\b0x[0-9a-fA-F]{8,}\b`)
+
 // Normalize removes run-specific noise from output before hashing, under
 // the current version's rules.
 func Normalize(s string) string { return NormalizeVersion(Version, s) }
@@ -92,6 +98,9 @@ func Normalize(s string) string { return NormalizeVersion(Version, s) }
 func NormalizeVersion(v int, s string) string {
 	if v >= 2 {
 		s = pyLib.ReplaceAllString(s, "<PYLIB>/")
+	}
+	if v >= 3 {
+		s = hexAddr.ReplaceAllString(s, "0x<ADDR>")
 	}
 	return tmpPath.ReplaceAllString(s, "<WORKDIR>")
 }

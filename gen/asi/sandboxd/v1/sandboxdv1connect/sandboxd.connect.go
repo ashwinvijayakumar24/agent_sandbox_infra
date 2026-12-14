@@ -47,6 +47,8 @@ const (
 	DaemonServiceReadFileProcedure = "/asi.sandboxd.v1.DaemonService/ReadFile"
 	// DaemonServiceHealthProcedure is the fully-qualified name of the DaemonService's Health RPC.
 	DaemonServiceHealthProcedure = "/asi.sandboxd.v1.DaemonService/Health"
+	// DaemonServiceResetProcedure is the fully-qualified name of the DaemonService's Reset RPC.
+	DaemonServiceResetProcedure = "/asi.sandboxd.v1.DaemonService/Reset"
 )
 
 // DaemonServiceClient is a client for the asi.sandboxd.v1.DaemonService service.
@@ -56,6 +58,12 @@ type DaemonServiceClient interface {
 	WriteFiles(context.Context, *connect.Request[v1.WriteFilesRequest]) (*connect.Response[v1.WriteFilesResponse], error)
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
 	Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error)
+	// Reset returns the sandbox to a clean state between tasks of one run
+	// (the in-run reuse experiment, PLAN.md section 2.5): it kills every
+	// process other than sandboxd when sandboxd is the container's or VM's
+	// init process, and empties the session and run directories. It waits for
+	// in-flight calls to finish first.
+	Reset(context.Context, *connect.Request[v1.ResetRequest]) (*connect.Response[v1.ResetResponse], error)
 }
 
 // NewDaemonServiceClient constructs a client for the asi.sandboxd.v1.DaemonService service. By
@@ -99,6 +107,12 @@ func NewDaemonServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(daemonServiceMethods.ByName("Health")),
 			connect.WithClientOptions(opts...),
 		),
+		reset: connect.NewClient[v1.ResetRequest, v1.ResetResponse](
+			httpClient,
+			baseURL+DaemonServiceResetProcedure,
+			connect.WithSchema(daemonServiceMethods.ByName("Reset")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -109,6 +123,7 @@ type daemonServiceClient struct {
 	writeFiles *connect.Client[v1.WriteFilesRequest, v1.WriteFilesResponse]
 	readFile   *connect.Client[v1.ReadFileRequest, v1.ReadFileResponse]
 	health     *connect.Client[v1.HealthRequest, v1.HealthResponse]
+	reset      *connect.Client[v1.ResetRequest, v1.ResetResponse]
 }
 
 // Run calls asi.sandboxd.v1.DaemonService.Run.
@@ -136,6 +151,11 @@ func (c *daemonServiceClient) Health(ctx context.Context, req *connect.Request[v
 	return c.health.CallUnary(ctx, req)
 }
 
+// Reset calls asi.sandboxd.v1.DaemonService.Reset.
+func (c *daemonServiceClient) Reset(ctx context.Context, req *connect.Request[v1.ResetRequest]) (*connect.Response[v1.ResetResponse], error) {
+	return c.reset.CallUnary(ctx, req)
+}
+
 // DaemonServiceHandler is an implementation of the asi.sandboxd.v1.DaemonService service.
 type DaemonServiceHandler interface {
 	Run(context.Context, *connect.Request[v1.RunRequest]) (*connect.Response[v1.RunResponse], error)
@@ -143,6 +163,12 @@ type DaemonServiceHandler interface {
 	WriteFiles(context.Context, *connect.Request[v1.WriteFilesRequest]) (*connect.Response[v1.WriteFilesResponse], error)
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
 	Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error)
+	// Reset returns the sandbox to a clean state between tasks of one run
+	// (the in-run reuse experiment, PLAN.md section 2.5): it kills every
+	// process other than sandboxd when sandboxd is the container's or VM's
+	// init process, and empties the session and run directories. It waits for
+	// in-flight calls to finish first.
+	Reset(context.Context, *connect.Request[v1.ResetRequest]) (*connect.Response[v1.ResetResponse], error)
 }
 
 // NewDaemonServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -182,6 +208,12 @@ func NewDaemonServiceHandler(svc DaemonServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(daemonServiceMethods.ByName("Health")),
 		connect.WithHandlerOptions(opts...),
 	)
+	daemonServiceResetHandler := connect.NewUnaryHandler(
+		DaemonServiceResetProcedure,
+		svc.Reset,
+		connect.WithSchema(daemonServiceMethods.ByName("Reset")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/asi.sandboxd.v1.DaemonService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case DaemonServiceRunProcedure:
@@ -194,6 +226,8 @@ func NewDaemonServiceHandler(svc DaemonServiceHandler, opts ...connect.HandlerOp
 			daemonServiceReadFileHandler.ServeHTTP(w, r)
 		case DaemonServiceHealthProcedure:
 			daemonServiceHealthHandler.ServeHTTP(w, r)
+		case DaemonServiceResetProcedure:
+			daemonServiceResetHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -221,4 +255,8 @@ func (UnimplementedDaemonServiceHandler) ReadFile(context.Context, *connect.Requ
 
 func (UnimplementedDaemonServiceHandler) Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("asi.sandboxd.v1.DaemonService.Health is not implemented"))
+}
+
+func (UnimplementedDaemonServiceHandler) Reset(context.Context, *connect.Request[v1.ResetRequest]) (*connect.Response[v1.ResetResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("asi.sandboxd.v1.DaemonService.Reset is not implemented"))
 }

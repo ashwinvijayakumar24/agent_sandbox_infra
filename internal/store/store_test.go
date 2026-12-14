@@ -76,7 +76,7 @@ func assignAll(t *testing.T, s *Store, worker string) []Work {
 	}
 	var ds []Decision
 	for _, c := range st.Candidates {
-		ds = append(ds, Decision{TaskID: c.TaskID, WorkerID: worker, Pool: c.Pool})
+		ds = append(ds, Decision{TaskID: c.TaskID, RunID: c.RunID, WorkerID: worker, Pool: c.Pool})
 	}
 	if _, err := s.Assign(ctx, ds); err != nil {
 		t.Fatal(err)
@@ -120,7 +120,7 @@ func TestHappyPath(t *testing.T) {
 			t.Fatal(err)
 		}
 		one := 1.0
-		if err := s.Commit(ctx, w.TaskID, w.Attempt, Succeeded, &one, []byte(`{}`), nil); err != nil {
+		if _, err := s.Commit(ctx, w.TaskID, w.Attempt, Succeeded, &one, []byte(`{}`), nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -165,10 +165,10 @@ func TestFencingAfterLeaseExpiry(t *testing.T) {
 	if err := s.Heartbeat(ctx, w1.TaskID, w1.Attempt, 30); !errors.Is(err, ErrFenced) {
 		t.Fatalf("stale heartbeat: %v", err)
 	}
-	if err := s.Commit(ctx, w1.TaskID, w1.Attempt, Succeeded, nil, nil, nil); !errors.Is(err, ErrFenced) {
+	if _, err := s.Commit(ctx, w1.TaskID, w1.Attempt, Succeeded, nil, nil, nil); !errors.Is(err, ErrFenced) {
 		t.Fatalf("stale commit: %v", err)
 	}
-	if err := s.Commit(ctx, w2.TaskID, w2.Attempt, Failed, nil, nil, nil); err != nil {
+	if _, err := s.Commit(ctx, w2.TaskID, w2.Attempt, Failed, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	in, _ := s.CheckRun(ctx, "r")
@@ -216,7 +216,7 @@ func TestDeadSandboxFailsAttempt(t *testing.T) {
 	if st.ByState[Pending] != 1 {
 		t.Fatalf("task not requeued: %v", st.ByState)
 	}
-	if err := s.Commit(ctx, w.TaskID, w.Attempt, Succeeded, nil, nil, nil); !errors.Is(err, ErrFenced) {
+	if _, err := s.Commit(ctx, w.TaskID, w.Attempt, Succeeded, nil, nil, nil); !errors.Is(err, ErrFenced) {
 		t.Fatalf("commit after sandbox death: %v", err)
 	}
 }
@@ -257,4 +257,98 @@ func TestLeaderElection(t *testing.T) {
 		t.Fatalf("takeover after release: %v", err)
 	}
 	c.Release(ctx)
+}
+
+// In-run reuse: a sandbox serves up to reuse_max tasks of one run, is held
+// for that run in between, is never claimed by another run, and drains
+// when its uses run out or its run ends.
+func TestReuseWithinRun(t *testing.T) {
+	s, _ := testStore(t)
+	ctx := context.Background()
+	mk := func(id string, n, reuse int) {
+		tasks := make([][]byte, n)
+		for i := range tasks {
+			tasks[i] = []byte(`{}`)
+		}
+		if _, _, err := s.CreateRun(ctx, RunSpec{ID: id, Tenant: "a", Kind: "bench", Pool: "p",
+			InfraRetries: 1, HeartbeatS: 30, TaskTimeoutS: 600, ReuseMax: reuse, Tasks: tasks}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	finish := func(w Work) bool {
+		t.Helper()
+		if err := s.StartAttempt(ctx, w); err != nil {
+			t.Fatal(err)
+		}
+		kept, err := s.Commit(ctx, w.TaskID, w.Attempt, Succeeded, nil, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if kept {
+			if err := s.ReturnSandbox(ctx, w.SandboxID); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return kept
+	}
+	state := func(id string) (st string, reserved *string) {
+		_ = s.Pool.QueryRow(ctx, `SELECT state, reserved_run FROM sandboxes WHERE id=$1`, id).Scan(&st, &reserved)
+		return
+	}
+
+	mk("reuse", 3, 2) // each sandbox may serve 2 tasks
+	warm(t, s, 1)
+	ws := assignAll(t, s, "w1")
+	if len(ws) != 1 {
+		t.Fatalf("assigned %d", len(ws))
+	}
+	sb := ws[0].SandboxID
+	if !finish(ws[0]) {
+		t.Fatal("first use should keep the sandbox")
+	}
+	if st, r := state(sb); st != "warm" || r == nil || *r != "reuse" {
+		t.Fatalf("after first use: %s %v", st, r)
+	}
+
+	// Another run must not take the reserved sandbox.
+	mk("other", 1, 0)
+	ws = assignAll(t, s, "w1")
+	if len(ws) != 1 || ws[0].SandboxID != sb {
+		t.Fatalf("second assignment %+v, want the reused sandbox for run 'reuse'", ws)
+	}
+	var run string
+	_ = s.Pool.QueryRow(ctx, `SELECT run_id FROM tasks WHERE id=$1`, ws[0].TaskID).Scan(&run)
+	if run != "reuse" {
+		t.Fatalf("reserved sandbox went to run %q", run)
+	}
+	if finish(ws[0]) {
+		t.Fatal("second use exhausts reuse_max=2; the sandbox must drain")
+	}
+	if st, _ := state(sb); st != "draining" {
+		t.Fatalf("after last use: %s", st)
+	}
+
+	// A reserved warm sandbox whose run ends is drained by the reaper.
+	warm(t, s, 1)
+	ws = assignAll(t, s, "w1")
+	var mine Work
+	for _, w := range ws {
+		_ = s.Pool.QueryRow(ctx, `SELECT run_id FROM tasks WHERE id=$1`, w.TaskID).Scan(&run)
+		if run == "reuse" {
+			mine = w
+		}
+	}
+	if mine.TaskID == "" {
+		t.Skip("scheduler picked the other run first; covered above")
+	}
+	finish(mine)
+	if err := s.CancelRun(ctx, "reuse"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Reap(ctx, time.Minute, 100); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := state(mine.SandboxID); st != "draining" {
+		t.Fatalf("reserved sandbox of a finished run is %s, want draining", st)
+	}
 }

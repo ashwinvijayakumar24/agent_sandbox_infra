@@ -5,6 +5,10 @@ package worker
 
 import (
 	"context"
+
+	"connectrpc.com/connect"
+
+	sandboxdv1 "github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandboxd/v1"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -200,7 +204,10 @@ func (w *Worker) attempt(parent context.Context, x store.Work) {
 	timings, _ := json.Marshal(out.Spans)
 	cctx, ccancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer ccancel()
-	err = w.S.Commit(cctx, x.TaskID, x.Attempt, state, out.Score, body, timings)
+	kept, err := w.S.Commit(cctx, x.TaskID, x.Attempt, state, out.Score, body, timings)
+	if err == nil && kept {
+		w.resetAndReturn(cctx, sb, x.SandboxID)
+	}
 	switch {
 	case errors.Is(err, store.ErrFenced):
 		metrics.RejectedCommits.Inc()
@@ -210,6 +217,28 @@ func (w *Worker) attempt(parent context.Context, x store.Work) {
 		metrics.WorkerAttempts.WithLabelValues("commit_error").Inc()
 	default:
 		metrics.WorkerAttempts.WithLabelValues(state).Inc()
+	}
+}
+
+// resetAndReturn wipes a kept sandbox and returns it to the pool for the
+// same run; a sandbox that fails to reset is drained instead.
+func (w *Worker) resetAndReturn(ctx context.Context, sb *sandboxd.Runner, id string) {
+	start := time.Now()
+	res, err := sb.C.Reset(ctx, connect.NewRequest(&sandboxdv1.ResetRequest{}))
+	if err != nil {
+		w.Log.Warn("reset sandbox", "sandbox", id, "err", err)
+		metrics.SandboxResets.WithLabelValues("failed").Inc()
+		_ = w.S.DrainSandbox(ctx, id)
+		return
+	}
+	metrics.SandboxResetSeconds.Observe(time.Since(start).Seconds())
+	outcome := "full"
+	if !res.Msg.Full {
+		outcome = "partial" // stray processes could not be killed
+	}
+	metrics.SandboxResets.WithLabelValues(outcome).Inc()
+	if err := w.S.ReturnSandbox(ctx, id); err != nil {
+		w.Log.Warn("return sandbox", "sandbox", id, "err", err)
 	}
 }
 

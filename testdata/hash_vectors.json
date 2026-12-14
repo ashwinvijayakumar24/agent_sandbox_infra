@@ -42,5 +42,13 @@
  {
   "text": "see /tmp/pts-sbx-abc/solution.py and /home/u/venv/lib/python3.12/x.py",
   "sha": "e43e9bb915650f53dc3318fa9e459ae98876ce4cf6a2314c0ab5716634b1d0fb"
+ },
+ {
+  "text": "\"got\": \"<generator object evaluateExpression at 0x155554e71120>\"",
+  "sha": "8db34503486254cdfb3d5e8d10a4b96f1ce8f45e1ae8767e0950b8226ddc22dc"
+ },
+ {
+  "text": "hex(255) is 0xff and 0xDEADBEEF1 is long",
+  "sha": "0195ff830c1a0fd922e4b373c67ce377ead966ace1fc89c74d64815cff5282f2"
  }
 ]

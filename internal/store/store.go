@@ -117,7 +117,11 @@ type RunSpec struct {
 	InfraRetries    int
 	HeartbeatS      float64
 	TaskTimeoutS    float64
-	Tasks           [][]byte // JSON spec per task
+	// ReuseMax > 0 turns on in-run reuse: a sandbox may serve up to this
+	// many tasks of the run, reset in between. 0 means a fresh sandbox per
+	// task (the default and the safe choice).
+	ReuseMax int
+	Tasks    [][]byte // JSON spec per task
 }
 
 // CreateRun inserts a run and its tasks. If ClientRequestID was seen before,
@@ -143,10 +147,10 @@ func (s *Store) CreateRun(ctx context.Context, r RunSpec) (id string, created bo
 			r.Spec = []byte("{}")
 		}
 		if _, e := tx.Exec(ctx, `INSERT INTO runs (id, client_request_id, tenant, kind, priority, pool, spec,
-			max_concurrent, infra_retries, heartbeat_s, task_timeout_s, n_tasks)
-			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
+			max_concurrent, infra_retries, heartbeat_s, task_timeout_s, n_tasks, reuse_max)
+			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
 			r.ID, crid, r.Tenant, r.Kind, r.Priority, r.Pool, r.Spec, r.MaxConcurrent, r.InfraRetries,
-			r.HeartbeatS, r.TaskTimeoutS, len(r.Tasks)); e != nil {
+			r.HeartbeatS, r.TaskTimeoutS, len(r.Tasks), r.ReuseMax); e != nil {
 			return e
 		}
 		if _, e := tx.Exec(ctx, `INSERT INTO tenants (id) VALUES ($1) ON CONFLICT DO NOTHING`, r.Tenant); e != nil {

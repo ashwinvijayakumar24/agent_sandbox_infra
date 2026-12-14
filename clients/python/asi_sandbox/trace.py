@@ -8,8 +8,9 @@ from dataclasses import asdict, is_dataclass
 from typing import Any
 
 # 1: hashes only. 2: Python install paths normalized, and the normalized stdout
-# text (capped) stored next to its hash. Keep in step with Go's trace.Version.
-TRACE_VERSION = 2
+# text (capped) stored next to its hash. 3: memory addresses in reprs
+# normalized. Keep in step with Go's trace.Version.
+TRACE_VERSION = 3
 MAX_STORED_OUTPUT = 64 << 10
 
 # Per-run working directories on Linux and macOS differ between recording and
@@ -20,8 +21,13 @@ _TMP_PATH = re.compile(r"(?:/private)?(?:/var/folders/[^\s'\"]+?/T|/tmp)/[A-Za-z
 _PY_LIB = re.compile(r"[^\s'\"\\]*/lib/python3\.\d+/")
 
 
+# A memory address as printed in a repr; 8+ hex digits keeps 0xff intact.
+_HEX_ADDR = re.compile(r"\b0x[0-9a-fA-F]{8,}\b")
+
+
 def normalize(s: str) -> str:
     s = _PY_LIB.sub("<PYLIB>/", s)
+    s = _HEX_ADDR.sub("0x<ADDR>", s)
     return _TMP_PATH.sub("<WORKDIR>", s)
 
 

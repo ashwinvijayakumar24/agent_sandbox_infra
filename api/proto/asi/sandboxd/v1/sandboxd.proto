@@ -90,4 +90,23 @@ service DaemonService {
   rpc WriteFiles(WriteFilesRequest) returns (WriteFilesResponse);
   rpc ReadFile(ReadFileRequest) returns (ReadFileResponse);
   rpc Health(HealthRequest) returns (HealthResponse);
+  // Reset returns the sandbox to a clean state between tasks of one run
+  // (the in-run reuse experiment, PLAN.md section 2.5): it kills every
+  // process other than sandboxd when sandboxd is the container's or VM's
+  // init process, and empties the session and run directories. It waits for
+  // in-flight calls to finish first.
+  rpc Reset(ResetRequest) returns (ResetResponse);
+}
+
+message ResetRequest {}
+
+message ResetResponse {
+  // Processes killed (always 0 unless sandboxd is PID 1).
+  int32 killed = 1;
+  // Directory entries removed.
+  int32 removed = 2;
+  double wall_s = 3;
+  // False when sandboxd could not kill stray processes (it is not PID 1),
+  // so a reused sandbox may carry processes from the previous task.
+  bool full = 4;
 }
