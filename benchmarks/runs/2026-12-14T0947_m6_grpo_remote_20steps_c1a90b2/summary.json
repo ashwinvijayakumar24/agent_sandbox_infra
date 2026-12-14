@@ -1,0 +1,87 @@
+{
+ "status": "valid: both arms completed 20 steps and the base evaluation (RL_GRPO_DONE)",
+ "check_6_3": "passed: 20 GRPO steps with every tool call and grade through RemoteSandbox, no RL-repo change",
+ "arms": {
+  "local": {
+   "slurm_job": 17142731,
+   "steps": 20,
+   "training_elapsed_s": 625.9,
+   "mean_step_total_s": 31.0598,
+   "mean_wait_s": 13.4379,
+   "mean_wait_s_steps2_20": 12.5254,
+   "tool_wait_frac_mean": 0.537,
+   "tool_wait_s_per_episode_mean": 8.3136,
+   "tool_calls_per_episode_mean": 1.7969,
+   "reward_mean_steps1_5": 0.4256,
+   "reward_mean_steps16_20": 0.7259,
+   "hidden_pass_mean_steps1_5": 0.5,
+   "hidden_pass_mean_steps16_20": 0.7406,
+   "base_eval_40_problems": {
+    "eval_id": {
+     "pass1_greedy": 0.45,
+     "pass1_sampled": 0.496875,
+     "pass_at_k": 0.95,
+     "valid_rate": 0.2
+    },
+    "eval_ood": {
+     "pass1_greedy": 0.625,
+     "pass1_sampled": 0.428125,
+     "pass_at_k": 0.85,
+     "valid_rate": 0.165625
+    },
+    "canary_pass1": 0.0
+   }
+  },
+  "remote": {
+   "slurm_job": 17142732,
+   "steps": 20,
+   "training_elapsed_s": 405.1,
+   "mean_step_total_s": 20.0834,
+   "mean_wait_s": 1.507,
+   "mean_wait_s_steps2_20": 0.4562,
+   "tool_wait_frac_mean": 0.1405,
+   "tool_wait_s_per_episode_mean": 0.6061,
+   "tool_calls_per_episode_mean": 1.9121,
+   "reward_mean_steps1_5": 0.4305,
+   "reward_mean_steps16_20": 0.7028,
+   "hidden_pass_mean_steps1_5": 0.5078,
+   "hidden_pass_mean_steps16_20": 0.725,
+   "base_eval_40_problems": {
+    "eval_id": {
+     "pass1_greedy": 0.3,
+     "pass1_sampled": 0.48125,
+     "pass_at_k": 0.975,
+     "valid_rate": 0.146875
+    },
+    "eval_ood": {
+     "pass1_greedy": 0.6,
+     "pass1_sampled": 0.4125,
+     "pass_at_k": 0.85,
+     "valid_rate": 0.165625
+    },
+    "canary_pass1": 0.0
+   }
+  }
+ },
+ "remote_sandbox_service": {
+  "runonce_calls": 13603,
+  "runonce_fresh": 683,
+  "runonce_reused": 12920,
+  "reuse_frac": 0.9498,
+  "runonce_mean_s": 0.2221,
+  "session_claim_mean_ms": 2.341,
+  "podman_sandboxes_created": 724,
+  "podman_sandboxes_destroyed": 678,
+  "error_outcomes": 0
+ },
+ "greedy_eval_comparison": {
+  "pairs": 130,
+  "identical_transcripts": 82,
+  "different_transcripts": 48,
+  "first_difference_in_model_message": 48,
+  "first_difference_in_tool_output": 0,
+  "same_final_code_different_grade": 0,
+  "different_grade_with_different_code": 7
+ },
+ "step10_checkpoint": "checkpoint.enabled=false; both arms passed step 10 without a hang"
+}

@@ -15,6 +15,7 @@ Things that need the repository owner. Each entry says what is needed, why, and 
 - **What is needed:** a yes or no on the change described in `docs/rl_repo_change.md`: a `sandbox.backend: remote` option in `rl-post-training-systems` (about 25 lines in `pts/train/grpo_async.py` and `pts/train/code_task.py`; the default stays `local`).
 - **Why:** the RL repo is the user's active project and is read-only here until they approve this one commit.
 - **What continues meanwhile:** everything that does not need the trainer to use the remote sandbox. The RL repo's own sandbox tests and sandbox benchmark already run against `RemoteSandbox` without any RL change. The short GRPO run through the remote sandbox waits for this.
+- **Update 2026-12-14: no longer blocking.** `scripts/pace/rl_grpo_remote.py` swaps `RemoteSandbox` into the trainer from outside, and the 20-step GRPO run passed that way (`benchmarks/runs/2026-12-14T0947_m6_grpo_remote_20steps_c1a90b2`). The RL-repo option would only make it built in; it stays optional and still needs the owner's yes before any commit.
 
 ### B3. AWS credentials for the M9 cloud run
 

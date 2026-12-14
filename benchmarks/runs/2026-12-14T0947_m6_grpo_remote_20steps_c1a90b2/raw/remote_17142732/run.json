@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "started_unix": 1797260762.9742303,
+  "config": {
+    "model": "3b",
+    "task": "code",
+    "seed": 0,
+    "data": {
+      "limit": null,
+      "pass_rate_file": null,
+      "keep_band": [
+        0.1,
+        0.7
+      ]
+    },
+    "policy": "full",
+    "lora": {
+      "r": 16,
+      "alpha": 32
+    },
+    "sync": {
+      "method": "packed",
+      "buffer_mb": 1024,
+      "pause_mode": "keep",
+      "num_buffers": 2,
+      "verify": false
+    },
+    "async": {
+      "k": 1,
+      "rollout_gpus": 1,
+      "max_inflight_per_engine": 32,
+      "queue_capacity": null
+    },
+    "grpo": {
+      "prompts_per_step": 16,
+      "num_generations": 8,
+      "max_completion_length": 2048,
+      "temperature": 1.0,
+      "learning_rate": 1e-06,
+      "weight_decay": 0.0,
+      "max_steps": 20,
+      "micro_tokens": 16384,
+      "max_grad_norm": 1.0,
+      "scale": "group",
+      "gradient_checkpointing": true,
+      "lr_schedule": "linear"
+    },
+    "loss": {
+      "loss_type": "dapo",
+      "eps_low": 0.2,
+      "eps_high": 0.2,
+      "beta": 0.0,
+      "correction": "seq_mis",
+      "seq_high": 3.0
+    },
+    "server": {
+      "gpu_memory_utilization": 0.85,
+      "max_model_len": 4096,
+      "extra_args": []
+    },
+    "eval": {
+      "at_steps": [],
+      "limit": 40,
+      "max_tokens": null,
+      "samples": 8,
+      "sample_temperature": 1.0,
+      "canaries": true,
+      "audit_k": 30,
+      "max_groups_inflight": 64,
+      "n_boot": 1000
+    },
+    "agentic": {
+      "mode": "multi_turn",
+      "max_turns": 5,
+      "max_tool_calls": 3,
+      "max_tokens_per_turn": 768,
+      "max_total_tokens": 4096,
+      "reward_mode": "honest"
+    },
+    "sandbox": {
+      "concurrency": 48,
+      "per_test_s": 4.0
+    },
+    "time_limit_s": 19800,
+    "checkpoint": {
+      "enabled": false
+    }
+  },
+  "config_hash": "aafea17ce9606392",
+  "git": {
+    "sha": "a86c56994a3bf6e3c06150d5eec3b2da1e819c3c",
+    "dirty": false
+  },
+  "env": {
+    "hostname": "atl1-1-03-008-27-0.pace.gatech.edu",
+    "platform": "Linux-5.14.0-687.64.1.el9_8.x86_64-x86_64-with-glibc2.34",
+    "python": "3.12.15",
+    "slurm": {
+      "SLURM_JOB_ID": "17142732",
+      "SLURM_JOB_PARTITION": "gpu-h100",
+      "SLURM_JOB_QOS": "embers",
+      "SLURM_JOB_NODELIST": "atl1-1-03-008-27-0"
+    },
+    "gpus": [
+      {
+        "name": "NVIDIA H100 80GB HBM3",
+        "memory_total": "81559 MiB",
+        "driver_version": "615.71.09",
+        "max_sm_clock": "1980 MHz"
+      },
+      {
+        "name": "NVIDIA H100 80GB HBM3",
+        "memory_total": "81559 MiB",
+        "driver_version": "615.71.09",
+        "max_sm_clock": "1980 MHz"
+      }
+    ],
+    "libraries": {
+      "torch": "2.13.0+cu129",
+      "vllm": "0.30.0+cu129",
+      "trl": "1.14.2",
+      "transformers": "5.17.0",
+      "accelerate": "1.15.0",
+      "peft": "0.21.2",
+      "datasets": "5.0.1",
+      "flashinfer-python": "0.6.18.post1",
+      "torch_cuda": "12.9",
+      "cudnn": 92000
+    }
+  },
+  "model_path": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/models/Llama-3.2-3B-Instruct",
+  "arm": "code_multi_turn_honest_async_k1_full_packed",
+  "data_counts": {
+    "train_total": 7309,
+    "canary_sources_dropped": 50,
+    "train_used": 7259
+  },
+  "episode_kwargs": {
+    "max_turns": 5,
+    "max_tool_calls": 3,
+    "max_tokens_per_turn": 768,
+    "max_total_tokens": 4096,
+    "per_test_s": 4.0
+  },
+  "max_completion_length": 3840,
+  "finished_unix": 1797261337.7460444,
+  "status": "completed"
+}

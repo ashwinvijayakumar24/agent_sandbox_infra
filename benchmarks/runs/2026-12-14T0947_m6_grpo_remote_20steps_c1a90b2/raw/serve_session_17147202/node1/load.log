@@ -1,0 +1,5 @@
+time="2026-12-14T10:04:26-05:00" level=warning msg="\"/\" is not a shared mount, this could cause issues or missing mounts with rootless containers"
+time="2026-12-14T10:04:26-05:00" level=error msg="cannot find UID/GID for user avijayakumar41: no subuid ranges found for user \"avijayakumar41\" in /etc/subuid - check rootless mode in man pages."
+time="2026-12-14T10:04:26-05:00" level=warning msg="Using rootless single mapping into the namespace. This might break some images. Check /etc/subuid and /etc/subgid for adding sub*ids if not using a network user"
+Loaded image: localhost/asi-sandbox:pace
+time="2026-12-14T10:04:29-05:00" level=warning msg="Failed to add pause process to systemd sandbox cgroup: dbus: couldn't determine address of session bus"

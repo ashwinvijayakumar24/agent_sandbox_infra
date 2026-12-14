@@ -1,0 +1,29 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-14-2026 10:04:25
+Job ID:    17147202
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  asi_session
+Partition: cpu-small
+QOS:       embers
+---------------------------------------
+session 17147202 nodes=atl1-1-02-018-6-2,atl1-1-02-018-8-2,atl1-1-02-018-10-2 jobdir=/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/session_17147202
+waiting for server to start.... done
+server started
+warm sandboxes at start: 48 (target 38)
+bench_exit=0
+waiting for server to shut down.... done
+server stopped
+session done
+---------------------------------------
+Begin Slurm Epilog: Dec-14-2026 10:16:05
+Job ID:        17147202
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      asi_session
+Resources:     cpu=24,mem=72G,node=3
+Rsrc Used:     cput=04:40:00,vmem=0,walltime=00:11:40,mem=10800K,energy_used=0
+Partition:     cpu-small
+QOS:           embers
+Nodes:         atl1-1-02-018-6-2,atl1-1-02-018-8-2,atl1-1-02-018-10-2
+---------------------------------------

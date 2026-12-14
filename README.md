@@ -6,7 +6,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 
 **This is README v2, written at Checkpoint B** (the end of phase 2). Claims are listed as earned, not earned, blocked or pending; a claim is earned only by a committed run.
 
-**Where the project stands.** Phase 1 (the core system on PACE) and phase 2 (eval mode, the RL integration, fairness) are done, apart from three items that need the owner: Firecracker microVMs on PACE wait for PACE's acceptable-use answer (B1); the RL trainer's own GRPO run through the remote sandbox waits for approval of one small RL-repo change (B2); and the AWS benchmark waits for credentials (B3). The Kubernetes backend (phase 3, M8) is built and tested on kind with gVisor, but has not run on a real cloud cluster. Blockers are in [`docs/BLOCKERS.md`](docs/BLOCKERS.md).
+**Where the project stands.** Phase 1 (the core system on PACE) and phase 2 (eval mode, the RL integration, fairness) are done, apart from two items that need the owner: Firecracker microVMs on PACE wait for PACE's acceptable-use answer (B1), and the AWS benchmark waits for credentials (B3). The RL trainer itself now trains through the remote sandbox (20 GRPO steps on 2x H100) without any RL-repo change; the small RL-repo option proposed as B2 would only make that built in. The Kubernetes backend (phase 3, M8) is built and tested on kind with gVisor, but has not run on a real cloud cluster. Blockers are in [`docs/BLOCKERS.md`](docs/BLOCKERS.md).
 
 | | Claim | Result | Status |
 |---|---|---|---|
@@ -20,6 +20,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **A8** | Firecracker microVM isolation on PACE | not run | **Blocked** on PACE's acceptable-use answer |
 | **B2** | Fair share, quotas and RL priority | weights 2:1 → **1.988 / 1.993** over 10 min; capped tenant peak **4 / 4** (from metrics and from attempts); RL p99 queue wait **1.03 s / 0.89 s** while batch saturates 48 slots (with / without warm reserve) | Earned (phase 2, PACE) |
 | **B1** | Eval mode reproduces the RL repo's own eval | pass@1 **0.486 vs 0.468** (sampled), **0.420 vs 0.435** (greedy); paired difference CI contains 0 | Earned (phase 2) |
+| **B3** | RL trainer trains through the remote sandbox | **20 / 20** GRPO steps, Llama 3.2 3B on 2x H100, 13,603 sandbox calls with **0** errors; training time **405 s vs 626 s** with the trainer's local sandbox (one run each) | Earned (phase 2, PACE) |
 
 ---
 
@@ -88,7 +89,7 @@ The first PACE measurement was **void**: the sandbox image had been built four m
 
 ### A6, A7: the RL repo's sandbox, served remotely
 
-`clients/python` provides `RemoteSandbox`, which implements the RL repo's sandbox interface over this system's API. The RL repo's own sandbox tests and sandbox benchmark run against it unchanged, through a wrapper that swaps the sandbox in. The RL trainer builds its sandbox itself, so using it there needs one small RL-repo change, proposed in [`docs/rl_repo_change.md`](docs/rl_repo_change.md) and waiting for approval.
+`clients/python` provides `RemoteSandbox`, which implements the RL repo's sandbox interface over this system's API. The RL repo's own sandbox tests and sandbox benchmark run against it unchanged, through a wrapper that swaps the sandbox in. The RL trainer builds its sandbox itself; a driver script swaps `RemoteSandbox` in before the trainer starts, so the trainer runs through it unchanged (see B3 below). A small built-in option is proposed in [`docs/rl_repo_change.md`](docs/rl_repo_change.md) but is not needed.
 
 - **Correctness (earned).** The RL repo's own `tests/test_sandbox.py` passes against it on PACE: 30 passed, 4 skipped in five sessions (two tests are specific to the local sandbox; two isolation properties rootless Podman on PACE cannot provide are skipped by the suite itself). Under the RL repo's sandbox benchmark, every reference solution passed at every concurrency level. In the latest session one test failed, `test_children_are_killed_with_the_group`: it compares a process ID from inside the sandbox with the test machine's processes, which means nothing across machines. That property is now checked inside the sandbox by this repo's conformance suite.
 - **Speed (earned with reuse, up to 128 clients).** 24 remote sandboxes (3 nodes, capped at 8 each) against the RL repo's local sandbox with 24 slots on a 24-core node of the same CPU:
@@ -134,6 +135,25 @@ The scheduler serves priority tiers strictly (RL above interactive above batch) 
 An earlier run found a real bug here. Cancelling the batch runs at the end of the test (about 140,000 pending tasks) held their rows in one long transaction. Every worker commit waited, no slot freed for about 100 s, and one RL burst waited 106 s. Cancellation now works in short chunks that skip rows a worker is committing (20,000 tasks: 17 s → 0.4 s), and the reruns above use the fix.
 
 *Artifacts: [`…0239_m7_fairness_pace_v2_ac5ee5e`](benchmarks/runs/2026-12-14T0239_m7_fairness_pace_v2_ac5ee5e/), [`…0240_m7_fairness_pace_noreserve_v2_ac5ee5e`](benchmarks/runs/2026-12-14T0240_m7_fairness_pace_noreserve_v2_ac5ee5e/); the run that found the bug [`…0206_m7_fairness_pace_noreserve_08781d3`](benchmarks/runs/2026-12-14T0206_m7_fairness_pace_noreserve_08781d3/); the first PACE run [`…0138_m7_fairness_pace_08781d3`](benchmarks/runs/2026-12-14T0138_m7_fairness_pace_08781d3/).*
+
+### B3: GRPO training through the remote sandbox (phase 2, M6)
+
+The RL trainer ran 20 steps of multi-turn code GRPO (Llama 3.2 3B, full fine-tune, 2x H100) with every tool call and every grade going through this system. [`scripts/pace/rl_grpo_remote.py`](scripts/pace/rl_grpo_remote.py) replaces the trainer's `LocalSandbox` class with a `RemoteSandbox` subclass and then runs the trainer's own entry point, so no RL-repo file changes. The GPU job starts its own 3-node sandbox session and stops it when training ends. A second job ran the same command with the trainer's own sandbox for comparison.
+
+| Measure (20 steps, one run per arm) | Trainer's local sandbox | Remote sandbox |
+|---|---|---|
+| Training time | 626 s | 405 s |
+| Trainer wait for a batch, per step | 12.5 s | 0.46 s |
+| Sandbox wait per episode | 8.3 s | 0.61 s |
+| Mean reward, steps 1-5 → 16-20 | 0.43 → 0.73 | 0.43 → 0.70 |
+
+- **Learning looks the same.** Reward and hidden-test pass rate climb by similar amounts with either sandbox. One seed cannot show equivalence.
+- **Faster here, cause not measured.** The local sandbox runs 48 programs on the GPU node's 16 CPUs, which also feed the GPUs; the remote one runs them on two other nodes. Contention is plausible but not shown, and this is one run per arm.
+- **The service:** 13,603 calls, 95% on a reused warm sandbox, 0.22 s each on average, no errors.
+- **Evaluation gap explained.** The base model's greedy pass@1 differed (0.45 vs 0.30 on 40 problems). Every one of the 48 differing greedy transcripts first differs in text the model wrote, never in sandbox output, and no identical program was graded differently. So the gap is vLLM's greedy decoding not being exactly repeatable across jobs, not the sandbox.
+- **A trainer hang found on the way.** The first attempt hung in both arms right after the trainer's first periodic resume checkpoint (step 10), with vLLM left paused, until the cluster preempted the jobs. The local arm hung the same way, so it is in the RL trainer, not this system. The rerun turned periodic checkpoints off and passed step 10 in both arms.
+
+*Artifacts: [`…0947_m6_grpo_remote_20steps_c1a90b2`](benchmarks/runs/2026-12-14T0947_m6_grpo_remote_20steps_c1a90b2/) (the passing run), [`…0501_m6_grpo_step10_hang_1364757`](benchmarks/runs/2026-12-14T0501_m6_grpo_step10_hang_1364757/) (the hang).*
 
 ### A8: Firecracker — blocked
 

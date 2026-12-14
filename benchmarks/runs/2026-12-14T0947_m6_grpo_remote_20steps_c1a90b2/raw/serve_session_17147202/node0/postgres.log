@@ -1,0 +1,16 @@
+2026-12-14 10:04:28.035 EST [1239856] LOG:  starting PostgreSQL 16.16 on x86_64-conda-linux-gnu, compiled by x86_64-conda-linux-gnu-cc (conda-forge gcc 15.3.0-7) 15.3.0, 64-bit
+2026-12-14 10:04:28.035 EST [1239856] LOG:  listening on IPv4 address "172.27.148.65", port 15432
+2026-12-14 10:04:28.036 EST [1239856] LOG:  listening on Unix socket "/tmp/.s.PGSQL.15432"
+2026-12-14 10:04:28.037 EST [1239861] LOG:  database system was shut down at 2026-12-14 10:04:27 EST
+2026-12-14 10:04:28.041 EST [1239856] LOG:  database system is ready to accept connections
+2026-12-14 10:09:28.106 EST [1239859] LOG:  checkpoint starting: time
+2026-12-14 10:11:18.277 EST [1239859] LOG:  checkpoint complete: wrote 1106 buffers (0.4%); 0 WAL file(s) added, 0 removed, 0 recycled; write=110.169 s, sync=0.001 s, total=110.171 s; sync files=370, longest=0.001 s, average=0.001 s; distance=8951 kB, estimate=8951 kB; lsn=0/21C94B0, redo lsn=0/1D54F40
+2026-12-14 10:14:28.370 EST [1239859] LOG:  checkpoint starting: time
+2026-12-14 10:15:05.244 EST [1239859] LOG:  checkpoint complete: wrote 377 buffers (0.1%); 0 WAL file(s) added, 0 removed, 1 recycled; write=36.859 s, sync=0.001 s, total=36.874 s; sync files=28, longest=0.001 s, average=0.001 s; distance=15141 kB, estimate=15141 kB; lsn=0/3002258, redo lsn=0/2C1E5E0
+2026-12-14 10:16:04.819 EST [1239856] LOG:  received fast shutdown request
+2026-12-14 10:16:04.819 EST [1239856] LOG:  aborting any active transactions
+2026-12-14 10:16:04.822 EST [1239856] LOG:  background worker "logical replication launcher" (PID 1239864) exited with exit code 1
+2026-12-14 10:16:04.822 EST [1239859] LOG:  shutting down
+2026-12-14 10:16:04.822 EST [1239859] LOG:  checkpoint starting: shutdown immediate
+2026-12-14 10:16:04.829 EST [1239859] LOG:  checkpoint complete: wrote 365 buffers (0.1%); 0 WAL file(s) added, 0 removed, 1 recycled; write=0.007 s, sync=0.001 s, total=0.008 s; sync files=34, longest=0.001 s, average=0.001 s; distance=5661 kB, estimate=14193 kB; lsn=0/31A5D98, redo lsn=0/31A5D98
+2026-12-14 10:16:04.845 EST [1239856] LOG:  database system is shut down

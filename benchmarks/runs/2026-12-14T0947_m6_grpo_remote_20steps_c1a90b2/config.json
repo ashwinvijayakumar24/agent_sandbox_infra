@@ -1,0 +1,28 @@
+{
+ "name": "m6_grpo_remote_20steps",
+ "check": "checkpoint-b 6.3",
+ "rl_commit": "a86c56994a3bf6e3c06150d5eec3b2da1e819c3c",
+ "driver": "scripts/pace/rl_grpo_remote.py",
+ "sbatch": "scripts/pace/rl_grpo_remote.sbatch at c1a90b2",
+ "trainer_args": "--config configs/code_multi.yaml --set grpo.max_steps=20 --set 'eval.at_steps=[]' --set eval.limit=40 --set data.pass_rate_file=null --set seed=0 --set checkpoint.enabled=false",
+ "model": "Llama 3.2 3B, full fine-tune, async k=1, 16 prompts x 8 samples per step",
+ "arms": {
+  "local": {
+   "slurm_job": 17142731,
+   "sandbox": "LocalSandbox(max_concurrency=48) on the GPU node (16 CPUs)"
+  },
+  "remote": {
+   "slurm_job": 17142732,
+   "sandbox": "RemoteSandbox(tenant=rl, reuse_max=20, max_connections=48)",
+   "serve_session": {
+    "slurm_job": 17147202,
+    "nodes": 3,
+    "worker_nodes": 2,
+    "cpus_per_node": 8,
+    "warm_target": 24,
+    "capacity": 24
+   }
+  }
+ },
+ "gpu": "2x H100, partition gpu-h100, QOS embers"
+}

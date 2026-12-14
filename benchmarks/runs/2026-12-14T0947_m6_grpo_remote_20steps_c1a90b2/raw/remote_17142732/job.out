@@ -1,0 +1,50 @@
+---------------------------------------
+Begin Slurm Prolog: Dec-14-2026 10:03:57
+Job ID:    17142732
+User ID:   avijayakumar41
+Account:   paceship-simpliearn
+Job name:  asi_rl_grpo
+Partition: gpu-h100
+QOS:       embers
+---------------------------------------
+serving session 17147202
+asi API http://172.27.148.65:18080
+rl_grpo_remote: LocalSandbox -> RemoteSandbox(http://172.27.148.65:18080, reuse_key=grpo-17142732, reuse_max=20)
+code task: {"train_total": 7309, "canary_sources_dropped": 50, "train_used": 7259} episode {"max_turns": 5, "max_tool_calls": 3, "max_tokens_per_turn": 768, "max_total_tokens": 4096, "per_test_s": 4.0} max_completion_length 3840
+Loading weights:   0%|          | 0/254 [00:00<?, ?it/s]Loading weights:  22%|██▏       | 55/254 [00:00<00:00, 523.61it/s]Loading weights:  48%|████▊     | 121/254 [00:00<00:00, 591.31it/s]Loading weights:  75%|███████▍  | 190/254 [00:00<00:00, 620.61it/s]Loading weights: 100%|██████████| 254/254 [00:00<00:00, 634.43it/s]
+INFO 12-14 10:07:12 [pynccl.py:148] vLLM is using nccl==2.29.7
+step 1 wait 21.5s train 19.3s sync 0.18s reward 0.612 len 925 stale 0.00 drops 0 turns 4.03 tool_frac 0.02 submit 0.80 pass 0.688
+step 2 wait 0.1s train 29.1s sync 0.11s reward 0.264 len 1469 stale 1.00 drops 0 turns 4.38 tool_frac 0.02 submit 0.67 pass 0.352
+step 3 wait 0.1s train 25.2s sync 0.11s reward 0.418 len 1256 stale 1.00 drops 0 turns 3.98 tool_frac 0.04 submit 0.72 pass 0.492
+step 4 wait 0.1s train 25.3s sync 0.11s reward 0.329 len 1273 stale 1.00 drops 0 turns 4.18 tool_frac 0.03 submit 0.64 pass 0.406
+step 5 wait 0.1s train 19.0s sync 0.11s reward 0.530 len 920 stale 1.00 drops 0 turns 3.95 tool_frac 0.05 submit 0.84 pass 0.602
+step 6 wait 0.1s train 25.4s sync 0.10s reward 0.374 len 1275 stale 1.00 drops 0 turns 4.22 tool_frac 0.03 submit 0.69 pass 0.453
+step 7 wait 0.1s train 19.6s sync 0.11s reward 0.413 len 963 stale 1.00 drops 0 turns 3.95 tool_frac 0.05 submit 0.77 pass 0.484
+step 8 wait 4.5s train 19.7s sync 0.11s reward 0.613 len 989 stale 1.00 drops 0 turns 3.84 tool_frac 0.06 submit 0.87 pass 0.680
+step 9 wait 0.1s train 19.5s sync 0.10s reward 0.556 len 955 stale 1.00 drops 0 turns 3.52 tool_frac 0.05 submit 0.90 pass 0.609
+step 10 wait 0.1s train 15.3s sync 0.11s reward 0.593 len 740 stale 1.00 drops 0 turns 3.59 tool_frac 0.13 submit 0.94 pass 0.633
+step 11 wait 0.1s train 15.6s sync 0.10s reward 0.736 len 690 stale 1.00 drops 0 turns 3.28 tool_frac 0.15 submit 0.96 pass 0.773
+step 12 wait 0.1s train 14.5s sync 0.11s reward 0.711 len 702 stale 1.00 drops 0 turns 3.35 tool_frac 0.23 submit 0.95 pass 0.742
+step 13 wait 0.1s train 15.4s sync 0.10s reward 0.618 len 752 stale 1.00 drops 0 turns 3.59 tool_frac 0.18 submit 0.95 pass 0.656
+step 14 wait 0.1s train 17.6s sync 0.10s reward 0.605 len 789 stale 1.00 drops 0 turns 3.47 tool_frac 0.15 submit 0.98 pass 0.641
+step 15 wait 0.1s train 15.3s sync 0.10s reward 0.692 len 644 stale 1.00 drops 0 turns 3.24 tool_frac 0.24 submit 0.98 pass 0.719
+step 16 wait 0.1s train 13.3s sync 0.10s reward 0.695 len 593 stale 1.00 drops 0 turns 3.28 tool_frac 0.32 submit 0.99 pass 0.719
+step 17 wait 2.2s train 16.2s sync 0.10s reward 0.684 len 648 stale 1.00 drops 0 turns 3.03 tool_frac 0.22 submit 0.98 pass 0.703
+step 18 wait 0.1s train 15.1s sync 0.10s reward 0.823 len 623 stale 1.00 drops 0 turns 3.17 tool_frac 0.27 submit 0.99 pass 0.852
+step 19 wait 0.1s train 15.2s sync 0.10s reward 0.631 len 638 stale 1.00 drops 0 turns 3.11 tool_frac 0.23 submit 0.98 pass 0.648
+step 20 wait 0.1s train 13.7s sync 0.11s reward 0.682 len 570 stale 1.00 drops 0 turns 3.09 tool_frac 0.34 submit 0.98 pass 0.703
+[resume] checkpoint at step 20 in 0.0s
+eval base {"eval_id": {"pass1_greedy": 0.3, "pass1_sampled": 0.48125, "pass_at_k": 0.975, "valid_rate": 0.146875}, "eval_ood": {"pass1_greedy": 0.6, "pass1_sampled": 0.4125, "pass_at_k": 0.85, "valid_rate": 0.165625}, "canary": {"pass1_greedy": 0.0, "pass1_sampled": 0.0, "pass_at_k": 0.0, "valid_rate": 0.1525}} 
+RL_GRPO_DONE
+---------------------------------------
+Begin Slurm Epilog: Dec-14-2026 10:15:40
+Job ID:        17142732
+User ID:       avijayakumar41
+Account:       paceship-simpliearn
+Job name:      asi_rl_grpo
+Resources:     cpu=16,gres/gpu:h100=2,mem=160G,node=1
+Rsrc Used:     cput=03:08:16,vmem=0,walltime=00:11:46,mem=16514232K,energy_used=0
+Partition:     gpu-h100
+QOS:           embers
+Nodes:         atl1-1-03-008-27-0
+---------------------------------------
