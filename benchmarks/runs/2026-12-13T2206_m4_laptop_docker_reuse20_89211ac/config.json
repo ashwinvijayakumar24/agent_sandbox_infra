@@ -1,0 +1,15 @@
+{
+  "name": "m4_laptop_docker_reuse20",
+  "traces": "/tmp/asi-e2e/chaos.jsonl",
+  "tasks": 300,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0,
+  "python": "python3",
+  "heartbeat_s": 6,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "reuse_max": 20,
+  "note": "laptop docker, reuse_max=20"
+}

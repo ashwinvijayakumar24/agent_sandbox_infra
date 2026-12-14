@@ -1,0 +1,27 @@
+{
+  "run_id": "m4_laptop_docker_reuse20-1797221194946916000",
+  "tasks": 300,
+  "by_state": {
+    "SUCCEEDED": 300
+  },
+  "wall_s": 12.775775,
+  "trajectories_per_hour": 84534.98907111312,
+  "queue_wait_p50_s": 4.996135,
+  "queue_wait_p99_s": 10.99512,
+  "run_time_p50_s": 0.122561,
+  "run_time_p99_s": 2.06304651,
+  "task_latency_p50_s": 5.2514335,
+  "task_latency_p99_s": 11.57081144,
+  "sandbox_create_p50_s": 0.690419833,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "integrity": {
+    "Tasks": 300,
+    "Results": 300,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}

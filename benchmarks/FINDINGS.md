@@ -36,3 +36,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`2026-12-13T2131_m2_docker_backend_5ce13d0`](runs/2026-12-13T2131_m2_docker_backend_5ce13d0/).
 - **Results:** 300/300 tasks succeeded with 0 infra failures. Container creation p50 is 1.55 s against a task run time p50 of 0.12 s, so pool refill bounds throughput at about 13,000 trajectories per hour.
 - **Learned:** two pool-manager bugs, both fixed with tests. (1) Reconciliation listed containers before reading rows, so a sandbox turning warm in between looked "vanished" and its attempt was failed: 8 of 308 attempts in the first try. (2) Shutdown leaked containers that were still being created. Fresh-container-per-task is expensive on Docker; that is the cost Firecracker snapshots (M3) target.
+
+## 2026-12-13: in-run sandbox reuse removes the container-creation bottleneck (laptop, Docker)
+
+- **Question:** how much of the per-task cost is sandbox creation, and what does in-run reuse (PLAN.md section 2.5, arm 3) buy?
+- **Runs:** [`2026-12-13T2206_m4_laptop_docker_reuse0_89211ac`](runs/2026-12-13T2206_m4_laptop_docker_reuse0_89211ac/) (fresh sandbox per task) and [`2026-12-13T2206_m4_laptop_docker_reuse20_89211ac`](runs/2026-12-13T2206_m4_laptop_docker_reuse20_89211ac/) (one sandbox serves up to 20 tasks of the run).
+- **Results:** throughput went from about 10,600 to about 84,500 trajectories per hour (8.0×); queue wait p50 from 60 s to 5 s; task run time unchanged at 0.12 s; 0 observation mismatches in both. 24 containers served all 300 tasks.
+- **Learned:** with short tasks, creating sandboxes is the whole bottleneck (section 3.4's first hypothesis holds on Docker). Reuse fixes throughput at the cost of weaker isolation within a run, so it stays opt-in and per run. A warm pool sized to the claim rate, or Firecracker snapshot restore, are the ways to get there without reuse.
