@@ -19,6 +19,9 @@ type Config struct {
 	WorkerStale  time.Duration
 	AgentStale   time.Duration
 	ReapLimit    int
+	// ReserveWarm keeps this many warm sandboxes in every pool for
+	// interactive and RL work (see Decide).
+	ReserveWarm int
 }
 
 // Scheduler runs the leader loop.
@@ -112,6 +115,12 @@ func (s *Scheduler) lead(ctx context.Context, l *store.Leader, c Config) {
 		if err != nil {
 			s.Log.Warn("load state", "err", err)
 			continue
+		}
+		if c.ReserveWarm > 0 {
+			st.ReserveWarm = map[string]int{}
+			for p := range st.WarmByPool {
+				st.ReserveWarm[p] = c.ReserveWarm
+			}
 		}
 		ds := Decide(st, c.MaxDecisions)
 		if len(ds) > 0 {

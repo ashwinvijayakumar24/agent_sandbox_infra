@@ -76,3 +76,53 @@ func TestWorkerBalance(t *testing.T) {
 		t.Fatalf("worker split %v", per)
 	}
 }
+
+func TestPriorityTierBeatsFairShare(t *testing.T) {
+	// Tenant "batch" has weight 10 and no usage; tenant "rl" has weight 1
+	// and is already busy. Fair share alone would favor "batch"; the RL
+	// tier must still take every slot while it has candidates.
+	st := store.SchedState{
+		TenantWeight: map[string]float64{"batch": 10, "rl": 1},
+		TenantActive: map[string]int{"rl": 5},
+		WorkerFree:   map[string]int{"w": 4},
+		WarmByPool:   map[string]int{"p": 10},
+	}
+	for i := 0; i < 3; i++ {
+		st.Candidates = append(st.Candidates,
+			store.Candidate{TaskID: fmt.Sprintf("b%d", i), RunID: "rb", Tenant: "batch", Priority: PriorityBatch, Pool: "p"},
+			store.Candidate{TaskID: fmt.Sprintf("r%d", i), RunID: "rr", Tenant: "rl", Priority: PriorityRL, Pool: "p"})
+	}
+	ds := Decide(st, 0)
+	if len(ds) != 4 {
+		t.Fatalf("want 4 decisions, got %d", len(ds))
+	}
+	for i, d := range ds[:3] {
+		if d.RunID != "rr" {
+			t.Fatalf("decision %d went to %s before the RL tier was empty", i, d.RunID)
+		}
+	}
+	if ds[3].RunID != "rb" {
+		t.Fatalf("the last slot should fall through to batch, got %s", ds[3].RunID)
+	}
+}
+
+func TestReserveWarmHoldsBackBatch(t *testing.T) {
+	st := store.SchedState{
+		WorkerFree:  map[string]int{"w": 10},
+		WarmByPool:  map[string]int{"p": 5},
+		ReserveWarm: map[string]int{"p": 2},
+	}
+	for i := 0; i < 10; i++ {
+		st.Candidates = append(st.Candidates, store.Candidate{TaskID: fmt.Sprintf("b%d", i), RunID: "rb", Tenant: "t", Priority: PriorityBatch, Pool: "p"})
+	}
+	if ds := Decide(st, 0); len(ds) != 3 {
+		t.Fatalf("batch may use 5 warm minus 2 reserved = 3, got %d", len(ds))
+	}
+	st.Candidates = append([]store.Candidate{{TaskID: "i0", RunID: "ri", Tenant: "u", Priority: PriorityInteractive, Pool: "p"},
+		{TaskID: "i1", RunID: "ri", Tenant: "u", Priority: PriorityInteractive, Pool: "p"}}, st.Candidates...)
+	ds := Decide(st, 0)
+	// Interactive takes 2 (5 warm -> 3); batch may then take only 3-2 = 1.
+	if len(ds) != 3 || ds[0].RunID != "ri" || ds[1].RunID != "ri" || ds[2].RunID != "rb" {
+		t.Fatalf("interactive first, then batch only above the reserve: %+v", ds)
+	}
+}

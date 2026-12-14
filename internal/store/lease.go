@@ -73,6 +73,9 @@ type SchedState struct {
 	WorkerFree    map[string]int // live worker id -> free slots
 	WarmByPool    map[string]int
 	PendingByPool map[string]int
+	// ReserveWarm is set by the scheduler from its configuration: warm
+	// sandboxes per pool that only interactive and RL work may take.
+	ReserveWarm map[string]int
 }
 
 // LoadSchedState reads candidates (the oldest perTenant pending tasks of

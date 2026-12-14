@@ -9,12 +9,29 @@ import (
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/store"
 )
 
+// Priority tiers. A run spec's priority names map onto these values.
+const (
+	PriorityBatch       = 0
+	PriorityInteractive = 10
+	PriorityRL          = 20
+)
+
 // Decide picks assignments for one tick. It is a pure function of the
 // scheduling state so it can be tested without a database.
 //
-// Policy: repeatedly give the next slot to the tenant with the lowest
-// weighted usage, (active + assigned this tick) / weight, among tenants
-// that still have eligible candidates and are under their cap. Within a
+// Policy: priority is a strict tier across tenants (PriorityRL above
+// PriorityInteractive above PriorityBatch): the next slot always goes to a
+// candidate of the highest priority that has any eligible candidate. Within
+// that tier, it goes to the tenant with the lowest weighted usage,
+// (active + assigned this tick) / weight, among tenants under their cap.
+// A strict tier can starve lower tiers; that is intended for RL, whose
+// tasks are short and whose trainer stalls on every wait, and is bounded
+// in practice by run and tenant caps.
+//
+// ReserveWarm keeps that many warm sandboxes per pool out of reach of
+// tasks below PriorityInteractive, so a burst of higher-priority work (or
+// SandboxService claims, which bypass the scheduler) finds warm sandboxes
+// even while batch work saturates the cluster. Within a
 // tenant, candidates arrive ordered by priority then queue time. A
 // candidate is skipped if its run is at its concurrency cap or its pool has
 // no warm sandbox left this tick. Each decision goes to the worker with the
@@ -63,6 +80,7 @@ func Decide(st store.SchedState, maxDecisions int) []store.Decision {
 	for len(out) < total {
 		best := ""
 		bestUse := 0.0
+		bestPrio := 0
 		for _, t := range tenants {
 			// Advance past candidates that cannot run this tick.
 			for pos[t] < len(byTenant[t]) {
@@ -71,7 +89,7 @@ func Decide(st store.SchedState, maxDecisions int) []store.Decision {
 					pos[t]++
 					continue
 				}
-				if warm[c.Pool] <= 0 {
+				if warm[c.Pool] <= 0 || (c.Priority < PriorityInteractive && warm[c.Pool] <= st.ReserveWarm[c.Pool]) {
 					pos[t]++
 					continue
 				}
@@ -88,8 +106,9 @@ func Decide(st store.SchedState, maxDecisions int) []store.Decision {
 				w = 1
 			}
 			use := active[t] / w
-			if best == "" || use < bestUse {
-				best, bestUse = t, use
+			prio := byTenant[t][pos[t]].Priority
+			if best == "" || prio > bestPrio || (prio == bestPrio && use < bestUse) {
+				best, bestUse, bestPrio = t, use, prio
 			}
 		}
 		if best == "" {
