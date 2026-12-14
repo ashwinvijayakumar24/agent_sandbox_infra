@@ -1,0 +1,148 @@
+# agent_sandbox_infra
+
+A control plane and sandbox fleet for running AI agents' code at scale, written in Go. One system serves two kinds of user: **evaluations**, which run an agent over a benchmark and score it, and **RL training**, which needs thousands of short sandboxed executions per training step. Tasks are leased from Postgres and fenced so that every task commits exactly one result, even when workers, sandboxes, schedulers, the API, or whole nodes are killed.
+
+Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers` nodes (Intel Xeon Gold 6226, 8 cores per node, rootless Podman with no network inside sandboxes). Every number below links to a run folder in [`benchmarks/runs/`](benchmarks/runs/) with its Slurm job, git SHA, node hardware, configuration, raw data and notes. Failed and void runs are kept there too, and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md) is the dated log of what each run taught.
+
+**This is README v1, written at Checkpoint A** (the end of phase 1: the core system on PACE). Claims are listed as earned, not earned, or pending; a claim is earned only by a committed run.
+
+| | Claim | Result | Status |
+|---|---|---|---|
+| **A1** | Exactly one result per task under faults | **6,000 / 6,000** results, **0** duplicates, **227 / 227** retried tasks recovered, while workers, containers, the scheduler leader, the API and a whole node were killed | Earned |
+| **A2** | Fast leader failover | standby scheduler took over **0.78 s** after `kill -9` of the leader | Earned |
+| **A3** | Throughput, and CPU overcommit | **25.1k → 46.9k → 68.6k** trajectories/hour at 1×, 2×, 4× sandboxes per core on 24 cores; **0.96 → 0.35** vCPU-hours per 1,000 trajectories | Earned (replayed workload, see below) |
+| **A4** | Warm pool versus cold start | warm cuts queue wait p99 from **0.55 s to 0.05 s** at 8 tasks/s; cold start costs only ~5% of a median episode | Earned, but small: cold start is cheap here |
+| **A5** | In-run sandbox reuse | first run void: the image lacked `Reset`, so nothing was reused | **Pending** (rerun in flight) |
+| **A6** | Drop-in sandbox for the RL repo | RL repo's own sandbox test suite **30 passed, 4 skipped** against the remote sandbox; every reference solution passed under load | Earned for correctness |
+| **A7** | Remote sandbox as fast as local | **41 vs 57** executions/s on equal cores | **Not earned**: the gap is per-call overhead, analysed below |
+| **A8** | Firecracker microVM isolation on PACE | not run | **Blocked** on PACE's acceptable-use answer |
+
+---
+
+## Results
+
+> **Workload.** Unless stated otherwise, a task is one replayed RL trajectory: a real multi-turn coding episode recorded from Llama 3.2 3B in the RL repo, re-executed step by step in a fresh sandbox, with every sandbox command really run and its output compared with the recording. The model's thinking time is replayed as a sleep scaled to 0.2× of the recorded latency. So the sandbox work is real, and model wait is simulated at one fifth of its real length.
+
+### A1, A2: fault tolerance on preemptible nodes
+
+One 4-node session (a control node with Postgres, two schedulers and the API; three sandbox nodes) ran 6,000 tasks while a fault schedule ran alongside: `kill -9` of a random sandbox container every 20 s and of a random worker every 60 s, of the scheduler leader at 45 s, of `asi-api` at 75 s (while a client streamed results through it), and the loss of a whole sandbox node at 100 s.
+
+| Measure | Value |
+|---|---|
+| Results / tasks | 6,000 / 6,000 |
+| Duplicate results; late commits rejected | 0; 0 |
+| Tasks retried after an infrastructure failure | 227, all recovered |
+| Leader failover | 0.78 s |
+| Result stream through the killed API | 6,000 received, 0 gaps, 0 duplicates, 5 reconnects |
+
+One result per task comes from leases with fencing: each retry of a task is a new numbered attempt, a worker's commit names the attempt it was given, and the commit changes nothing unless that attempt is still the task's current one. So a worker that was presumed dead and comes back cannot overwrite the retry's result.
+
+*Artifacts: [`2026-12-13T2351_m4_pace_faults_0dd3cf7`](benchmarks/runs/2026-12-13T2351_m4_pace_faults_0dd3cf7/) · job 17125666. The first attempt stalled on two bugs (a fault loop re-firing every second, and a pool-manager panic), and is kept as [`…_m4_pace_faults_FAILED_af37c92`](benchmarks/runs/2026-12-13T2316_m4_pace_faults_FAILED_af37c92/).*
+
+### A3: throughput and CPU overcommit
+
+All 3,000 tasks submitted at once to 3 sandbox nodes (24 cores), with 1, 2 or 4 sandboxes per core.
+
+| Sandboxes per core | Trajectories/hour | Run time p50 / p99 | vCPU-h per 1k trajectories |
+|---|---|---|---|
+| 1× | 25,113 | 2.25 s / 5.22 s | 0.96 |
+| 2× | 46,916 | 2.37 s / 5.27 s | 0.51 |
+| 4× | 68,648 | 3.24 s / 7.03 s | 0.35 |
+
+An agent episode spends most of its time waiting for the model, and during that wait its sandbox's core is idle. So packing two sandboxes per core nearly doubles throughput at a 5% slower median; four per core gives 2.7× at a 44% slower median. **With real (5×) model latency the idle share is larger**, so these ratios understate the headroom rather than overstate it. vCPU-hours count sandbox-node cores only (24), not the control node.
+
+*Artifacts: [`…0027_ckA_arm5_oc1x_c9b29a4`](benchmarks/runs/2026-12-14T0027_ckA_arm5_oc1x_c9b29a4/), [`…0012_ckA_arm5_oc2x_7ff4045`](benchmarks/runs/2026-12-14T0012_ckA_arm5_oc2x_7ff4045/), [`…0010_ckA_arm5_oc4x_7ff4045`](benchmarks/runs/2026-12-14T0010_ckA_arm5_oc4x_7ff4045/).*
+
+### A4: warm pool versus cold start
+
+Open-loop arrivals at 8 tasks/s (below capacity), with either 16 warm sandboxes per node or none (the pool manager starts sandboxes only as tasks wait).
+
+| | Queue wait p50 / p99 | Task latency p50 / p99 |
+|---|---|---|
+| Cold | 0.15 s / 0.55 s | 2.47 s / 5.47 s |
+| Warm | 0.03 s / 0.05 s | 2.32 s / 5.27 s |
+
+The warm pool works, but cold start was already cheap: a rootless-Podman sandbox with no network starts in 0.10–0.13 s (p50). Giving each container a published port instead made creation 0.69 s, so the no-network design is what makes cold start affordable.
+
+*Artifacts: [`…0026_ckA_arm1_cold_c9b29a4`](benchmarks/runs/2026-12-14T0026_ckA_arm1_cold_c9b29a4/), [`…0026_ckA_arm2_warm_c9b29a4`](benchmarks/runs/2026-12-14T0026_ckA_arm2_warm_c9b29a4/).*
+
+### A5: in-run sandbox reuse — pending
+
+Reuse keeps one sandbox for up to 20 tasks of the same run, resetting it between tasks instead of destroying it. The first PACE measurement is **void**: the sandbox image had been built four minutes before `Reset` was added, so every reset failed and every task silently got a fresh sandbox. The results were still correct, which is exactly why the bug was easy to miss. The image now records its commit, and sessions refuse reuse runs on an image without one.
+
+*Artifacts: void run [`…0026_ckA_arm3_reuse_c9b29a4`](benchmarks/runs/2026-12-14T0026_ckA_arm3_reuse_c9b29a4/).*
+
+### A6, A7: the RL repo's sandbox, served remotely
+
+`clients/python` provides `RemoteSandbox`, which implements the RL repo's sandbox interface over this system's API. Unchanged RL code can use it.
+
+- **Correctness (earned).** The RL repo's own `tests/test_sandbox.py` passes against it on PACE: 30 passed, 4 skipped (two tests are specific to the local sandbox; two isolation properties rootless Podman on PACE cannot provide are skipped by the suite itself). Under the RL repo's sandbox benchmark, every reference solution passed at every concurrency level.
+- **Speed (not earned).** On 24 sandboxes against the RL repo's local sandbox on a 24-core node of the same CPU:
+
+| Concurrent clients | Remote (exec/s; p99) | Local (exec/s; p99) |
+|---|---|---|
+| 16 | 37.1; 0.59 s | 34.6; 0.51 s |
+| 64 | 41.6; 2.22 s | 54.4; 1.28 s |
+| 256 | 38.5; 10.3 s | 57.3; 4.5 s |
+
+Time inside the sandbox is the same on both sides (about 0.42 s). The difference is what surrounds it: a remote call holds its sandbox about 0.59 s in total, so 24 sandboxes top out near 24 / 0.59 ≈ 41 per second. Two fixes so far: a first-come, first-served claim queue (p99 at 256 clients from 12.4 s to 10.3 s), and reuse, which removes the destroy-and-recreate after every call and is being measured.
+
+*Artifacts: [`…0012_m6_remote_sandbox_pytest_55ca3ce`](benchmarks/runs/2026-12-14T0012_m6_remote_sandbox_pytest_55ca3ce/), [`…0020_m6_remote_sandbox_c9b29a4`](benchmarks/runs/2026-12-14T0020_m6_remote_sandbox_c9b29a4/), and the runs before the claim queue ([`…0013_…55ca3ce`](benchmarks/runs/2026-12-14T0013_m6_remote_sandbox_55ca3ce/), 4× overcommitted [`…0007_…7ff4045`](benchmarks/runs/2026-12-14T0007_m6_remote_sandbox_7ff4045/)).*
+
+### A8: Firecracker — blocked
+
+The Firecracker microVM backend's PACE runs wait for PACE's answer on whether running microVMs on `/dev/kvm` in batch jobs is acceptable use ([`docs/BLOCKERS.md`](docs/BLOCKERS.md), B1). Nothing is claimed for it.
+
+---
+
+## What went wrong, and is kept
+
+Each of these is recorded with its run folder in [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md):
+
+- **Sandboxes had internet access.** The RL suite's network test reached `example.com` through Docker's default bridge network. Containers now start with no network and sandboxd is reached through a forwarded Unix socket.
+- **Syncing binaries killed running jobs.** Replacing a binary on PACE's network file system while another node ran it crashed four sessions with SIGBUS. Jobs now run node-local copies, and uploads go to versioned directories behind an atomic symlink.
+- **A reuse feature that never ran** (A5), because the fallback kept results correct.
+- **Remote claims polled the database** with independent backoff, idling freed sandboxes and serving requests out of order (A7).
+
+---
+
+## Architecture
+
+```
+          asi-bench / asi-eval / RL trainer (RemoteSandbox)
+                        │  Connect RPC (HTTP/JSON or gRPC)
+                     asi-api ───────────────┐
+                        │                   │ sessions, RunOnce
+                    Postgres  ◄── asi-scheduler ×2 (leader via advisory lock, standby)
+        runs, tasks, leases, fencing, sandboxes, sessions
+                        │
+      ┌─────────────────┼─────────────────┐       one per sandbox node
+  asi-worker        asi-poolmgr        sandboxd (in each container or VM)
+  leases tasks,     keeps N warm       runs commands, files, resets;
+  runs agents,      sandboxes; cold    reports what isolation it
+  commits results   start on demand    actually enforces
+```
+
+- **Postgres is the source of truth.** Every state change is a transaction; the scheduler, workers and pool managers are stateless and can be killed at any time.
+- **Scheduling** is weighted fair share across tenants within strict priority tiers (RL above interactive above batch), with per-tenant caps.
+- **Backends:** plain processes (laptop), Docker and rootless Podman (PACE), Kubernetes with gVisor (via a `SandboxPool` controller), and Firecracker (blocked on PACE).
+- **Eval mode** (`asi-eval`) runs an agent over a benchmark with the RL repo's grader, ported to Go and checked against vectors generated by the RL repo's own code.
+
+---
+
+## Benchmark methodology
+
+Every run writes a folder `benchmarks/runs/<date>_<name>_<sha>/` with `config.json`, `env.json` (hardware, job, versions), `summary.json`, `raw/` and `NOTES.md`, and gets an append-only entry in `benchmarks/FINDINGS.md`. Integrity is checked after every run: one result per task, none duplicated, none rejected, none left unfinished. Failed and void runs are kept and labelled.
+
+## Setup
+
+```bash
+make build          # Go binaries into bin/
+make test           # needs ASI_TEST_DSN pointing at a Postgres for the store tests
+```
+
+PACE scripts are in [`scripts/pace/`](scripts/pace/); `session.sbatch` runs a multi-node session, and storage paths are read from `$ASI_PACE_STORAGE`. The Grafana dashboard and Prometheus config are in [`deploy/`](deploy/).
+
+## Testing
+
+`go test -race ./...` (with `ASI_TEST_DSN` set) and `golangci-lint run ./...` run in CI on every push. The Python client is tested against the RL repo's own sandbox test suite (`clients/python/tests/`).
