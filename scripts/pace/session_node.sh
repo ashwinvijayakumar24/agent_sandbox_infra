@@ -56,18 +56,20 @@ if [ "$NODE" = 0 ]; then
     # M6: the RL repo's sandbox tests and M5 benchmark through RemoteSandbox.
     PY=$STORE/envs/grpo/bin/python
     RL=$STORE/asi_rl_frozen
-    OUT=$STORE/asi_runs/bench_runs/$(date +%Y-%m-%dT%H%M)_m6_remote_sandbox_$(echo "$ASI_GIT_SHA" | cut -c1-7)
+    OUT=$STORE/asi_runs/bench_runs/$(date +%Y-%m-%dT%H%M)_m6_remote_sandbox${ASI_M6_PYTEST_ONLY:+_pytest}_$(echo "$ASI_GIT_SHA" | cut -c1-7)
     mkdir -p "$OUT/raw"
     { echo "{\"job\": \"$SLURM_JOB_ID\", \"sandbox_nodes\": $want, \"cores_per_node\": $SLURM_CPUS_ON_NODE,"
       echo " \"rl_commit\": \"$(git -C "$RL" rev-parse HEAD)\", \"asi_commit\": \"$ASI_GIT_SHA\", \"target_per_node\": ${ASI_TARGET:-32},"
       echo " \"cpu\": \"$(lscpu | sed -n 's/^Model name: *//p')\"}"; } > "$OUT/config.json"
-    export ASI_API_URL="http://$IP:18080" PYTHONPATH="$RL:$ASI/clients/python"
+    # pytest-asyncio lives in an overlay, not in the shared grpo env (the RL
+    # repo's suite needs it for its async tests).
+    export ASI_API_URL="http://$IP:18080" PYTHONPATH="$RL:$ASI/clients/python:$STORE/envs/asi_pytest_overlay"
     ( cd "$RL" && "$PY" -m pytest -q -rs "$ASI/clients/python/tests/test_rl_sandbox_suite.py" ) > "$OUT/raw/pytest_remote.txt" 2>&1
-    for rm in 0 20; do
+    for rm in $([ "${ASI_M6_PYTEST_ONLY:-0}" = 1 ] || echo 0 20); do
       ( cd "$RL" && ASI_REUSE_MAX=$rm "$PY" -m asi_sandbox.bench_m5 --levels 16 64 128 256 --timeout-frac 0.0 \
           --out "$OUT/raw/reuse$rm" ) > "$OUT/raw/bench_reuse$rm.log" 2>&1
     done
-    ( cd "$RL" && ASI_REUSE_MAX=20 "$PY" -m asi_sandbox.bench_m5 --levels 64 256 --timeout-frac 0.05 --stop-on fail \
+    [ "${ASI_M6_PYTEST_ONLY:-0}" = 1 ] || ( cd "$RL" && ASI_REUSE_MAX=20 "$PY" -m asi_sandbox.bench_m5 --levels 64 256 --timeout-frac 0.05 --stop-on fail \
         --out "$OUT/raw/reuse20_tf0.05_stopfail" ) > "$OUT/raw/bench_reuse20_tf005.log" 2>&1
     echo "m6 run folder: $OUT" > "$LOG/bench.out"
     sleep 1 & BENCH=$!
