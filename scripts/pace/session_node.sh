@@ -25,6 +25,14 @@ LOG=$J/node$NODE
 mkdir -p "$LOG"
 cd "$ASI"
 export ASI_GIT_SHA=$(awk '{print $1}' GIT_SHA 2>/dev/null)
+# Reuse needs sandboxd's Reset, which images built before commit 89211ac
+# lack; their resets all fail and every task silently gets a fresh sandbox
+# (this voided the first reuse arm on 2026-12-14). Images built since record
+# their commit, so refuse a reuse run on an image without one.
+if { [ "${ASI_REUSE_MAX:-0}" != 0 ] || [ "${ASI_MODE:-bench}" = m6 ]; } && [ ! -s "$STORE/asi_images/asi-sandbox-pace.commit" ]; then
+  echo "sandbox image predates sandboxd Reset; rebuild it with scripts/pace/build_image.sbatch" | tee "$LOG/IMAGE_TOO_OLD" >&2
+  exit 1
+fi
 pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait; }
 trap cleanup EXIT
@@ -123,6 +131,7 @@ if [ "$NODE" = 0 ]; then
 else
   . "$ASI/scripts/pace/podman_env.sh"
   podman load -q -i "$STORE/asi_images/asi-sandbox-pace.tar" > "$LOG/load.log" 2>&1
+  podman image inspect localhost/asi-sandbox:pace --format '{{index .Labels "asi.commit"}}' > "$LOG/image_commit.txt" 2>&1 || true
   for _ in $(seq 300); do [ -s "$J/dsn" ] && break; sleep 1; done
   export ASI_DSN=$(cat "$J/dsn")
   AG=ag-$SLURM_JOB_ID-$NODE

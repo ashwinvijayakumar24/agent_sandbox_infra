@@ -6,6 +6,10 @@
 # missing in its capabilities. Python 3.12 matches the RL repo's environment,
 # whose error messages and tracebacks the replayed traces contain.
 FROM docker.io/library/python:3.12-slim
+# The commit whose sandboxd this image carries; sessions record it, and
+# refuse reuse arms on an image that predates sandboxd's Reset.
+ARG ASI_COMMIT=unknown
+LABEL asi.commit=$ASI_COMMIT
 RUN pip install --no-cache-dir pytest==8.3.3 && mkdir -p /work
 COPY bin/linux_amd64/sandboxd /usr/local/bin/sandboxd
 EXPOSE 7000

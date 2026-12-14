@@ -1,0 +1,39 @@
+{
+  "run_id": "ckA_arm1_cold-1797225616277655229",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 2999
+  },
+  "wall_s": 383.368945,
+  "trajectories_per_hour": 28171.295930086355,
+  "queue_wait_p50_s": 0.1512775,
+  "queue_wait_p99_s": 0.5549478899999997,
+  "run_time_p50_s": 2.243616,
+  "run_time_p99_s": 5.219832369999998,
+  "task_latency_p50_s": 2.4666465000000004,
+  "task_latency_p99_s": 5.471493289999988,
+  "sandbox_create_p50_s": 0.1036556725,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 5,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 3000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}

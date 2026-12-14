@@ -17,9 +17,14 @@ ASI=$STORE/asi
 cd "$ASI"
 . scripts/pace/podman_env.sh
 mkdir -p "$STORE/asi_images"
-podman build -t localhost/asi-sandbox:pace -f images/sandbox/Containerfile.pace .
-rm -f "$STORE/asi_images/asi-sandbox-pace.tar"
-podman save -o "$STORE/asi_images/asi-sandbox-pace.tar" localhost/asi-sandbox:pace
+COMMIT=$(cut -d' ' -f1 GIT_SHA)
+podman build --build-arg ASI_COMMIT="$COMMIT" -t localhost/asi-sandbox:pace -f images/sandbox/Containerfile.pace .
+# Write to a temporary name and rename: a session on another node may be
+# reading the old tar (`podman load`), and rename leaves its open file intact.
+TMP="$STORE/asi_images/.asi-sandbox-pace.tar.$SLURM_JOB_ID"
+podman save -o "$TMP" localhost/asi-sandbox:pace
+mv -f "$TMP" "$STORE/asi_images/asi-sandbox-pace.tar"
+echo "$COMMIT" > "$STORE/asi_images/asi-sandbox-pace.commit"
 ls -la "$STORE/asi_images/"
 IP=$(hostname -I | awk '{print $1}')
 podman run -d --name asi-smoke -p "$IP::7000" localhost/asi-sandbox:pace --id smoke

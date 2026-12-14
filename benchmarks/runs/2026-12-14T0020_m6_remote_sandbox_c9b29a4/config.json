@@ -1,0 +1,3 @@
+{"job": "17126869", "sandbox_nodes": 3, "cores_per_node": 8,
+ "rl_commit": "969c73ca401221d4d2c36ec5eb8d09ac19400f86", "asi_commit": "c9b29a47099958b19f10468a069fd994f5040f0f", "target_per_node": 8,
+ "cpu": "Intel(R) Xeon(R) Gold 6226 CPU @ 2.70GHz"}
