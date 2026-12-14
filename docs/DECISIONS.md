@@ -35,3 +35,11 @@ The Kubernetes backend's `Create` does not start a pod. It takes a ready pod tha
 **What stays in Postgres.** The claim is not a Kubernetes object. Upstream Agent Sandbox records each claim as a `SandboxClaim` in etcd; here the sandbox row, its state, and the attempt using it live in Postgres (D2), and Kubernetes only sees the label. The pool manager and the scheduler are therefore identical on every backend.
 
 **The cost** is two buffers instead of one: the pool manager's `--target` (sandboxes already claimed and published to Postgres as warm) and the pool's `replicas` (unclaimed pods). Total pods are about `target × managers + replicas + in-use`. On a small cluster, keep `replicas` near the expected claim burst, not larger.
+
+## D7. Firecracker on PACE before PACE answered the acceptable-use question (2026-12-14)
+
+D4 held Firecracker back until PACE support said microVMs inside `embers` jobs are acceptable use. On 2026-12-14 the owner chose to go ahead without waiting; the email in `docs/pace_support_email.md` was not sent at that point.
+
+**What this means in practice.** The facts that made it seem low-risk: `/dev/kvm` is readable and writable by every user on the CPU nodes, Firecracker runs as the user with no root, setuid binary or node change, and each VM stays inside the job's CPUs and memory (the pool manager refuses VMs past the job's memory minus 4 GiB). What was not known: whether PACE intends `/dev/kvm` to be used this way. So the footprint stays small (a few nodes, sessions of under an hour), every VM has no network device, and everything lives under `/tmp` of the job and is removed when it ends.
+
+**If PACE later says no,** stop the Firecracker sessions; rootless Podman (D4) remains the PACE backend, and every Firecracker result stays recorded with this decision next to it.

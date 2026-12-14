@@ -1,0 +1,2 @@
+boot_to_ready_s 0.682829
+conformance rc=0
