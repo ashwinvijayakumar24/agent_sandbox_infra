@@ -7,6 +7,7 @@ package replay
 
 import (
 	"context"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"sync"
@@ -24,9 +25,33 @@ type Options struct {
 	// Python replaces a recorded interpreter path in cmd[0] (the RL repo
 	// records the host's sys.executable). Empty leaves commands unchanged.
 	Python string
+	// Recheck is how many extra times a mismatching step is rerun to test
+	// whether its output is deterministic. Steps whose reruns disagree with
+	// each other are reported as nondeterministic, not as mismatches.
+	// Zero disables the check.
+	Recheck int
 }
 
 var pythonPath = regexp.MustCompile(`^python(3(\.\d+)?)?$`)
+
+// ResolvePython returns the absolute, symlink-free path of an interpreter,
+// or the input unchanged if it cannot be resolved. The RL repo's
+// LocalSandbox runs os.path.realpath(sys.executable), and the interpreter's
+// own path shows up in tracebacks, so a faithful local replay does the same.
+func ResolvePython(p string) string {
+	lp, err := exec.LookPath(p)
+	if err != nil {
+		return p
+	}
+	rp, err := filepath.EvalSymlinks(lp)
+	if err != nil {
+		return p
+	}
+	if abs, err := filepath.Abs(rp); err == nil {
+		return abs
+	}
+	return rp
+}
 
 // RewriteCmd returns the command with a recorded interpreter path replaced.
 func RewriteCmd(cmd []string, python string) []string {
@@ -48,6 +73,11 @@ type StepResult struct {
 	// killed process's partial output is not expected to be deterministic.
 	Compared bool
 	Match    bool
+	// Nondeterministic is set when a mismatching step's reruns produced
+	// different output from each other: the program itself is not
+	// deterministic (for example, it prints a set under hash randomization).
+	Nondeterministic bool
+	Rechecks         int
 }
 
 // EpisodeResult is the outcome of one replayed episode.
@@ -94,6 +124,14 @@ func Episode(ctx context.Context, r sandbox.Runner, ep trace.Episode, opt Option
 					sr.Got = trace.Observe(out)
 					sr.Compared = !st.Obs.TimedOut && !out.TimedOut
 					sr.Match = sr.Compared && st.Obs.Matches(sr.Got)
+					if sr.Compared && !sr.Match {
+						sr.Nondeterministic, sr.Rechecks = recheck(ctx, r, req, sr.Got, opt.Recheck)
+					}
+				}
+				// Keep output text only where it helps debugging.
+				sr.Recorded = sr.Recorded.WithoutText()
+				if sr.Match || sr.Err != "" {
+					sr.Got = sr.Got.WithoutText()
 				}
 				res.Steps[i] = sr
 			}(i)
@@ -104,6 +142,24 @@ func Episode(ctx context.Context, r sandbox.Runner, ep trace.Episode, opt Option
 	res.End = time.Now()
 	return res
 }
+
+// recheck reruns a step up to n times and reports whether any rerun's
+// stdout differs from the first replay's.
+func recheck(ctx context.Context, r sandbox.Runner, req sandbox.RunRequest, first trace.Observation, n int) (bool, int) {
+	for k := 1; k <= n; k++ {
+		out, err := r.Run(ctx, req)
+		if err != nil || out.TimedOut {
+			return false, k
+		}
+		got := trace.Observe(out)
+		if got.StdoutSHA != first.StdoutSHA || !intEq(got.ExitCode, first.ExitCode) {
+			return true, k
+		}
+	}
+	return false, n
+}
+
+func intEq(a, b *int) bool { return (a == nil && b == nil) || (a != nil && b != nil && *a == *b) }
 
 // All replays episodes with at most concurrency in flight and calls onDone
 // (if non-nil) as each finishes.

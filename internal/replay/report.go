@@ -10,19 +10,23 @@ import (
 // Report summarizes a replay. Every field is defined in PLAN.md section 3.2
 // or below.
 type Report struct {
-	Episodes      int     `json:"episodes"`
-	Steps         int     `json:"steps"`
-	Errors        int     `json:"errors"`
-	Compared      int     `json:"compared_steps"`
-	Mismatches    int     `json:"mismatches"`
-	MismatchRate  float64 `json:"mismatch_rate"`
-	TimedOutSteps int     `json:"timed_out_steps"`
-	WallS         float64 `json:"wall_s"`
-	TrajPerHour   float64 `json:"trajectories_per_hour"`
-	EpisodeP50S   float64 `json:"episode_latency_p50_s"`
-	EpisodeP99S   float64 `json:"episode_latency_p99_s"`
-	ExecP50S      float64 `json:"exec_wall_p50_s"`
-	ExecP99S      float64 `json:"exec_wall_p99_s"`
+	Episodes   int `json:"episodes"`
+	Steps      int `json:"steps"`
+	Errors     int `json:"errors"`
+	Compared   int `json:"compared_steps"`
+	Mismatches int `json:"mismatches"`
+	// Nondeterministic counts compared steps that differed from the
+	// recording but also differed between their own reruns; they are not
+	// in Mismatches. See Options.Recheck.
+	Nondeterministic int     `json:"nondeterministic_steps"`
+	MismatchRate     float64 `json:"mismatch_rate"`
+	TimedOutSteps    int     `json:"timed_out_steps"`
+	WallS            float64 `json:"wall_s"`
+	TrajPerHour      float64 `json:"trajectories_per_hour"`
+	EpisodeP50S      float64 `json:"episode_latency_p50_s"`
+	EpisodeP99S      float64 `json:"episode_latency_p99_s"`
+	ExecP50S         float64 `json:"exec_wall_p50_s"`
+	ExecP99S         float64 `json:"exec_wall_p99_s"`
 	// ExecSlowdownP50 is the median of replayed exec wall time divided by
 	// recorded exec wall time, for compared steps.
 	ExecSlowdownP50 float64            `json:"exec_slowdown_p50"`
@@ -67,7 +71,9 @@ func Summarize(res []EpisodeResult, wall time.Duration) Report {
 				if s.Recorded.WallS > 0 {
 					slow = append(slow, s.Got.WallS/s.Recorded.WallS)
 				}
-				if !s.Match {
+				if !s.Match && s.Nondeterministic {
+					rep.Nondeterministic++
+				} else if !s.Match {
 					rep.Mismatches++
 					if len(rep.MismatchSamples) < 20 {
 						rep.MismatchSamples = append(rep.MismatchSamples, MismatchSample{

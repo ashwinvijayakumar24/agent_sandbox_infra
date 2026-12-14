@@ -22,7 +22,15 @@ import (
 )
 
 // Version is bumped whenever the format or hashing rules change.
-const Version = 1
+//
+//   - 1: hashes only; per-run working directories normalized.
+//   - 2: Python installation paths normalized too, and the normalized
+//     stdout text (capped) stored next to its hash, so a later replay can
+//     re-normalize both sides and show a real diff.
+const Version = 2
+
+// MaxStoredOutput caps the stdout text kept in an Observation.
+const MaxStoredOutput = 64 << 10
 
 // Episode is one recorded agent trajectory.
 type Episode struct {
@@ -59,14 +67,26 @@ type Observation struct {
 	StdoutLen int     `json:"stdout_len"`
 	StderrLen int     `json:"stderr_len"`
 	WallS     float64 `json:"wall_s"`
+	// Stdout is the normalized stdout text (version 2, capped at
+	// MaxStoredOutput). StdoutTruncated is set when it was cut.
+	Stdout          *string `json:"stdout,omitempty"`
+	StdoutTruncated bool    `json:"stdout_truncated,omitempty"`
 }
 
 // tmpPath matches per-run working directories on Linux and macOS, which
 // differ between recording and replay and must not cause mismatches.
 var tmpPath = regexp.MustCompile(`(?:/private)?(?:/var/folders/[^\s'"]+?/T|/tmp)/[A-Za-z0-9_.\-]+`)
 
+// pyLib matches a Python installation's library directory, which appears in
+// tracebacks and differs between hosts, containers and symlinked paths to
+// the same environment (the RL repo runs the realpath of sys.executable).
+var pyLib = regexp.MustCompile(`[^\s'"\\]*/lib/python3\.\d+/`)
+
 // Normalize removes run-specific noise from output before hashing.
-func Normalize(s string) string { return tmpPath.ReplaceAllString(s, "<WORKDIR>") }
+func Normalize(s string) string {
+	s = pyLib.ReplaceAllString(s, "<PYLIB>/")
+	return tmpPath.ReplaceAllString(s, "<WORKDIR>")
+}
 
 // Hash returns the hex SHA-256 of the normalized text.
 func Hash(s string) string {
@@ -76,11 +96,23 @@ func Hash(s string) string {
 
 // Observe reduces a result to an Observation.
 func Observe(r sandbox.RunResult) Observation {
-	return Observation{
+	o := Observation{
 		ExitCode: r.ExitCode, TimedOut: r.TimedOut,
 		StdoutSHA: Hash(r.Stdout), StderrSHA: Hash(r.Stderr),
 		StdoutLen: len(r.Stdout), StderrLen: len(r.Stderr), WallS: r.WallS,
 	}
+	n := Normalize(r.Stdout)
+	if len(n) > MaxStoredOutput {
+		n, o.StdoutTruncated = n[:MaxStoredOutput], true
+	}
+	o.Stdout = &n
+	return o
+}
+
+// WithoutText returns the observation without its stored text.
+func (o Observation) WithoutText() Observation {
+	o.Stdout, o.StdoutTruncated = nil, false
+	return o
 }
 
 // Matches reports whether a replayed observation equals the recorded one.
@@ -93,6 +125,11 @@ func (o Observation) Matches(other Observation) bool {
 	}
 	if o.ExitCode != nil && *o.ExitCode != *other.ExitCode {
 		return false
+	}
+	// When both sides carry full text, re-normalize under the current rules,
+	// so traces recorded before a normalization rule existed still compare.
+	if o.Stdout != nil && other.Stdout != nil && !o.StdoutTruncated && !other.StdoutTruncated {
+		return Normalize(*o.Stdout) == Normalize(*other.Stdout)
 	}
 	return o.StdoutSHA == other.StdoutSHA
 }

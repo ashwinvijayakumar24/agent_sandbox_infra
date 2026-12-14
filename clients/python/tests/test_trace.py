@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from asi_sandbox import RecordingSandbox, sha
+from asi_sandbox.trace import TRACE_VERSION
 
 VECTORS = Path(__file__).resolve().parents[3] / "testdata" / "hash_vectors.json"
 
@@ -57,4 +58,4 @@ def test_groups_and_latency():
     assert ep["steps"][1]["model_latency_s"] == 3.0
     assert ep["steps"][2]["model_latency_s"] == 0.0
     assert ep["steps"][0]["run"]["limits"] == {"wall_s": 1.0}
-    assert ep["v"] == 1 and "_start" not in ep["steps"][0]
+    assert ep["v"] == TRACE_VERSION and "_start" not in ep["steps"][0]

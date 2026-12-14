@@ -656,7 +656,7 @@ Each run gets its own folder:
 
 ```
 benchmarks/runs/2027-01-08_pace_arm2_warm_a1b2c3d/
-  config.yaml       # the exact workload, arm, and settings
+  config.json       # the exact workload, arm, and settings
   env.json          # git SHA, Slurm job ID, node names, CPU model, core counts, memory, Go version
   raw/              # per-attempt timings (JSONL, compressed), Prometheus snapshots, logs
   summary.json      # the computed metrics from section 3.2
@@ -760,6 +760,15 @@ While waiting on PACE jobs, the Go module layout, CI, and the replay agent get b
 - The run ends with exactly 1,000 results, 0 duplicates, and every task in a terminal state.
 - The test also runs in CI at a smaller size of 200 tasks.
 - `/metrics` on each component exposes task counts by state, lease expiries, rejected late commits, and claim latency.
+
+#### M2.5. Multi-node sessions on PACE with rootless Podman (about 1 day; added during the build)
+
+M3 waits on PACE's answer about microVMs (blocker B1), but the control plane does not need to. This step runs the M2 control plane across several `embers` nodes with the Podman backend, so the Slurm session script, cross-node networking and the scale benchmark harness are proven before Firecracker arrives. Decision D4 in `docs/DECISIONS.md` explains the choice.
+
+- Postgres runs from a conda environment on node 0, because rootless Podman on PACE maps a single UID, which the `postgres` image cannot use.
+- The sandbox image is built on PACE with every file owned by root, for the same reason. Rootless Podman there cannot set cgroup limits, so containers rely on `sandboxd`'s rlimits and report the missing protections in `capabilities`.
+
+**Done when:** a Slurm session with one control-plane node and at least two sandbox nodes completes a replay run of the real RL traces with exactly one result per task, and its run folder and FINDINGS entry are committed.
 
 #### M3. The Firecracker backend on PACE, with its security pass (2–4 days)
 

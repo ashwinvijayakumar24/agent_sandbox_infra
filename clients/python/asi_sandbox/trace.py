@@ -7,14 +7,21 @@ import re
 from dataclasses import asdict, is_dataclass
 from typing import Any
 
-TRACE_VERSION = 1
+# 1: hashes only. 2: Python install paths normalized, and the normalized stdout
+# text (capped) stored next to its hash. Keep in step with Go's trace.Version.
+TRACE_VERSION = 2
+MAX_STORED_OUTPUT = 64 << 10
 
 # Per-run working directories on Linux and macOS differ between recording and
 # replay and must not cause mismatches.
 _TMP_PATH = re.compile(r"(?:/private)?(?:/var/folders/[^\s'\"]+?/T|/tmp)/[A-Za-z0-9_.\-]+")
+# A Python installation's library directory shows up in tracebacks and differs
+# between hosts, containers and symlinked paths to the same environment.
+_PY_LIB = re.compile(r"[^\s'\"\\]*/lib/python3\.\d+/")
 
 
 def normalize(s: str) -> str:
+    s = _PY_LIB.sub("<PYLIB>/", s)
     return _TMP_PATH.sub("<WORKDIR>", s)
 
 
@@ -33,7 +40,17 @@ def observe(res: Any) -> dict:
         "stdout_len": len(out.encode("utf-8", "surrogatepass")),
         "stderr_len": len(err.encode("utf-8", "surrogatepass")),
         "wall_s": float(res.wall_s),
+        **_stored_text(out),
     }
+
+
+def _stored_text(out: str) -> dict:
+    n = normalize(out)
+    b = n.encode("utf-8", "surrogatepass")
+    if len(b) <= MAX_STORED_OUTPUT:
+        return {"stdout": n}
+    # Cut on a byte boundary the same way Go does, then drop a split character.
+    return {"stdout": b[:MAX_STORED_OUTPUT].decode("utf-8", "ignore"), "stdout_truncated": True}
 
 
 def limits_dict(limits: Any) -> dict:

@@ -95,6 +95,17 @@ func CaptureEnv() Env {
 	if e.GitSHA == "" {
 		e.GitSHA = os.Getenv("ASI_GIT_SHA")
 	}
+	if e.GitSHA == "" {
+		// scripts/pace/sync.sh writes the synced commit here, since the
+		// copy on PACE has no .git directory.
+		if b, err := os.ReadFile("GIT_SHA"); err == nil {
+			f := strings.Fields(string(b))
+			if len(f) > 0 {
+				e.GitSHA = f[0]
+				e.GitDirty = len(f) > 1 && f[1] == "dirty"
+			}
+		}
+	}
 	return e
 }
 

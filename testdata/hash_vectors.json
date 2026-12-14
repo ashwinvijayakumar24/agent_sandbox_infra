@@ -20,11 +20,27 @@
   "sha": "49486663304e480a0427b98f9852ca68450f3950e34f9fd315fb47a3cc2bb22a"
  },
  {
-  "text": "unicode: héllo ✓\n",
+  "text": "unicode: h\u00e9llo \u2713\n",
   "sha": "d144c7ad50cc987cec123bd514270dc0e141b2c81a3121f3838d02c02a13871b"
  },
  {
   "text": "/tmp/a and /tmp/b",
   "sha": "883926ddd2ef2b5fe4323e4046d5e70be90f0517ff8b547b4dd47055b4e059f8"
+ },
+ {
+  "text": "File \"/storage/project/x/envs/grpo/lib/python3.12/re/__init__.py\", line 186, in sub",
+  "sha": "a0da9330c1f048b5c2b1c4738c72b182742c7b55e4a983f15b4c7f6e6d569172"
+ },
+ {
+  "text": "File \\\"/usr/local/lib/python3.11/site-packages/pytest/__init__.py\\\", line 1",
+  "sha": "9f53d351ec63c1fc16da4f2c5722b34b9a0959dba42845d3746b664bca1465ae"
+ },
+ {
+  "text": "File \"/opt/homebrew/Cellar/python@3.13/3.13.1/Frameworks/Python.framework/Versions/3.13/lib/python3.13/json/decoder.py\"",
+  "sha": "d0bbec2a2fc1e5b23d960ccb724fc1a0d0dc87eb9d9abb76405c4e69b0fdccdb"
+ },
+ {
+  "text": "see /tmp/pts-sbx-abc/solution.py and /home/u/venv/lib/python3.12/x.py",
+  "sha": "e43e9bb915650f53dc3318fa9e459ae98876ce4cf6a2314c0ab5716634b1d0fb"
  }
 ]

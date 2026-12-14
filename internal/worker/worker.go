@@ -228,6 +228,7 @@ type ReplaySpec struct {
 	Episode      trace.Episode `json:"episode"`
 	LatencyScale float64       `json:"latency_scale"`
 	Python       string        `json:"python,omitempty"`
+	Recheck      int           `json:"recheck,omitempty"`
 }
 
 // ReplayAgent replays a recorded episode. The task passes if every compared
@@ -240,18 +241,21 @@ func (ReplayAgent) Run(ctx context.Context, raw json.RawMessage, sb sandbox.Runn
 	if err := json.Unmarshal(raw, &sp); err != nil {
 		return Outcome{}, err
 	}
-	res := replay.Episode(ctx, timed{sb}, sp.Episode, replay.Options{LatencyScale: sp.LatencyScale, Python: sp.Python})
+	res := replay.Episode(ctx, timed{sb}, sp.Episode, replay.Options{LatencyScale: sp.LatencyScale, Python: sp.Python, Recheck: sp.Recheck})
 	if ctx.Err() != nil {
 		return Outcome{}, ctx.Err()
 	}
-	mism, compared := 0, 0
+	mism, compared, nondet := 0, 0, 0
 	for _, s := range res.Steps {
 		if s.Err != "" {
 			return Outcome{}, fmt.Errorf("sandbox call failed: %s", s.Err)
 		}
 		if s.Compared {
 			compared++
-			if !s.Match {
+			switch {
+			case !s.Match && s.Nondeterministic:
+				nondet++
+			case !s.Match:
 				mism++
 			}
 		}
@@ -262,7 +266,7 @@ func (ReplayAgent) Run(ctx context.Context, raw json.RawMessage, sb sandbox.Runn
 	}
 	return Outcome{
 		Passed: mism == 0, Score: &score,
-		Output: map[string]any{"steps": len(res.Steps), "compared": compared, "mismatches": mism, "class": sp.Episode.Class},
+		Output: map[string]any{"steps": len(res.Steps), "compared": compared, "mismatches": mism, "nondeterministic": nondet, "class": sp.Episode.Class},
 		Spans:  map[string]float64{"model_s": res.ModelS, "sandbox_s": res.SandboxS},
 	}, nil
 }

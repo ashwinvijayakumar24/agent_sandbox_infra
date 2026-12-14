@@ -30,6 +30,8 @@ type config struct {
 	Concurrency  int     `json:"concurrency"`
 	LatencyScale float64 `json:"latency_scale"`
 	Python       string  `json:"python"`
+	PythonUsed   string  `json:"python_used"`
+	Recheck      int     `json:"recheck"`
 	Name         string  `json:"name"`
 }
 
@@ -41,6 +43,8 @@ func main() {
 	flag.IntVar(&c.Concurrency, "concurrency", 8, "episodes in flight")
 	flag.Float64Var(&c.LatencyScale, "latency-scale", 0, "model latency multiplier")
 	flag.StringVar(&c.Python, "python", "python3", "interpreter that replaces recorded python paths")
+	flag.IntVar(&c.Recheck, "recheck", 4, "reruns of a mismatching step to detect nondeterministic programs (0 = off)")
+	resolve := flag.Bool("resolve-python", true, "resolve symlinks in --python, as the RL repo's LocalSandbox does with sys.executable (local executors only)")
 	flag.StringVar(&c.Name, "name", "replay", "run name used in the folder name")
 	runs := flag.String("runs", "benchmarks/runs", "where run folders go ('' = do not record)")
 	flag.Parse()
@@ -96,7 +100,11 @@ func main() {
 	}
 	done := 0
 	start := time.Now()
-	res := replay.All(ctx, r, eps, c.Concurrency, replay.Options{LatencyScale: c.LatencyScale, Python: c.Python}, func(er replay.EpisodeResult) {
+	c.PythonUsed = c.Python
+	if *resolve {
+		c.PythonUsed = replay.ResolvePython(c.Python)
+	}
+	res := replay.All(ctx, r, eps, c.Concurrency, replay.Options{LatencyScale: c.LatencyScale, Python: c.PythonUsed, Recheck: c.Recheck}, func(er replay.EpisodeResult) {
 		done++
 		if raw != nil {
 			_ = raw.Encode(er)
