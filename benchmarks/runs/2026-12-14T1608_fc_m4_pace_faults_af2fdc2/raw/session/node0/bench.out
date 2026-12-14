@@ -1,0 +1,43 @@
+{
+  "run_id": "fc_m4_pace_faults-1797282099199710509",
+  "tasks": 6000,
+  "by_state": {
+    "FAILED": 3,
+    "SUCCEEDED": 5997
+  },
+  "wall_s": 401.490196,
+  "trajectories_per_hour": 53799.57023907004,
+  "queue_wait_p50_s": 178.85474,
+  "queue_wait_p99_s": 373.0018944,
+  "run_time_p50_s": 2.225269,
+  "run_time_p99_s": 5.134704720000006,
+  "task_latency_p50_s": 188.478943,
+  "task_latency_p99_s": 390.97160557,
+  "sandbox_create_p50_s": 0.741974469,
+  "retried_tasks": 222,
+  "recovered_tasks": 222,
+  "observation_mismatches": 3,
+  "nondeterministic_steps": 8,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 6000,
+    "Results": 6000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 6000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 5,
+    "complete": true
+  }
+}
+run folder: /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/bench_runs/2026-12-14T1608_fc_m4_pace_faults_af2fdc2
+bench_exit=0

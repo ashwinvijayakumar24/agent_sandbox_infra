@@ -1,0 +1,3 @@
+{"time":"2026-12-14T16:02:40.523135313-05:00","level":"WARN","msg":"create sandbox","component":"poolmgr","agent":"ag-17160757-3","id":"sb-c80e753dbf52902f","err":"firecracker: memory budget: 41 VMs x 512 MiB would exceed 20480 MiB"}
+{"time":"2026-12-14T16:02:40.52326691-05:00","level":"WARN","msg":"create sandbox","component":"poolmgr","agent":"ag-17160757-3","id":"sb-761878703b3de27a","err":"firecracker: memory budget: 41 VMs x 512 MiB would exceed 20480 MiB"}
+{"time":"2026-12-14T16:02:40.72335966-05:00","level":"WARN","msg":"create sandbox","component":"poolmgr","agent":"ag-17160757-3","id":"sb-11fb6525c53831b9","err":"firecracker: memory budget: 41 VMs x 512 MiB would exceed 20480 MiB"}

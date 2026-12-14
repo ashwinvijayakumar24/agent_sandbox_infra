@@ -241,3 +241,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Fix (`af2fdc2`):** when a VM's process exits, the backend drops it, closes its forwarder and removes its directory; the budget counts only running VMs. Destroy's pid-file fallback now checks that the pid is still the VM's Firecracker before killing it.
 - **Status:** both runs kept and not counted for throughput; their integrity results (every task committed once) stand. Recounting on `af2fdc2`.
 - **Also:** session folders had been committing `raw/session/dsn`, which holds the job's throwaway Postgres password (the database is deleted with the job). It is now ignored, and the 9 committed copies are untracked; they remain in git history.
+
+## 2026-12-14: Firecracker under PACE faults matches Podman (after the budget-leak fix)
+
+- **Runs:** [`…1600_fc_m4_pace_faults_af2fdc2`](runs/2026-12-14T1600_fc_m4_pace_faults_af2fdc2/), [`…1608_fc_m4_pace_faults_af2fdc2`](runs/2026-12-14T1608_fc_m4_pace_faults_af2fdc2/).
+- **Result:** 54,269 and 53,800 trajectories per hour against 54,204 for Podman under the same faults; 230 and 222 retries, all recovered; every task committed once; all 20 VM kills per run landed.
+- **Budget refusals:** about 235 per run, all at the 40-VM ceiling and in the seconds after a worker kill (a dead worker's VMs stay claimed until their leases expire). The cap works as intended and cost no measurable throughput.
+- **Meaning:** recovery is a control-plane property and carries over to a new backend unchanged. Two runs.
