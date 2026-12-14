@@ -19,3 +19,12 @@ sandboxd-linux:
 	for a in amd64 arm64; do CGO_ENABLED=0 GOOS=linux GOARCH=$$a go build -trimpath -ldflags="-s -w" -o bin/linux_$$a/sandboxd ./cmd/sandboxd; done
 image: sandboxd-linux
 	docker build -t asi-sandbox:dev -f images/sandbox/Dockerfile .
+
+.PHONY: generate envtest
+# Deepcopy functions and the SandboxPool CRD from api/k8s (controller-gen via go run).
+generate:
+	go run sigs.k8s.io/controller-tools/cmd/controller-gen@v0.20.0 object paths=./api/k8s/... crd output:crd:artifacts:config=deploy/k8s/crd
+# Downloads kube-apiserver and etcd for the envtest controller tests and prints
+# the directory; run tests with KUBEBUILDER_ASSETS=$$(make -s envtest).
+envtest:
+	@go run sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.25 use -p path --bin-dir $(HOME)/.local/share/asi-envtest
