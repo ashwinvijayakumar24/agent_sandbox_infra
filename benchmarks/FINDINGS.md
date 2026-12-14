@@ -213,3 +213,9 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Runs:** [`…1026_ckA_arm5_oc1x_lat0_d818815`](runs/2026-12-14T1026_ckA_arm5_oc1x_lat0_d818815/), [`…1026_ckA_arm5_oc2x_lat0_d818815`](runs/2026-12-14T1026_ckA_arm5_oc2x_lat0_d818815/), [`…1029_ckA_arm5_oc1x_lat0_reuse_d818815`](runs/2026-12-14T1029_ckA_arm5_oc1x_lat0_reuse_d818815/): the Checkpoint A overcommit arms repeated at latency scale 0 on 16 PACE sandbox cores.
 - **Results:** 1× 74,994 trajectories/hour (run time p50 0.66 s); 2× 75,459 (p50 1.37 s); 1× with reuse 98,484 (p50 0.47 s, 2,857 full resets). All 3,000 tasks succeeded in each arm.
 - **Meaning:** PLAN 3.4 prediction 5 holds in both halves: overcommit is nearly free with model wait and worthless without it. Container creation, which barely mattered at latency scale 0.2 (+3% from reuse), takes a real share of CPU when sandboxes never idle (+31%). One run per arm.
+
+## 2026-12-14: Reset did not kill stray processes on Kubernetes (fixed)
+
+- **Found by:** reading the code while writing `docs/DESIGN.md`. Sandbox pods share a process namespace (so the pause container reaps zombies), which means `sandboxd` is not PID 1, and `Reset` only killed strays as PID 1. With in-run reuse on Kubernetes, a process escaped from one task could survive into the next task of the same run. No benchmark had used reuse on Kubernetes, so no recorded result is affected.
+- **Fix:** `43638da` adds `sandboxd --pod-pid-namespace`, set only by the pod spec; `Reset` then kills everything except itself and PID 1. An envtest check requires the flag whenever the namespace is shared.
+- **Run:** [`…1530_m8_conformance_k8s_reset_43638da`](runs/2026-12-14T1530_m8_conformance_k8s_reset_43638da/): `TestRemoteResetKillsStrays` passes on kind under gVisor and runc; the rest of the suite passes too.

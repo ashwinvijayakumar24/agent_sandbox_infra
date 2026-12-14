@@ -1,0 +1,131 @@
+Creating cluster "asi" ...
+ • Ensuring node image (kindest/node:v1.36.1) 🖼  ...
+ ✓ Ensuring node image (kindest/node:v1.36.1) 🖼
+ • Preparing nodes 📦 📦   ...
+ ✓ Preparing nodes 📦 📦 
+ • Writing configuration 📜  ...
+ ✓ Writing configuration 📜
+ • Starting control-plane 🕹️  ...
+ ✓ Starting control-plane 🕹️
+ • Installing CNI 🔌  ...
+ ✓ Installing CNI 🔌
+ • Installing StorageClass 💾  ...
+ ✓ Installing StorageClass 💾
+ • Joining worker nodes 🚜  ...
+ ✓ Joining worker nodes 🚜
+Set kubectl context to "kind-asi"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-asi
+
+Thanks for using kind! 😊
+runsc version release-20261207.4
+runsc version release-20261207.4
+runtimeclass.node.k8s.io/gvisor created
+gVisor installed; test it with scripts/kind/check-gvisor.sh
+for a in amd64 arm64; do CGO_ENABLED=0 GOOS=linux GOARCH=$a go build -trimpath -ldflags="-s -w" -o bin/linux_$a/sandboxd ./cmd/sandboxd; done
+docker build -t asi-sandbox:dev -f images/sandbox/Dockerfile .
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 753B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 144B done
+#3 DONE 0.0s
+
+#4 [1/3] FROM docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34
+#4 resolve docker.io/library/python:3.11-slim@sha256:7032841967d07aa3353905945dc186901c89b6b319c61425f4439f677a4a8a34 0.0s done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 transferring context: 8.85MB 0.1s done
+#5 DONE 0.1s
+
+#6 [2/3] RUN pip install --no-cache-dir pytest==8.3.3  && useradd --uid 1000 --create-home --shell /bin/sh sandbox  && mkdir -p /work && chown sandbox:sandbox /work
+#6 CACHED
+
+#7 [3/3] COPY bin/linux_arm64/sandboxd /usr/local/bin/sandboxd
+#7 DONE 0.2s
+
+#8 exporting to image
+#8 exporting layers
+#8 exporting layers 0.2s done
+#8 exporting manifest sha256:52a6c43090ad556ea9109050246f99583e1141f5c4d0aa04efa9c9641d9b7d3c
+#8 exporting manifest sha256:52a6c43090ad556ea9109050246f99583e1141f5c4d0aa04efa9c9641d9b7d3c done
+#8 exporting config sha256:807e9adec0c0cc7c68dd86ee05e2ea133e84060aa7ad5870a9c89c56f61113fe done
+#8 exporting attestation manifest sha256:7947df08d12f8906ee022f9b466ad619a1c23c7d37cdc81e30f701ea6515017b done
+#8 exporting manifest list sha256:44de9a5c15bc62dcc2485df4fd828589610abf34283e4dd21e2a8ebe3043cda2 done
+#8 naming to docker.io/library/asi-sandbox:dev done
+#8 unpacking to docker.io/library/asi-sandbox:dev 0.0s done
+#8 DONE 0.3s
+for a in amd64 arm64; do CGO_ENABLED=0 GOOS=linux GOARCH=$a go build -trimpath -ldflags="-s -w" -o bin/linux_$a/control/ ./cmd/asi-api ./cmd/asi-scheduler ./cmd/asi-worker ./cmd/asi-poolmgr ./cmd/asi-k8s-controller; done
+docker build -t asi-control:dev -f images/control/Dockerfile .
+#0 building with "desktop-linux" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 391B done
+#1 DONE 0.0s
+
+#2 [internal] load .dockerignore
+#2 transferring context: 144B done
+#2 DONE 0.0s
+
+#3 [internal] load build context
+#3 transferring context: 104.82MB 0.6s done
+#3 DONE 0.6s
+
+#4 [1/1] COPY bin/linux_arm64/control/ /usr/local/bin/
+#4 DONE 0.1s
+
+#5 exporting to image
+#5 exporting layers
+#5 exporting layers 1.8s done
+#5 exporting manifest sha256:f39fb894838569e3064dd8a9687c292939cf6bdc5d6efc1882cb638436515c4a
+#5 exporting manifest sha256:f39fb894838569e3064dd8a9687c292939cf6bdc5d6efc1882cb638436515c4a done
+#5 exporting config sha256:c0624e4a77d8a8b83eb151280cb551cdc6940295b449b8f0e51380c02fbdcf39 done
+#5 exporting attestation manifest sha256:d9c530ac75955735a05c955d4267353399c5a786fe8c030616554a669242f802 done
+#5 exporting manifest list sha256:beafa76193a55228c24f271ac1df68f75b8a1a8052103981b3ce67ce269d020c done
+#5 naming to docker.io/library/asi-control:dev done
+#5 unpacking to docker.io/library/asi-control:dev
+#5 unpacking to docker.io/library/asi-control:dev 0.3s done
+#5 DONE 2.1s
+Image: "asi-sandbox:dev" with ID "sha256:44de9a5c15bc62dcc2485df4fd828589610abf34283e4dd21e2a8ebe3043cda2" not yet present on node "asi-control-plane", loading...
+Image: "asi-sandbox:dev" with ID "sha256:44de9a5c15bc62dcc2485df4fd828589610abf34283e4dd21e2a8ebe3043cda2" not yet present on node "asi-worker", loading...
+Image: "asi-control:dev" with ID "sha256:beafa76193a55228c24f271ac1df68f75b8a1a8052103981b3ce67ce269d020c" not yet present on node "asi-control-plane", loading...
+Image: "asi-control:dev" with ID "sha256:beafa76193a55228c24f271ac1df68f75b8a1a8052103981b3ce67ce269d020c" not yet present on node "asi-worker", loading...
+customresourcedefinition.apiextensions.k8s.io/sandboxpools.sandbox.asi.dev created
+namespace/asi created
+runtimeclass.node.k8s.io/gvisor unchanged
+serviceaccount/asi-controller created
+clusterrole.rbac.authorization.k8s.io/asi-controller created
+clusterrolebinding.rbac.authorization.k8s.io/asi-controller created
+deployment.apps/asi-controller created
+Waiting for deployment "asi-controller" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "asi-controller" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "asi-controller" rollout to finish: 1 old replicas are pending termination...
+deployment "asi-controller" successfully rolled out
+sandbox pod conformance-gvisor-dqqqp runtimeClass=gvisor ip=10.244.1.5
+command terminated with exit code 1
+pass TestRemote/files_and_stdin
+pass TestRemote/exit_code_and_stderr
+pass TestRemote/python_grading
+pass TestRemote/wall_timeout_kills_group
+pass TestRemote/output_cap
+pass TestRemote/rejects_escaping_paths
+pass TestRemote/fresh_workdir
+pass TestRemote/clean_env
+pass TestRemote/cpu_limit
+pass TestRemote/memory_limit
+skip TestRemote/process_limit
+pass TestRemote/fs_write_isolation
+pass TestRemote/no_network
+pass TestRemote/no_service_account_token
+fail TestRemote/pod_pids_limit
+fail TestRemote/concurrent_runs
+fail TestRemote
+fail TestRemoteResetKillsStrays
