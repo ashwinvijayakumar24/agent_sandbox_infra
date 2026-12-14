@@ -1,6 +1,9 @@
 #!/bin/bash
-# Copy this repo's source (not results) and the linux/amd64 binaries
-# (build them first with `make linux`) to PACE project storage.
+# Build the linux/amd64 binaries from the working tree, then copy this
+# repo's source (not results) and the binaries to PACE project storage.
+# It always builds: a release is named after HEAD, and uploading binaries
+# built earlier once put stale binaries under a newer commit's name
+# (2026-12-14: two fairness sessions failed on a flag the binary lacked).
 # Usage: ASI_PACE_STORAGE=/path/on/pace scripts/pace/sync.sh
 #
 # Binaries go to bin/releases/<sha>/ and bin/linux_amd64 is a symlink that
@@ -12,6 +15,7 @@ set -euo pipefail
 HOST=${ASI_PACE_HOST:-pace}
 DEST=${ASI_PACE_STORAGE:?set ASI_PACE_STORAGE}/asi
 cd "$(dirname "$0")/../.."
+make linux >/dev/null
 # Record which commit was synced; benchmark run folders on PACE read it.
 { git rev-parse HEAD | tr -d '\n'; git diff --quiet HEAD -- . ':!benchmarks' || printf ' dirty'; echo; } > GIT_SHA
 REL=$(git rev-parse --short=12 HEAD)$(git diff --quiet HEAD -- . ':!benchmarks' || echo "-dirty-$(date +%s)")

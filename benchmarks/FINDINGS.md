@@ -181,3 +181,9 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Cause:** `CancelRun` was a single transaction holding every task row and the run's cursor row while it inserted one result per task. Workers finishing tasks of that run blocked on those rows, so no slot freed.
 - **Fix:** `cb9f2db` cancels in chunks of 1,000, each its own transaction, skipping rows another transaction holds. 20,000 tasks now take 0.4 s instead of 17 s locally. `TestCancelLargeRunDoesNotBlockCommits` (old code: a commit waited 16.9 s) and `TestCancelSkipsHeldRows` both fail on the old code.
 - **Meaning for M7:** the earlier run with the reserve avoided the stall by timing only. Both fairness arms are rerun on the fixed build.
+
+## 2026-12-14: stale binaries under a new release name (no result affected)
+
+- **What happened:** two fairness reruns (Slurm jobs 17131024 and 17131025) stopped after 10 s: `asi-fair` rejected `--scrape`. `scripts/pace/sync.sh` uploaded whatever was in `bin/linux_amd64` and named the release after HEAD, but it never built. The binaries were from 23:53 CST (commit `aedc032`), so release `d0b19c7` held old code.
+- **Earlier results:** not affected. Every PACE run recorded so far used code that was in that build. The only Go changes after it are the conformance grandchild check (`4bb835f`, which no PACE run uses), the tenant metrics (`849922f`) and the cancellation fix (`cb9f2db`). Nothing before the reruns depended on those.
+- **Fix:** `sync.sh` now runs `make linux` itself, so a release always contains the code it is named after.
