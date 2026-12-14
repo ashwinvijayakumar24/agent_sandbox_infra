@@ -123,3 +123,22 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 
 - **What happened:** four Checkpoint A sessions (cold, warm, reuse, 1× overcommit) died at 00:14 with SIGBUS in the Go runtime, at the moment new binaries were synced to project storage.
 - **Learned:** PACE project storage is a network file system; replacing a file that a process on another node is executing invalidates its pages. Jobs now run node-local copies of the binaries, and `sync.sh` uploads each build to its own release directory behind an atomically switched symlink, never overwriting a file. The four arms were resubmitted.
+
+## 2026-12-14: Checkpoint A arms on PACE (cold, warm, overcommit)
+
+- **Runs:** [`…0026_ckA_arm1_cold_c9b29a4`](runs/2026-12-14T0026_ckA_arm1_cold_c9b29a4/), [`…0026_ckA_arm2_warm_c9b29a4`](runs/2026-12-14T0026_ckA_arm2_warm_c9b29a4/), [`…0027_ckA_arm5_oc1x_c9b29a4`](runs/2026-12-14T0027_ckA_arm5_oc1x_c9b29a4/), [`…0012_ckA_arm5_oc2x_7ff4045`](runs/2026-12-14T0012_ckA_arm5_oc2x_7ff4045/), [`…0010_ckA_arm5_oc4x_7ff4045`](runs/2026-12-14T0010_ckA_arm5_oc4x_7ff4045/); arm 3 [`…0026_ckA_arm3_reuse_c9b29a4`](runs/2026-12-14T0026_ckA_arm3_reuse_c9b29a4/) is void.
+- **Cold vs warm at 8 tasks/s:** both kept up with the arrivals (28.2k trajectories/hour each). Cold start added 0.12 s to the median queue wait (0.15 s against 0.03 s) and 0.5 s at p99 (0.55 s against 0.05 s), about 5% of the 2.3 s median episode. No-network Podman creates at 0.10 to 0.13 s p50 are what keep cold start this cheap.
+- **Overcommit (closed loop, 3,000 tasks on 24 sandbox cores):** 1× gave 25.1k trajectories/hour, 2× 46.9k (1.87×), 4× 68.6k (2.73×). Run time p50 went 2.25 → 2.37 → 3.24 s and p99 5.22 → 5.27 → 7.03 s. Sandbox vCPU-hours per 1,000 trajectories: 0.96, 0.51, 0.35.
+- **Learned:** an agent episode spends most of its time waiting on the model (here a sleep at one fifth of the recorded latency), so its sandbox's core sits idle. 2× overcommit nearly doubles throughput for a 5% slower median; 4× costs 44% at the median. With full model latency the idle share is larger, so these ratios are a lower bound on the headroom.
+- **Replay mismatch explained:** the single failure in four arms, `kodcode/Taco_69682_I#3`, is a model-written program that asserts on unseeded `random.randint` output. The recording was a lucky pass. The recheck misses it because it compares reruns with each other (all fail alike), not with the recording.
+
+## 2026-12-14: the PACE sandbox image predated Reset, voiding both reuse arms
+
+- **What happened:** the image was built at 21:59 Central, four minutes before commit 89211ac added sandboxd's `Reset`. Every reset in Checkpoint A arm 3 and in the M6 reuse-20 run failed with HTTP 404, and each task silently got a fresh sandbox.
+- **Learned:** a fallback that keeps results correct can hide a feature that never ran. The image now carries an `asi.commit` label, sessions record it, and a session refuses a reuse run on an image without one. Reuse arms are rerun on a rebuilt image.
+
+## 2026-12-14: FIFO claim queue for RunOnce (M6)
+
+- **Run:** [`…0020_m6_remote_sandbox_c9b29a4`](runs/2026-12-14T0020_m6_remote_sandbox_c9b29a4/).
+- **Result:** p99 at 256 clients fell from 12.4 s to 10.3 s and at 128 from 5.6 s to 3.7 s; throughput unchanged at about 41 executions/s against LocalSandbox's 57.
+- **Learned:** the ceiling is time a sandbox is held but not executing: a `RunOnce` holds its sandbox about 0.59 s for 0.42 s of execution, and 24 / 0.59 ≈ 41/s. The remote path's fixed overhead per call, plus destroying and recreating each sandbox on the same cores, is the gap; working reuse is the next measurement.
