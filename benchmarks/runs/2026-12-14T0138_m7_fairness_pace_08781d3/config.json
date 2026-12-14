@@ -1,0 +1,18 @@
+{
+  "name": "m7_fairness_pace",
+  "traces": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/traces_rl_v2/traces.jsonl.gz",
+  "pool": "default",
+  "duration_s": 600,
+  "warmup_s": 30,
+  "window_s": 30,
+  "batch_tasks_per_tenant": 50000,
+  "weight_a": 2,
+  "weight_b": 1,
+  "capped_tenant_cap": 4,
+  "rl_burst": 8,
+  "rl_interval_s": 5,
+  "latency_scale": 0.3,
+  "python": "python3",
+  "reuse_max": 0,
+  "note": "PACE session 17128714, 3 sandbox nodes x 16 sandboxes / 16 slots, podman, sched_flags=--reserve-warm 4"
+}

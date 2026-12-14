@@ -16,6 +16,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **A6** | Drop-in sandbox for the RL repo | RL repo's own sandbox test suite **30 passed, 4 skipped** against the remote sandbox; every reference solution passed under load | Earned for correctness |
 | **A7** | Remote sandbox as fast as local | with reuse **49–74 vs 35–56** executions/s at 16–128 clients; **52 vs 57** at 256; without reuse **35–41** | Earned with reuse up to 128 clients; not at 256, and not without reuse |
 | **A8** | Firecracker microVM isolation on PACE | not run | **Blocked** on PACE's acceptable-use answer |
+| **B2** | Fair share, quotas and RL priority | weights 2:1 → **1.989** over 10 min; capped tenant peak **4 / 4**; RL p99 queue wait **0.93 s** while batch saturates 48 slots | Earned (phase 2, PACE) |
 | **B1** | Eval mode reproduces the RL repo's own eval | pass@1 **0.486 vs 0.468** (sampled), **0.420 vs 0.435** (greedy); paired difference CI contains 0 | Earned (phase 2) |
 
 ---
@@ -115,6 +116,20 @@ Getting a fair number took four fixes, each found by a run that looked wrong: cl
 Sampling randomness is not shared between the two servers, so the claim is statistical agreement, tested with a paired bootstrap over the same problems.
 
 *Artifacts: [`…0110_m5_eval_match_ba730ba`](benchmarks/runs/2026-12-14T0110_m5_eval_match_ba730ba/).*
+
+### B2: fairness, quotas and priority (phase 2, M7)
+
+Four tenants competed for 48 slots on 3 PACE sandbox nodes for 10 minutes: two batch tenants at weights 2:1 with far more work than could run, a batch tenant capped at 4 concurrent tasks, and RL-priority bursts of 8 tasks every 5 seconds.
+
+| Check | Target | Measured |
+|---|---|---|
+| A:B share | 2:1 within 5% | 1.989; every 30 s window within 5% |
+| Capped tenant | never above 4 | peak 4 |
+| RL p99 queue wait | under 5 s | 0.93 s (976 tasks) |
+
+The scheduler serves priority tiers strictly (RL above interactive above batch) and weighted fair share within a tier, and holds 4 warm sandboxes back from batch work so an RL burst never waits for a batch task to finish.
+
+*Artifacts: [`…0138_m7_fairness_pace_08781d3`](benchmarks/runs/2026-12-14T0138_m7_fairness_pace_08781d3/); laptop run [`…2303_m7_fairness_laptop_process_03190ab`](benchmarks/runs/2026-12-13T2303_m7_fairness_laptop_process_03190ab/).*
 
 ### A8: Firecracker — blocked
 

@@ -167,3 +167,9 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Run:** [`…0110_m5_eval_match_ba730ba`](runs/2026-12-14T0110_m5_eval_match_ba730ba/) (asi job 17127344, RL job 17128305).
 - **Result:** on 200 held-out problems with Llama 3.2 3B, sampled pass@1 0.486 (asi) against 0.468 (RL repo), greedy 0.420 against 0.435; the paired difference CI contains 0 for sampled pass@1, greedy pass@1 and the valid-protocol rate.
 - **Learned:** the Go port of the episode and grader, checked first against golden vectors from the RL repo's own code, also agrees end to end with a real model. The RL-side failures were the RL repo's keep-alive race, already fixed there (a86c569); the frozen copy moved to that commit after confirming the eval-protocol files are byte-identical.
+
+## 2026-12-14: fairness holds on PACE (M7)
+
+- **Run:** [`…0138_m7_fairness_pace_08781d3`](runs/2026-12-14T0138_m7_fairness_pace_08781d3/), 3 sandbox nodes, 48 slots, saturated for 10 minutes.
+- **Result:** weighted shares 1.989 against a 2:1 target (0.55% off, every 30 s window within 5%); the capped tenant peaked at its cap of 4; RL-priority p99 queue wait 0.93 s while batch tenants waited a median 424 s.
+- **Also closed:** `Data_Structure_49543_I#5`, the replay mismatch open since M2.5, is a model-written program that asserts on unseeded `random.randint` output, like `Taco_69682_I#3`. The recheck misses both because it compares reruns with each other, and a rare-outcome program fails the same way on almost every rerun.
