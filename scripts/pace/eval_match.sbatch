@@ -30,15 +30,22 @@ J=$STORE/asi_runs/evalmatch_$SLURM_JOB_ID
 mkdir -p "$J"
 cd "$ASI"
 export ASI_GIT_SHA=$(awk '{print $1}' GIT_SHA)
-export HF_HOME=$STORE/.hf_cache HF_HUB_OFFLINE=1 VLLM_CACHE_ROOT=$STORE/.vllm_cache TRITON_CACHE_DIR=$STORE/.triton_cache
+# The RL repo's job environment (scripts/slurm/job.sbatch lines 63-73 at the
+# frozen commit): without the env's bin on PATH, vLLM cannot find ninja and
+# its engine dies at startup (job 17126947).
+export PYTHONPATH="$STORE/asi_rl_frozen:$STORE/envs/pts_extra${PYTHONPATH:+:$PYTHONPATH}"
+export HF_HOME=$STORE/.hf_cache HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false PYTHONUNBUFFERED=1
+export VLLM_CACHE_ROOT=$STORE/.vllm_cache TRITON_CACHE_DIR=$STORE/.triton_cache
+export PYTORCH_CUDA_ALLOC_CONF=${PYTORCH_CUDA_ALLOC_CONF:-expandable_segments:True}
 module load cuda/12.9.1
+export PATH="$STORE/envs/grpo/bin:$PATH"
 pids=()
 cleanup() { for p in "${pids[@]}"; do kill "$p" 2>/dev/null; done; wait; }
 trap cleanup EXIT
 
 "$PY" -m vllm.entrypoints.openai.api_server --model $STORE/models/Llama-3.2-3B-Instruct --served-model-name policy \
   --host 127.0.0.1 --port 8000 --max-model-len 4096 --gpu-memory-utilization 0.85 --seed 0 > "$J/vllm.log" 2>&1 &
-pids+=($!)
+VLLM=$!; pids+=($VLLM)
 
 PG=$STORE/envs/asi_pg/bin
 D=/tmp/asi-pg-$SLURM_JOB_ID
@@ -53,7 +60,7 @@ sleep 2
   --dir /tmp/asi-sbx-$SLURM_JOB_ID > "$J/poolmgr.log" 2>&1 & pids+=($!)
 "$BIN/asi-worker" --capacity 24 --llm-retries 8 > "$J/worker.log" 2>&1 & pids+=($!)
 
-for _ in $(seq 600); do curl -sf http://127.0.0.1:8000/v1/models > /dev/null && break; sleep 2; done
+for _ in $(seq 600); do curl -sf http://127.0.0.1:8000/v1/models > /dev/null && break; kill -0 $VLLM 2>/dev/null || break; sleep 2; done
 curl -sf http://127.0.0.1:8000/v1/models > "$J/models.json" || { echo "vLLM did not start"; tail -50 "$J/vllm.log"; exit 1; }
 
 # The checked-in spec, pointed at this node's server, the frozen RL data and
