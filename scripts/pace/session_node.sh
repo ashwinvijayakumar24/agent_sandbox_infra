@@ -86,6 +86,15 @@ if [ "$NODE" = 0 ]; then
         --out "$OUT/raw/reuse20_tf0.05_stopfail" ) > "$OUT/raw/bench_reuse20_tf005.log" 2>&1
     echo "m6 run folder: $OUT" > "$LOG/bench.out"
     sleep 1 & BENCH=$!
+  elif [ "${ASI_MODE:-bench}" = serve ]; then
+    # Keep the control plane and sandboxes up for another job (the M6 GRPO
+    # check on a GPU node): publish the API address, then wait until that
+    # job touches $J/stop, or ASI_SERVE_MIN minutes pass.
+    echo "http://$IP:18080" > "$J/api_url"
+    echo "serving at http://$IP:18080 until $J/stop" > "$LOG/bench.out"
+    ( end=$(( $(date +%s) + ${ASI_SERVE_MIN:-120} * 60 ))
+      while [ ! -e "$J/stop" ] && [ "$(date +%s)" -lt "$end" ]; do sleep 5; done ) &
+    BENCH=$!
   elif [ "${ASI_MODE:-bench}" = fair ]; then
     # M7: four tenants (weights 2:1, a capped tenant, RL-priority bursts)
     # saturating every sandbox node for ASI_FAIR_MIN minutes.
@@ -148,7 +157,7 @@ else
   # how many they hold, so cap the node's live sandboxes at its budget
   # (otherwise the pool grows with client concurrency).
   MAXTOTAL=${ASI_MAX_TOTAL:-0}
-  [ "${ASI_MODE:-bench}" = m6 ] && MAXTOTAL=${ASI_MAX_TOTAL:-${ASI_TARGET:-32}}
+  case "${ASI_MODE:-bench}" in m6|serve) MAXTOTAL=${ASI_MAX_TOTAL:-${ASI_TARGET:-32}} ;; esac
   "$BIN/asi-poolmgr" --backend podman --image localhost/asi-sandbox:pace --advertise "$IP" \
     --target "${ASI_TARGET:-32}" --max-creating 8 --max-total "$MAXTOTAL" --memory-mb 0 --pids-limit 0 --id "$AG" ${ASI_POOL_FLAGS:-} \
     --metrics "$IP:19200" > "$LOG/poolmgr.log" 2>&1 &
