@@ -193,3 +193,5 @@ The ratios between levels (2× gives 1.87 times the throughput of 1×, and 4× g
 The reuse arm at 2× overcommit now has notes showing its resets worked (`asi_sandbox_resets_total{outcome="full"}` 1,425 and 1,441 on the two sandbox nodes, no failures, 97 and 98 container creates). Reuse cut creation about 10× and raised throughput 3% (48,374 against 46,916 trajectories per hour). The 2-versus-3-node correction is applied everywhere it appeared.
 
 The rate-limited reuse rerun also finished: [`2026-12-14T0044_ckA_arm3_reuse_44e7ec6`](../runs/2026-12-14T0044_ckA_arm3_reuse_44e7ec6/), 2,863 full resets, 0 failed, 190 creates, latency identical to arm 2. All arms 1, 2, 3 and 5 now have valid results.
+
+The study guide's Checkpoint A section (private, gitignored) is now written: code reading order, key decisions, results, the bugs found in M0–M4 and what each teaches, and self-test questions with answers. With that, check 4.4 passes, and this file and the `checkpoint-a` tag complete M4. The checks still open at the tag are the Firecracker ones (blocked on B1) and the PLAN section 2.9 write-up of the two-node probe.
