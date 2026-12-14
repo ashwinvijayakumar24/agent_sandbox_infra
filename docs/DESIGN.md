@@ -17,9 +17,9 @@ Postgres is the single source of truth. Every process around it is stateless and
 
 Every SQL statement of the protocol lives in one package, `internal/store`, so the scheduler, workers, API and pool managers cannot disagree about it. The schema is in `internal/store/migrations/001_init.sql` to `003_sessions.sql`.
 
-**Backends.** A backend only creates, lists and destroys sandboxes (`internal/backend/backend.go`, interface `Backend`). Four are built: plain processes for a laptop (`process.go`), Docker and rootless Podman (`container.go`, type `Container`), and Kubernetes (`internal/backend/kube/kube.go`).
+**Backends.** A backend only creates, lists and destroys sandboxes (`internal/backend/backend.go`, interface `Backend`). Five are built: plain processes for a laptop (`process.go`), Docker and rootless Podman (`container.go`, type `Container`), Kubernetes (`internal/backend/kube/kube.go`), and Firecracker microVMs (`firecracker.go`).
 
-> **Differs from the plan.** The plan's PACE backend was Firecracker microVMs. On PACE the system runs **rootless Podman** instead (decision D4). Firecracker waits on PACE's acceptable-use answer (`docs/BLOCKERS.md`, B1). Only the sandbox side of Firecracker exists in code: `sandboxd` can listen on vsock (`cmd/sandboxd/main.go`, `listenOn`), and the client can dial Firecracker's host-side vsock socket (`internal/sandboxd/transport.go`, `fcvsock://`). There is no Firecracker backend, no Firecracker node agent command, and no root-filesystem build script. The comment in `images/sandbox/Dockerfile` refers to `scripts/template/build_rootfs.sh`, and the comment in `cmd/asi-poolmgr/main.go` refers to "a separate command"; neither exists yet.
+> **Differs from the plan.** The plan's PACE backend was Firecracker microVMs. On PACE the system first ran **rootless Podman** instead (decision D4), because Firecracker waited on PACE's acceptable-use answer. On 2026-12-14 the owner chose to run Firecracker without waiting (D7), so both now exist: the `Firecracker` backend (`internal/backend/firecracker.go`, section 3.7) and Podman. Every Checkpoint A arm except arm 4 used Podman. The comment in `images/sandbox/Dockerfile` refers to `scripts/template/build_rootfs.sh`; the script that exists is `scripts/pace/fc_rootfs.sh`.
 
 ## 2. Retries, leases and the commit protocol (plan section 2.4)
 
@@ -154,7 +154,16 @@ The `Container` backend (`internal/backend/container.go`) runs each sandbox as a
 - **No resource caps at the container level.** `scripts/pace/session_node.sh` passes `--memory-mb 0 --pids-limit 0`, because PACE does not delegate cgroups to jobs. Limits come only from `sandboxd`'s per-command rlimits (section 4.2).
 - **Code runs as the container's root user.** The PACE image's comment explains that rootless Podman there has no `/etc/subuid` entry, so only UID 0 inside the container maps to the user. The entrypoint passes `--user ''` and `--cgroup-root off`.
 
-None of the plan's Firecracker-specific mechanisms (read-only ext4 root filesystem, guest kernel, host memory budget, jailer-less process) are built.
+### 3.7 On PACE: Firecracker microVMs
+
+The `Firecracker` backend (`internal/backend/firecracker.go`) boots one microVM per sandbox. It was built after Checkpoint B (D7) and is selected with `ASI_BACKEND=firecracker`.
+
+- **Guest.** A read-only ext4 root filesystem built from the PACE sandbox image plus the current `sandboxd` (`scripts/pace/fc_rootfs.sh`, 141 MB), and Firecracker's CI guest kernel 6.18.65. Both are copied to the node's local disk at job start.
+- **sandboxd is init.** The kernel starts `sandboxd --vm-init` as PID 1 (`cmd/sandboxd/vminit_linux.go`). It mounts `/proc`, `/sys`, cgroup v2 and memory-backed `/run`, `/tmp` and `/work`, starts the real `sandboxd` as its child with `--pod-pid-namespace` (so Reset kills every stray in the VM), reaps orphans, and powers the VM off when the child exits. Commands run as UID 1000 with a per-run cgroup.
+- **No network.** The VM has no network device, only a vsock device. The pool manager listens on a TCP port of the node and relays each connection to the VM's vsock socket with Firecracker's `CONNECT 7000` handshake (`forwardTo`), so workers on other nodes reach `sandboxd`.
+- **Memory budget.** Each VM's memory is fixed at boot (512 MiB by default). `Create` refuses a VM once the sum would pass `--fc-mem-budget-mb`, which the session sets to the job's memory minus 4 GiB. Without it, Slurm's out-of-memory killer would pick a VM or the pool manager.
+- **No jailer.** The jailer needs root, so each Firecracker process runs as the PACE user with Firecracker's default seccomp filter, in its own process group so `Destroy` can kill it whole.
+- **Cost.** A VM is ready about 0.68 s after launch, and the pool's create p50 is about 0.75 s against 0.12-0.34 s for a Podman container. That is the whole throughput difference in arm 4 (`docs/BOTTLENECKS.md`, prediction 2).
 
 ### 3.7 On Kubernetes: gVisor pods
 
@@ -206,19 +215,19 @@ Every sandbox reports a **capability set**: a list of the protections it actuall
 
 The table marks each boundary as **enforced**, **not enforced** or **not run**. The Podman column rests on the capability set that PACE sandboxes reported (`clean_env`, `cpu_limit`, `file_size_limit`, `fresh_workdir`, `memory_limit`, `no_network`, `output_cap`, `wall_timeout`, recorded in [`…0038_m6_remote_sandbox_44e7ec6`](../benchmarks/runs/2026-12-14T0038_m6_remote_sandbox_44e7ec6/) `raw/bench_reuse0.log`) and on the RL repo's sandbox suite, which passed 30 and skipped 4 ([`…0012_m6_remote_sandbox_pytest_55ca3ce`](../benchmarks/runs/2026-12-14T0012_m6_remote_sandbox_pytest_55ca3ce/)). The gVisor column rests on the Go conformance suite run against sandbox pods on kind ([`2026-12-13T2240_m8_conformance_k8s_55e0e8c`](../benchmarks/runs/2026-12-13T2240_m8_conformance_k8s_55e0e8c/)).
 
-| Boundary | Podman on PACE | gVisor on Kubernetes (kind) | Firecracker (planned) |
+| Boundary | Podman on PACE | gVisor on Kubernetes (kind) | Firecracker on PACE |
 |---|---|---|---|
-| Sandbox → host kernel | Not enforced: shared kernel, namespaces only | Enforced: gVisor user-space kernel | Not run |
-| Outbound network | Enforced: `--network none` | Enforced: deny-all egress policy | Not run |
-| Writes outside workdir | **Not enforced**: code runs as container root | Enforced: read-only root filesystem | Not run |
-| Process count per command | **Not enforced**: no cgroups | Not enforced per command | Not run |
-| Process count per sandbox | Not enforced (`--pids-limit 0`) | Enforced: kubelet `podPidsLimit` 512 | Not run |
-| Memory | Per process only (`ulimit -v`) | Enforced: per process and pod limit | Not run |
-| CPU time and wall time | Enforced (rlimit, group kill) | Enforced (rlimit, group kill, pod limit) | Not run |
+| Sandbox → host kernel | Not enforced: shared kernel, namespaces only | Enforced: gVisor user-space kernel | Enforced: own guest kernel under KVM |
+| Outbound network | Enforced: `--network none` | Enforced: deny-all egress policy | Enforced: no network device, vsock only |
+| Writes outside workdir | **Not enforced**: code runs as container root | Enforced: read-only root filesystem | Enforced: read-only root, UID 1000 |
+| Process count per command | **Not enforced**: no cgroups | Not enforced per command | Enforced: per-run cgroup in the guest |
+| Process count per sandbox | Not enforced (`--pids-limit 0`) | Enforced: kubelet `podPidsLimit` 512 | Bounded only by the VM's fixed memory |
+| Memory | Per process only (`ulimit -v`) | Enforced: per process and pod limit | Enforced: VM size fixed at boot, plus per-command limit |
+| CPU time and wall time | Enforced (rlimit, group kill) | Enforced (rlimit, group kill, pod limit) | Enforced (rlimit, group kill), 1 vCPU |
 | Service-account token | Not applicable | Enforced: not mounted | Not applicable |
-| Model API keys | Enforced: keys stay in the worker | Enforced: same | Not run |
-| Grader separation | Partial: reset, not a fresh sandbox | Partial: same | Not run |
-| Privilege | Container root, mapped to the PACE user | UID 1000, no capabilities, seccomp | Not run |
+| Model API keys | Enforced: keys stay in the worker | Enforced: same | Enforced: same |
+| Grader separation | Partial: reset, not a fresh sandbox | Partial: same | Partial: same |
+| Privilege | Container root, mapped to the PACE user | UID 1000, no capabilities, seccomp | UID 1000 in the guest; Firecracker as the PACE user, no jailer |
 
 The two bold rows are the two isolation properties the README says rootless Podman on PACE cannot provide. The RL suite skips them because `sandboxd` does not claim `fs_write_isolation` or `process_limit` there. The cause is the same for both: PACE's rootless Podman maps only one user id and does not delegate cgroups.
 
@@ -250,6 +259,7 @@ The suite is `conformance.Run` in `internal/conformance/conformance.go`. It runs
 | Local, `sandboxd` over TCP, `sandboxd` in Docker (laptop) | [`2026-12-13T2112_m1_conformance_e7ed9bb`](../benchmarks/runs/2026-12-13T2112_m1_conformance_e7ed9bb/) | Portable checks pass; Docker adds memory and write isolation |
 | Sandbox pod, runc and gVisor (kind) | [`2026-12-13T2240_m8_conformance_k8s_55e0e8c`](../benchmarks/runs/2026-12-13T2240_m8_conformance_k8s_55e0e8c/) | All claimed checks pass |
 | Podman on PACE | none | The Go suite has not run on PACE |
+| Firecracker microVM on PACE | [`2026-12-14T1451_m3_fc_smoke_fccc25c`](../benchmarks/runs/2026-12-14T1451_m3_fc_smoke_fccc25c/) | All ten capabilities claimed; 16 pass, 1 skip (`pod_pids_limit`, Kubernetes only); Reset kills strays |
 
 The Podman-on-PACE evidence comes from the RL repo's own sandbox suite run through `RemoteSandbox`, not from this suite. `benchmarks/FINDINGS.md` notes that the later grandchild check (commit `4bb835f`) was used by no PACE run.
 
@@ -257,7 +267,7 @@ The Podman-on-PACE evidence comes from the RL repo's own sandbox suite run throu
 
 | Plan | As built | Reason recorded |
 |---|---|---|
-| Firecracker on PACE | Rootless Podman; Firecracker only sandbox-side | D4; B1 acceptable-use answer |
+| Firecracker on PACE | Rootless Podman for most runs; Firecracker built and run for arm 4 | D4, then D7 (ran before PACE's acceptable-use answer) |
 | Never reuse sandboxes | Opt-in in-run reuse and `RunOnce` reuse keys | Remote path performance (A5, A7) |
 | One claim round trip | FIFO claim queue for `RunOnce` | Polling idled sandboxes (`claimq.go`) |
 | Pool bounded by min, max, quota | Adds `--max-total`; no quota bound | Unbounded growth on PACE (`poolmgr.go`) |

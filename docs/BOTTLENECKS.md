@@ -3,16 +3,16 @@
 PLAN.md section 3.4 wrote down five predictions before any measurement, so the
 results could confirm or refute them. This file checks each one against what
 was measured. **It covers PACE and the laptop only.** The Kubernetes half at
-scale needs the AWS run (blocker B3), and Firecracker needs PACE's
-acceptable-use answer (blocker B1); those parts are marked pending, not
-guessed.
+scale needs the AWS run (blocker B3); that part is marked pending, not
+guessed. Firecracker ran on PACE on 2026-12-14, before PACE answered the
+acceptable-use question, by the owner's decision (`docs/DECISIONS.md` D7).
 
 ## Summary
 
 | Prediction | Verdict so far |
 |---|---|
 | 1. Sandbox creation is the first bottleneck, not CPU | **Refuted on PACE at realistic latency**; creation costs 31% at zero latency; Kubernetes part pending |
-| 2. Firecracker beats Kubernetes on creation; gVisor slower on file-heavy work | **Not tested** (Firecracker blocked); one laptop data point on gVisor |
+| 2. Firecracker beats Kubernetes on creation; gVisor slower on file-heavy work | **Half tested.** Firecracker measured against Podman, not Kubernetes: 0.6 s slower to create, equal with reuse |
 | 3. Warm claims are 10-100× faster than cold starts | **Held** for the claim itself; small end-to-end effect |
 | 4. Reuse raises throughput substantially | **Mixed**: +3% at latency 0.2, +31% at zero latency, +38-81% on the remote-sandbox path |
 | 5. 2× CPU overcommit is nearly free with real model latency, not at zero | **Held** in both halves |
@@ -62,8 +62,34 @@ measured. The M8 runs on kind used 300 tasks, too few to reach it.
 
 ## 2. "Firecracker will beat Kubernetes on creation per node; gVisor will cost more on file-heavy tasks"
 
-**Not tested.** Firecracker has not run on PACE (blocker B1), and the
-Kubernetes backend has not run at scale (blocker B3).
+**Half tested.** The comparison the prediction names, Firecracker against
+Kubernetes at scale, still needs the AWS run (blocker B3). What was measured
+is Firecracker against rootless Podman on the same PACE nodes (arm 4, 2
+sandbox nodes, 8 cores each, 3,000 replayed episodes):
+
+| Arm | Podman per hour | Firecracker per hour | Difference |
+|---|---|---|---|
+| Model latency 0.2× | 25,113 | 24,468 | -2.6% |
+| No model latency | 74,994 | 63,791 | -15% |
+| No model latency, reuse 20 | 98,484 | 98,873 | equal |
+
+- **Creation is the whole cost.** A VM's create p50 is 0.73-0.77 s against
+  0.12-0.34 s for a container. Run time inside the VM is not slower: p50
+  0.52 s against 0.66 s with no model latency.
+- **Hidden while episodes wait on a model.** The warm pool boots VMs in the
+  background, so at 0.2× latency the gap is under 3%.
+- **Visible when nothing waits.** With no model latency, boots compete with
+  tasks for the same cores and the pool falls behind: -15%.
+- **Removed by reuse.** Resetting a VM in place (2,856 full resets) instead
+  of booting a new one brings Firecracker level with Podman.
+
+So on PACE, microVM isolation (all ten conformance protections, against eight
+for Podman) costs only boot time, and the system's warm pool and reuse make
+that cost small. Snapshots (restoring a booted VM instead of booting it) were
+not tried; they are the usual next step when creation matters.
+Runs: [`…1500_fc_arm4_oc1x_lat02`](../benchmarks/runs/2026-12-14T1500_fc_arm4_oc1x_lat02_fccc25c/),
+[`…1455_fc_arm4_oc1x_lat0`](../benchmarks/runs/2026-12-14T1455_fc_arm4_oc1x_lat0_fccc25c/),
+[`…1504_fc_arm4_oc1x_lat0_reuse`](../benchmarks/runs/2026-12-14T1504_fc_arm4_oc1x_lat0_reuse_fccc25c/).
 
 One related laptop measurement exists. On kind, short Python programs ran
 slower under gVisor than under Docker with runc: run time p50 0.20 s against
@@ -156,5 +182,5 @@ there is a plausible cause but has not been measured.
 
 - **AWS (B3):** predictions 1 and 2 on Kubernetes at scale, including the
   client-go rate limit, measured at its default first and then raised.
-- **PACE Firecracker (B1):** prediction 2, and prediction 3 on a backend where
-  creation is expensive.
+- **Firecracker against Kubernetes:** the other half of prediction 2 needs
+  the Kubernetes backend at scale (B3).
