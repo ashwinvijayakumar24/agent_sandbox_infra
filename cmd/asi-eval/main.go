@@ -3,6 +3,11 @@
 //
 //	asi-eval run [flags] spec.json     submit, wait, report, write a run folder
 //	asi-eval report --run <id> [--out eval_report.json]
+//	asi-eval compare --run <id> --rl <per_item_eval_id.jsonl> [--out eval_compare.json]
+//
+// compare is the M5 eval-match check: it puts asi's pass@1 next to the RL
+// repo's evaluate_checkpoint result for the same split (its per-item file),
+// with both bootstrap CIs and a paired CI on the difference.
 //
 // The spec format is internal/eval.Spec; docs/eval_mode.md has an example.
 package main
@@ -24,7 +29,7 @@ import (
 )
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: asi-eval run [flags] spec.json | asi-eval report --run <id> [--out file]")
+	fmt.Fprintln(os.Stderr, "usage: asi-eval run [flags] spec.json | asi-eval report --run <id> [--out file] | asi-eval compare --run <id> --rl per_item.jsonl")
 	os.Exit(2)
 }
 
@@ -37,6 +42,8 @@ func main() {
 		run(os.Args[2:])
 	case "report":
 		report(os.Args[2:])
+	case "compare":
+		compare(os.Args[2:])
 	default:
 		usage()
 	}
@@ -133,6 +140,45 @@ func report(args []string) {
 	rep.Print(os.Stdout)
 	if *out != "" {
 		if err := writeJSON(*out, rep); err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println("wrote", *out)
+	}
+}
+
+func compare(args []string) {
+	fs := flag.NewFlagSet("compare", flag.ExitOnError)
+	dsn := fs.String("dsn", cli.Env("ASI_DSN", ""), "Postgres DSN")
+	runID := fs.String("run", "", "asi run id")
+	rlItems := fs.String("rl", "", "the RL repo's eval_code/<checkpoint>/per_item_<split>.jsonl")
+	out := fs.String("out", "eval_compare.json", "where to write the comparison ('' = do not write)")
+	_ = fs.Parse(args)
+	if *runID == "" || *rlItems == "" {
+		usage()
+	}
+	rl, err := eval.ReadRLItems(*rlItems)
+	if err != nil {
+		log.Fatal(err)
+	}
+	ctx := context.Background()
+	s := open(ctx, *dsn)
+	defer s.Close()
+	sp, err := eval.RunSpec(ctx, s, *runID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	eps, err := eval.LoadEpisodes(ctx, s, *runID)
+	if err != nil {
+		log.Fatal(err)
+	}
+	nBoot := sp.Benchmark.NBoot
+	if nBoot <= 0 {
+		nBoot = 1000
+	}
+	c := eval.Compare(rl, eval.PerItem(eps), nBoot, uint64(sp.Benchmark.Seed))
+	c.Print(os.Stdout)
+	if *out != "" {
+		if err := writeJSON(*out, c); err != nil {
 			log.Fatal(err)
 		}
 		fmt.Println("wrote", *out)

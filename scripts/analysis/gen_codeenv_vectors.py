@@ -27,7 +27,8 @@ Sections of the output:
   hang, exit, print forged lines, or return objects (rerun by Go).
 - episodes: scripted episodes run through CodeEpisode with LocalSandbox.
 - seeds: group, episode and turn seeds.
-- bootstrap: resample weights and percentile CIs from pts.eval.bootstrap.
+- bootstrap, paired: resample weights, percentile CIs and paired-difference
+  CIs from pts.eval.bootstrap.
 - pass_at_k: the unbiased estimator on small (n, c, k) grids.
 """
 from __future__ import annotations
@@ -45,7 +46,7 @@ import numpy as np
 
 from pts.envs import code_env
 from pts.envs.code_env import CodeEpisode, CodeProblem, make_prompt, parse_action
-from pts.eval.bootstrap import bootstrap_ci, resample_weights
+from pts.eval.bootstrap import bootstrap_ci, paired_diff_ci, resample_weights
 from pts.rollout.agentic import episode_seed, turn_seed
 from pts.sandbox import grading
 from pts.sandbox.base import ExecResult, TestResult
@@ -462,6 +463,11 @@ async def main_async(args):
         "pass_at_k": pass_at_k_vectors(),
     }
     out["bootstrap"], out["rng_integers"] = bootstrap_vectors()
+    # paired difference between two runs on the same 200 problems
+    a, b = out["bootstrap"][3]["items"], out["bootstrap"][4]["items"]
+    out["paired"] = [{"a": a, "b": b, "n_boot": nb, "seed": sd,
+                      "ci": paired_diff_ci(item_matrix(a), item_matrix(b), item_metrics, n_boot=nb, seed=sd)}
+                     for nb, sd in ((1000, 0), (500, 9))]
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
     Path(args.out).write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n")
     print(f"wrote {args.out}: " + ", ".join(f"{k}={len(v)}" for k, v in out.items() if isinstance(v, list)))

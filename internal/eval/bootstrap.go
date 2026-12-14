@@ -114,3 +114,50 @@ func Percentile(xs []float64, q float64) float64 {
 	}
 	return a + float64(diff*gamma)
 }
+
+// PairedDiffCI is paired_diff_ci: a CI on metric(A) - metric(B) with both
+// systems scored on the same clusters (rows in the same order), using the
+// same resamples for both so shared item difficulty cancels.
+func PairedDiffCI(a, b [][]float64, fn MetricFn, nBoot int, seed uint64, alpha float64) map[string]CI {
+	sum := func(m [][]float64, w []float64) []float64 {
+		k := len(ItemColumns)
+		if len(m) > 0 {
+			k = len(m[0])
+		}
+		s := make([]float64, k)
+		for c, row := range m {
+			wc := 1.0
+			if w != nil {
+				wc = w[c]
+			}
+			if wc == 0 {
+				continue
+			}
+			for j, x := range row {
+				s[j] += float64(wc * x)
+			}
+		}
+		return s
+	}
+	pa, pb := fn(sum(a, nil)), fn(sum(b, nil))
+	diffs := map[string][]float64{}
+	if len(a) > 0 {
+		for _, w := range ResampleWeights(len(a), nBoot, seed) {
+			ma, mb := fn(sum(a, w)), fn(sum(b, w))
+			for name := range pa {
+				if d := ma[name] - mb[name]; !math.IsNaN(d) {
+					diffs[name] = append(diffs[name], d)
+				}
+			}
+		}
+	}
+	out := map[string]CI{}
+	for name := range pa {
+		ci := CI{Point: pa[name] - pb[name], Lo: math.NaN(), Hi: math.NaN()}
+		if d := diffs[name]; len(d) > 0 {
+			ci.Lo, ci.Hi = Percentile(d, 100*alpha/2), Percentile(d, 100*(1-alpha/2))
+		}
+		out[name] = ci
+	}
+	return out
+}

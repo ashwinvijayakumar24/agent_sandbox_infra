@@ -296,3 +296,40 @@ func TestLoadSpecRejects(t *testing.T) {
 		}
 	}
 }
+
+func TestPairedDiffMatchesRLRepo(t *testing.T) {
+	b, err := os.ReadFile("../agent/codeenv/testdata/vectors.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var v struct {
+		Paired []struct {
+			A, B  []Item
+			NBoot int    `json:"n_boot"`
+			Seed  uint64 `json:"seed"`
+			CI    map[string]struct{ Point, Lo, Hi float64 }
+		} `json:"paired"`
+	}
+	if err := json.Unmarshal(b, &v); err != nil {
+		t.Fatal(err)
+	}
+	if len(v.Paired) == 0 {
+		t.Fatal("no paired vectors")
+	}
+	for _, c := range v.Paired {
+		got := PairedDiffCI(ItemMatrix(c.A), ItemMatrix(c.B), ItemMetrics, c.NBoot, c.Seed, 0.05)
+		for name, want := range c.CI {
+			if name == "reward_pass1_sampled" {
+				continue // the vectors' rows use a leaky reward column; asi's is always the honest verdict
+			}
+			g := got[name]
+			if g.Point != want.Point || g.Lo != want.Lo || g.Hi != want.Hi {
+				t.Errorf("%s: got %+v want %+v", name, g, want)
+			}
+		}
+	}
+	cmp := Compare(v.Paired[0].B, v.Paired[0].A, 1000, 0)
+	if float64(cmp.Diff.Point) != v.Paired[0].CI["pass1_sampled"].Point || cmp.SharedProblems != 200 {
+		t.Fatalf("compare %+v", cmp)
+	}
+}
