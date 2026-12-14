@@ -46,6 +46,7 @@ if [ "$NODE" = 0 ]; then
   want=$((SLURM_JOB_NUM_NODES - 1))
   for _ in $(seq 600); do [ "$(ls "$J"/ready_* 2>/dev/null | wc -l)" -ge "$want" ] && break; sleep 1; done
   target=$((want * ${ASI_TARGET:-32} * 8 / 10))
+  [ "${ASI_COLD:-0}" = 1 ] && target=0  # cold arm: pools start empty by design
   for _ in $(seq 300); do
     n=$("$PG/psql" -h /tmp -p 15432 -U asi -d asi -tAc "select count(*) from sandboxes where state='warm'")
     [ "${n:-0}" -ge "$target" ] && break; sleep 1
@@ -72,9 +73,9 @@ if [ "$NODE" = 0 ]; then
     sleep 1 & BENCH=$!
   else
   "$BIN/asi-bench" --traces "$ASI_TRACES" --tasks "${ASI_TASKS:-4000}" --name "${ASI_NAME:-m25_podman_session}" \
-    --latency-scale "${ASI_LATENCY_SCALE:-0}" --python python3 --heartbeat-s 10 --reuse-max "${ASI_REUSE_MAX:-0}" \
+    --latency-scale "${ASI_LATENCY_SCALE:-0}" --python python3 --heartbeat-s 10 --reuse-max "${ASI_REUSE_MAX:-0}" --rate "${ASI_RATE:-0}" \
     --stream-api "http://$IP:18080" \
-    --note "PACE session $SLURM_JOB_ID, $want sandbox nodes, podman, faults=${ASI_FAULTS:-0}, reuse_max=${ASI_REUSE_MAX:-0}" \
+    --note "PACE session $SLURM_JOB_ID, $want sandbox nodes, podman, faults=${ASI_FAULTS:-0}, reuse_max=${ASI_REUSE_MAX:-0}, rate=${ASI_RATE:-0}/s, cold=${ASI_COLD:-0}, target=${ASI_TARGET:-32}, capacity=${ASI_CAPACITY:-32}, pool_flags=${ASI_POOL_FLAGS:-}" \
     --runs "$STORE/asi_runs/bench_runs" --timeout 70m > "$LOG/bench.out" 2> "$LOG/bench.err" &
   BENCH=$!
   fi
