@@ -18,6 +18,7 @@ REL=$(git rev-parse --short=12 HEAD)$(git diff --quiet HEAD -- . ':!benchmarks' 
 rsync -az --delete --exclude .git --exclude '/bin' \
   --exclude 'benchmarks/runs' --exclude private --exclude traces --exclude .claude \
   ./ "$HOST:$DEST/"
+ssh "$HOST" "mkdir -p $DEST/bin/releases"
 rsync -az bin/linux_amd64/ "$HOST:$DEST/bin/releases/$REL/"
 ssh "$HOST" "set -e; cd $DEST/bin
   if [ -d linux_amd64 ] && [ ! -L linux_amd64 ]; then mv linux_amd64 releases/legacy-\$(date +%s); fi
