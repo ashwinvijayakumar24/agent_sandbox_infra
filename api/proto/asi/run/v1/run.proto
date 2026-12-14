@@ -1,0 +1,80 @@
+syntax = "proto3";
+
+package asi.run.v1;
+
+option go_package = "github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/run/v1;runv1";
+
+// RunService is how clients (an RL trainer, an eval harness, asi-bench)
+// submit batches of tasks and read results back.
+service RunService {
+  // SubmitRun creates a run. With the same client_request_id it returns the
+  // existing run instead, so a retried submit never runs the work twice.
+  rpc SubmitRun(SubmitRunRequest) returns (SubmitRunResponse);
+  rpc GetRun(GetRunRequest) returns (GetRunResponse);
+  // StreamResults sends results in commit order, starting after the cursor.
+  // A client that reconnects with its last seen seq misses nothing and sees
+  // nothing twice. The stream ends when the run is finished, unless follow
+  // is false, in which case it ends when it has caught up.
+  rpc StreamResults(StreamResultsRequest) returns (stream StreamResultsResponse);
+  rpc CancelRun(CancelRunRequest) returns (CancelRunResponse);
+}
+
+message SubmitRunRequest {
+  string client_request_id = 1;
+  string tenant = 2;
+  string kind = 3;
+  int32 priority = 4;
+  string pool = 5;
+  // Run-level spec, stored as is (JSON).
+  bytes spec_json = 6;
+  int32 max_concurrent = 7;
+  int32 infra_retries = 8;
+  double heartbeat_s = 9;
+  double task_timeout_s = 10;
+  // One JSON task spec per task, e.g. {"agent":"replay","episode":{...}}.
+  repeated bytes tasks_json = 11;
+}
+
+message SubmitRunResponse {
+  string run_id = 1;
+  bool created = 2;
+}
+
+message GetRunRequest {
+  string run_id = 1;
+}
+
+message GetRunResponse {
+  string run_id = 1;
+  string tenant = 2;
+  string kind = 3;
+  string status = 4;
+  int32 n_tasks = 5;
+  map<string, int32> by_state = 6;
+  int64 results = 7;
+}
+
+message StreamResultsRequest {
+  string run_id = 1;
+  int64 after_seq = 2;
+  bool follow = 3;
+}
+
+message TaskResult {
+  int64 seq = 1;
+  string task_id = 2;
+  int32 attempt = 3;
+  string state = 4;
+  optional double score = 5;
+  bytes output_json = 6;
+}
+
+message StreamResultsResponse {
+  TaskResult result = 1;
+}
+
+message CancelRunRequest {
+  string run_id = 1;
+}
+
+message CancelRunResponse {}
