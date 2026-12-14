@@ -19,6 +19,7 @@ Cold: 2,999 of 3,000 (the known `kodcode/Taco_69682_I#3` episode, which uses uns
 
 - **The warm pool matters more when creation is expensive, as PLAN 3.4 prediction 3 said.** On Firecracker the warm pool cuts queue wait p50 24-fold (0.68 s to 0.03 s) and task latency p50 by 20%, against 6% on Podman.
 - **Warm Firecracker is within 6% of warm Podman** on task latency p50 (2.45 s vs 2.32 s), because the boot happens before the task arrives.
+- **Claim against boot (M3 check 3.4).** In the warm run the scheduler claimed a warm VM in a median between 0.5 and 1 ms (histogram `asi_sched_claim_seconds`, 3,000 claims, mean 0.53 ms, `raw/session/node0/metrics_*.txt`), against a VM create p50 of 0.74 s: about 1,000 times faster.
 - One run per arm.
 
 Files: `raw/tasks.jsonl`, `raw/session/` (database dump left out).

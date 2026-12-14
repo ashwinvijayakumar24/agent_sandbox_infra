@@ -29,7 +29,7 @@ So the sandbox cores in these arms are 2 × 8 = **16**, not 24. **Applied:** the
 | # | Check | Status | Evidence |
 |---|---|---|---|
 | 0.1 | PACE email drafted, and sent or listed as a blocker | Passed | [`docs/pace_support_email.md`](../../docs/pace_support_email.md); blocker B1 in [`docs/BLOCKERS.md`](../../docs/BLOCKERS.md) |
-| 0.2a | A Firecracker VM has booted in an `embers` job | Blocked (B1) | Not found: no run folder, script or FINDINGS entry boots Firecracker |
+| 0.2a | A Firecracker VM has booted in an `embers` job | Passed (2026-12-14, after the tag; D7) | [`2026-12-14T1451_m3_fc_smoke_fccc25c`](../runs/2026-12-14T1451_m3_fc_smoke_fccc25c/): ready 0.68 s after launch |
 | 0.2b | Probe results written into PLAN.md section 2.9 | Partly | Results are in [`2026-12-13T2138_pace_probe_m0_5ce5790`](../runs/2026-12-13T2138_pace_probe_m0_5ce5790/) and FINDINGS, but not in section 2.9 |
 | 0.3 | `asi-replay --executor=local` replays 200+ traces on the Mac with 0 mismatches | Passed | [`2026-12-13T2110_m1_replay_local_e7ed9bb`](../runs/2026-12-13T2110_m1_replay_local_e7ed9bb/) |
 | 0.4 | CI is green | Passed | GitHub Actions run 49221535832 on `8ca6843`: success |
@@ -83,10 +83,10 @@ Slurm job 17124376 ran Postgres, two schedulers and the API on node 0, and a Pod
 
 | # | Check | Status | Evidence |
 |---|---|---|---|
-| 3.1 | Conformance passes in a Firecracker VM on PACE, including no network and no writes outside `/work` | Blocked (B1) | Not run |
-| 3.2 | A 2-node session runs 2,000 replayed tasks on Firecracker | Blocked (B1) | Not run |
-| 3.3 | Killing Firecracker processes and a node agent leaves every task terminal, 0 duplicates | Blocked (B1) | Not run |
-| 3.4 | Warm claim p50 reported next to cold boot p50, both measured on Firecracker | Blocked (B1) | Not run |
+| 3.1 | Conformance passes in a Firecracker VM on PACE, including no network and no writes outside `/work` | Passed (2026-12-14; D7) | [`2026-12-14T1451_m3_fc_smoke_fccc25c`](../runs/2026-12-14T1451_m3_fc_smoke_fccc25c/): 16 pass, 1 skip (Kubernetes only); `no_network` and `fs_write_isolation` claimed and tested |
+| 3.2 | A 2-node session runs 2,000 replayed tasks on Firecracker | Passed (2026-12-14; D7) | [`2026-12-14T1500_fc_arm4_oc1x_lat02_fccc25c`](../runs/2026-12-14T1500_fc_arm4_oc1x_lat02_fccc25c/): 3,000 tasks on 2 sandbox nodes, 2,999 succeeded |
+| 3.3 | Killing Firecracker processes and a node agent leaves every task terminal, 0 duplicates | Passed (2026-12-14; D7) | [`2026-12-14T1600_fc_m4_pace_faults_af2fdc2`](../runs/2026-12-14T1600_fc_m4_pace_faults_af2fdc2/) and [`…1608`](../runs/2026-12-14T1608_fc_m4_pace_faults_af2fdc2/): 20 VM kills and a lost node each, every task committed once |
+| 3.4 | Warm claim p50 reported next to cold boot p50, both measured on Firecracker | Passed (2026-12-14; D7) | [`2026-12-14T1530_fc_arm2_warm_21f811e`](../runs/2026-12-14T1530_fc_arm2_warm_21f811e/): claim p50 0.5-1 ms (scheduler histogram, 3,000 claims) against VM create p50 0.74 s |
 
 All four checks need microVMs on PACE, which wait for the acceptable-use answer in B1. No part of M3 can be credited from work done elsewhere. `sandboxd` can listen on vsock (a direct socket between a VM and its host; `cmd/sandboxd/main.go`), and the worker side has a Firecracker vsock transport (`internal/sandboxd/transport.go`). But no test exercises either, and the rest of M3 was not found: there is no `asi-nodeagent`, no root-filesystem template pipeline, and no Firecracker backend in `internal/backend/`. So even when B1 clears, M3 is a build milestone, not only a set of runs.
 
@@ -195,3 +195,11 @@ The reuse arm at 2× overcommit now has notes showing its resets worked (`asi_sa
 The rate-limited reuse rerun also finished: [`2026-12-14T0044_ckA_arm3_reuse_44e7ec6`](../runs/2026-12-14T0044_ckA_arm3_reuse_44e7ec6/), 2,863 full resets, 0 failed, 190 creates, latency identical to arm 2. All arms 1, 2, 3 and 5 now have valid results.
 
 The study guide's Checkpoint A section (private, gitignored) is now written: code reading order, key decisions, results, the bugs found in M0–M4 and what each teaches, and self-test questions with answers. With that, check 4.4 passes, and this file and the `checkpoint-a` tag complete M4. The checks still open at the tag are the Firecracker ones (blocked on B1) and the PLAN section 2.9 write-up of the two-node probe.
+
+## Update 2026-12-14: M3 done on Firecracker
+
+The owner chose to run Firecracker on PACE before PACE answered the acceptable-use email (`docs/DECISIONS.md` D7), so the five checks that waited on B1 (0.2a and 3.1-3.4) were run after the `checkpoint-a` tag and all passed; their rows above now point to the runs. The tag itself is unchanged and still marks phase 1 as it stood. With this, every phase 1 check has passed except the partly passed ones listed above.
+
+- **3.3 needed a fix first.** The first two Firecracker fault runs exposed a memory-budget leak in the backend: VMs killed by a fault kept counting until a node refused all new VMs. Both runs are kept and not counted; the fix is `af2fdc2`, and 3.3's evidence is the two runs after it.
+- **3.4's claim p50 is a bucket, not a point.** The scheduler's claim histogram puts the median between 0.5 ms and 1 ms (mean 0.53 ms); the VM create p50 of 0.74 s comes from the pool manager's own timing. The ratio is about three orders of magnitude.
+- **The jailer trade-off** (PLAN.md section 2.6) is written up in `docs/DESIGN.md` section 3.7: without root there is no jailer, so each VM's Firecracker runs as the PACE user with its default seccomp filter, and the guest kernel plus KVM are the boundary.
