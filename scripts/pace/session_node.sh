@@ -90,10 +90,15 @@ if [ "$NODE" = 0 ]; then
     # Keep the control plane and sandboxes up for another job (the M6 GRPO
     # check on a GPU node): publish the API address, then wait until that
     # job touches $J/stop, or ASI_SERVE_MIN minutes pass.
-    echo "http://$IP:18080" > "$J/api_url"
-    echo "serving at http://$IP:18080 until $J/stop" > "$LOG/bench.out"
+    # With ASI_SERVE_FOR=<GPU job id> the address goes where that job looks
+    # for it (it submits this session with --dependency=after:<itself>).
+    SD=$J; [ -n "${ASI_SERVE_FOR:-}" ] && SD=$STORE/asi_runs/serve_for_$ASI_SERVE_FOR
+    mkdir -p "$SD"; rm -f "$SD/stop"
+    echo "http://$IP:18080" > "$SD/api_url"
+    echo "serving at http://$IP:18080 until $SD/stop" > "$LOG/bench.out"
     ( end=$(( $(date +%s) + ${ASI_SERVE_MIN:-120} * 60 ))
-      while [ ! -e "$J/stop" ] && [ "$(date +%s)" -lt "$end" ]; do sleep 5; done ) &
+      while [ ! -e "$SD/stop" ] && [ "$(date +%s)" -lt "$end" ]; do sleep 5; done
+      rm -f "$SD/api_url" ) &
     BENCH=$!
   elif [ "${ASI_MODE:-bench}" = fair ]; then
     # M7: four tenants (weights 2:1, a capped tenant, RL-priority bursts)

@@ -3,8 +3,8 @@
 # 20 steps) with its sandbox either local (unchanged) or this system's remote
 # sandbox, plugged in from outside by scripts/pace/rl_grpo_remote.py.
 #   local:  sbatch --export=ALL,ASI_GRPO_SANDBOX=local rl_grpo_remote.sbatch
-#   remote: start a session with ASI_MODE=serve first, then
-#           sbatch --export=ALL,ASI_GRPO_SANDBOX=remote,ASI_SERVE_JOB=<session job> rl_grpo_remote.sbatch
+#   remote: sbatch --export=ALL,ASI_GRPO_SANDBOX=remote rl_grpo_remote.sbatch
+#           (it starts its own control-plane session once it has its GPUs)
 # 2 H100s (trainer + one vLLM server) and 16 CPUs, as the RL repo's jobs use.
 #SBATCH --job-name=asi_rl_grpo
 #SBATCH --qos=embers
@@ -28,10 +28,20 @@ module load cuda/12.9.1
 export PATH="$STORE/envs/grpo/bin:$PATH"
 git -C "$RL" rev-parse HEAD > "$OUT/rl_commit.txt"
 if [ "$MODE" = remote ]; then
-  SJ=$STORE/asi_runs/session_${ASI_SERVE_JOB:?session job id}
-  for _ in $(seq 900); do [ -s "$SJ/api_url" ] && break; sleep 2; done
-  export ASI_API_URL=$(cat "$SJ/api_url")
-  trap 'touch "$SJ/stop"' EXIT   # let the serving session finish and record its metrics
+  # Start the control plane now that this job has its GPUs: a session on
+  # 3 CPU nodes that publishes its API address to serve_for_<this job>.
+  SD=$STORE/asi_runs/serve_for_$SLURM_JOB_ID
+  mkdir -p "$SD"
+  # Clear this job's SLURM_* variables so they do not leak into the new job.
+  S=$(env $(env | sed -n 's/^\(SLURM_[A-Za-z0-9_]*\)=.*/-u \1/p') ASI_MODE=serve ASI_SERVE_FOR=$SLURM_JOB_ID ASI_SERVE_MIN=170 ASI_TARGET=24 ASI_CAPACITY=24 \
+        ASI_TRACES=$STORE/asi_runs/traces_rl_v2/traces.jsonl.gz \
+        sbatch -A "${ASI_PACE_ACCOUNT:-paceship-simpliearn}" -N 3 -c 8 --mem=24G -t 180 --parsable \
+        --output="$STORE/asi_runs/asi_session_%j.out" "$STORE/asi/scripts/pace/session.sbatch")
+  echo "serving session $S" | tee "$OUT/serve_job.txt"
+  trap 'touch "$SD/stop"' EXIT   # let the session finish and record its metrics
+  for _ in $(seq 1350); do [ -s "$SD/api_url" ] && break; sleep 2; done
+  export ASI_API_URL=$(cat "$SD/api_url")
+  echo "asi API $ASI_API_URL"
 fi
 python "$STORE/asi/scripts/pace/rl_grpo_remote.py" --rl "$RL" -- \
   --config configs/code_multi.yaml --out "$OUT" \
