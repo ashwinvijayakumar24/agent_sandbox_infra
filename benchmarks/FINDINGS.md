@@ -154,3 +154,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Result:** creates per 3,000 tasks fell from about 3,000 to about 190. Below capacity, latency was unchanged (p99 5.26 s against 5.27 s). At 2× overcommit, throughput rose 3% (48,374 against 46,916 trajectories/hour).
 - **Learned:** with no-network containers starting in about 0.17 s and created in the background, reuse saves work rather than time. Its payoff should be on paths where creation is slow or on the critical path.
 - **Also found:** RunOnce reuse-key reservations grew with client concurrency and were not counted toward the pool target (139 warm sandboxes on a node with target 8 in the M6 reuse run), and reuse keys were not scoped by tenant. Both fixed in d00d4b9.
+
+## 2026-12-14: RemoteSandbox with reuse beats LocalSandbox on equal cores (M6)
+
+- **Run:** [`…0055_m6_remote_sandbox_aedc032`](runs/2026-12-14T0055_m6_remote_sandbox_aedc032/), with the pool capped at 8 sandboxes per node (`--max-total`); the earlier reuse runs `…0038_…44e7ec6` and `…0049_…ba279da` grew to 30–139 sandboxes per node and are void as comparisons.
+- **Result:** with reuse, 48.9 / 73.5 / 68.4 / 52.3 executions/s at 16 / 64 / 128 / 256 clients, against LocalSandbox's 34.6 / 54.4 / 55.6 / 57.3 on 24 cores of the same CPU; without reuse 35–41. Every reference solution passed. p99 at 256 clients is 7.6 s against 4.5 s.
+- **Learned:** on the remote path, destroying and recreating a sandbox after every call costs more than the network and database overhead; reuse removes it. And a pool target that counts only idle sandboxes is unbounded for callers with no scheduler in front of them: every resource a client can hold needs a hard cap.
+- **Also:** the RL suite's `test_children_are_killed_with_the_group` checks a sandbox PID on the test machine, which is meaningless across machines and PID namespaces (it failed once with EPERM, passed before by luck). The Go conformance suite now checks grandchild survival from inside the sandbox.

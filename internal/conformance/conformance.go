@@ -99,6 +99,24 @@ func Run(t *testing.T, r sandbox.Runner, cfg Config) {
 		if el := time.Since(start); el > 10*time.Second {
 			t.Fatalf("timeout took %v", el)
 		}
+		// The timeout must kill the whole process group, not only the
+		// direct child: a background grandchild that survives would write
+		// its marker 3 s later. Checked from inside the sandbox, because a
+		// process ID means nothing on another machine or in another PID
+		// namespace.
+		marker := fmt.Sprintf("/tmp/asi-grandchild-%d", time.Now().UnixNano())
+		res = run(t, r, sandbox.RunRequest{
+			Cmd:    []string{"/bin/sh", "-c", "(sleep 3; echo alive > " + marker + ") & sleep 60"},
+			Limits: sandbox.Limits{WallS: 1},
+		})
+		if !res.TimedOut {
+			t.Fatalf("want timeout, got %+v", res)
+		}
+		time.Sleep(4 * time.Second)
+		res = run(t, r, sandbox.RunRequest{Cmd: []string{"/bin/sh", "-c", "cat " + marker + " 2>/dev/null || echo gone"}, Limits: sandbox.Limits{WallS: 5}})
+		if strings.TrimSpace(res.Stdout) != "gone" {
+			t.Fatalf("a grandchild survived the group kill: %q", res.Stdout)
+		}
 	})
 
 	t.Run("output_cap", func(t *testing.T) {

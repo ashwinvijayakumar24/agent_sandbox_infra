@@ -23,17 +23,17 @@ type Config struct {
 	AgentID     string
 	Pool        string
 	Node        string
-	Target      int           // warm + creating sandboxes to keep
-	MaxCreating int           // concurrent creations
+	Target      int // warm + creating sandboxes to keep
+	MaxCreating int // concurrent creations
 	// MaxTotal caps every live sandbox of this pool manager (creating,
 	// warm, claimed, resetting), 0 for no cap. Target counts only idle
 	// sandboxes, so without a cap a caller that holds sandboxes without a
 	// scheduler in front of it (RunOnce with many clients) makes the pool
 	// create replacements without bound: one PACE node reached 60
 	// sandboxes with target 8 on 2026-12-14.
-	MaxTotal int
-	Interval    time.Duration // control loop period
-	Reconcile   time.Duration // reconciliation period
+	MaxTotal  int
+	Interval  time.Duration // control loop period
+	Reconcile time.Duration // reconciliation period
 	// Auto, when set, replaces the fixed Target with adaptive sizing;
 	// Target is then the starting value.
 	Auto *Sizing

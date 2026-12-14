@@ -1,0 +1,25 @@
+....s....Fss..................s...                                       [100%]
+=================================== FAILURES ===================================
+___________________ test_children_are_killed_with_the_group ____________________
+
+sb = <asi_sandbox.remote.RemoteSandbox object at 0x15555322fce0>
+
+    async def test_children_are_killed_with_the_group(sb):
+        code = ("import subprocess, sys, time\n"
+                "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                "print(p.pid, flush=True)\ntime.sleep(60)\n")
+        r = await sb.run({}, [PY, "-c", code], lim(wall_s=1.5))
+        assert r.timed_out
+        pid = int(r.stdout.split()[0])
+        for _ in range(50):
+            try:
+>               os.kill(pid, 0)
+E               PermissionError: [Errno 1] Operation not permitted
+
+tests/test_sandbox.py:117: PermissionError
+=========================== short test summary info ============================
+SKIPPED [1] tests/test_sandbox.py:73: LocalSandbox-specific: sets the caller's own environment
+SKIPPED [1] tests/test_sandbox.py:35: fs_write_isolation not enforceable on linux: no unprivileged filesystem isolation without namespaces/Landlock
+SKIPPED [1] tests/test_sandbox.py:132: LocalSandbox-specific: inspects the host's repo checkout
+SKIPPED [1] tests/test_sandbox.py:35: process_limit not enforceable on linux: RLIMIT_NPROC rejected; a fork bomb would not be bounded
+1 failed, 29 passed, 4 skipped in 13.23s

@@ -14,7 +14,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **A4** | Warm pool versus cold start | warm cuts queue wait p99 from **0.55 s to 0.05 s** at 8 tasks/s; cold start costs only ~5% of a median episode | Earned, but small: cold start is cheap here |
 | **A5** | In-run sandbox reuse | container creates cut **~10×** (3,000 → ~190); throughput **+3%** at 2× overcommit, no change below capacity | Earned, but small: creation was already cheap |
 | **A6** | Drop-in sandbox for the RL repo | RL repo's own sandbox test suite **30 passed, 4 skipped** against the remote sandbox; every reference solution passed under load | Earned for correctness |
-| **A7** | Remote sandbox as fast as local | **41 vs 57** executions/s on equal cores | **Not earned**: the gap is per-call overhead, analysed below |
+| **A7** | Remote sandbox as fast as local | with reuse **49–74 vs 35–56** executions/s at 16–128 clients; **52 vs 57** at 256; without reuse **35–41** | Earned with reuse up to 128 clients; not at 256, and not without reuse |
 | **A8** | Firecracker microVM isolation on PACE | not run | **Blocked** on PACE's acceptable-use answer |
 
 ---
@@ -87,17 +87,20 @@ The first PACE measurement was **void**: the sandbox image had been built four m
 `clients/python` provides `RemoteSandbox`, which implements the RL repo's sandbox interface over this system's API. Unchanged RL code can use it.
 
 - **Correctness (earned).** The RL repo's own `tests/test_sandbox.py` passes against it on PACE: 30 passed, 4 skipped (two tests are specific to the local sandbox; two isolation properties rootless Podman on PACE cannot provide are skipped by the suite itself). Under the RL repo's sandbox benchmark, every reference solution passed at every concurrency level.
-- **Speed (not earned).** On 24 sandboxes against the RL repo's local sandbox on a 24-core node of the same CPU:
+- **Speed (earned with reuse, up to 128 clients).** 24 remote sandboxes (3 nodes, capped at 8 each) against the RL repo's local sandbox with 24 slots on a 24-core node of the same CPU:
 
-| Concurrent clients | Remote (exec/s; p99) | Local (exec/s; p99) |
-|---|---|---|
-| 16 | 37.1; 0.59 s | 34.6; 0.51 s |
-| 64 | 41.6; 2.22 s | 54.4; 1.28 s |
-| 256 | 38.5; 10.3 s | 57.3; 4.5 s |
+| Concurrent clients | Remote, fresh (exec/s; p99) | Remote, reuse 20 (exec/s; p99) | Local (exec/s; p99) |
+|---|---|---|---|
+| 16 | 35.4; 0.64 s | 48.9; 0.42 s | 34.6; 0.51 s |
+| 64 | 40.7; 1.88 s | 73.5; 1.04 s | 54.4; 1.28 s |
+| 128 | 39.2; 3.85 s | 68.4; 3.23 s | 55.6; 2.34 s |
+| 256 | 36.4; 10.2 s | 52.3; 7.6 s | 57.3; 4.5 s |
 
-Time inside the sandbox is the same on both sides (about 0.42 s). The difference is what surrounds it: a remote call holds its sandbox about 0.59 s in total, so 24 sandboxes top out near 24 / 0.59 ≈ 41 per second. Two fixes so far: a first-come, first-served claim queue (p99 at 256 clients from 12.4 s to 10.3 s), and reuse, which removes the destroy-and-recreate after every call and is being measured.
+Without reuse every call destroys its sandbox and the node creates another on the same cores, and each call also pays network round trips and a database claim. Reuse removes the destroy-and-create, which outweighs the remaining overhead. At 256 clients, with every sandbox busy, queueing shows in the p99.
 
-*Artifacts: [`…0012_m6_remote_sandbox_pytest_55ca3ce`](benchmarks/runs/2026-12-14T0012_m6_remote_sandbox_pytest_55ca3ce/), [`…0020_m6_remote_sandbox_c9b29a4`](benchmarks/runs/2026-12-14T0020_m6_remote_sandbox_c9b29a4/), and the runs before the claim queue ([`…0013_…55ca3ce`](benchmarks/runs/2026-12-14T0013_m6_remote_sandbox_55ca3ce/), 4× overcommitted [`…0007_…7ff4045`](benchmarks/runs/2026-12-14T0007_m6_remote_sandbox_7ff4045/)).*
+Getting a fair number took four fixes, each found by a run that looked wrong: claims that polled instead of queueing, a sandbox image without `Reset`, reuse reservations that grew with client count, and a pool target that ignored sandboxes in use (one node reached 139 sandboxes with a target of 8). The pool manager now has a hard cap, `--max-total`.
+
+*Artifacts: [`…0055_m6_remote_sandbox_aedc032`](benchmarks/runs/2026-12-14T0055_m6_remote_sandbox_aedc032/) (the fair run), [`…0012_m6_remote_sandbox_pytest_55ca3ce`](benchmarks/runs/2026-12-14T0012_m6_remote_sandbox_pytest_55ca3ce/), [`…0020_m6_remote_sandbox_c9b29a4`](benchmarks/runs/2026-12-14T0020_m6_remote_sandbox_c9b29a4/), and the runs before the claim queue ([`…0013_…55ca3ce`](benchmarks/runs/2026-12-14T0013_m6_remote_sandbox_55ca3ce/), 4× overcommitted [`…0007_…7ff4045`](benchmarks/runs/2026-12-14T0007_m6_remote_sandbox_7ff4045/)).*
 
 ### A8: Firecracker — blocked
 
