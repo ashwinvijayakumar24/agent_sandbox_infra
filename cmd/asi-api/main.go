@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/run/v1/runv1connect"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandbox/v1/sandboxv1connect"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/api"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/cli"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/metrics"
@@ -24,6 +25,7 @@ func main() {
 	maxTasks := flag.Int("max-tasks", 100000, "largest accepted run")
 	migrate := flag.Bool("migrate", true, "apply database migrations at startup")
 	metricsAddr := flag.String("metrics", "", "address for /metrics")
+	pool := flag.String("pool", "default", "default sandbox pool for SandboxService")
 	flag.Parse()
 	log := cli.Logger("api")
 	ctx, stop := cli.SignalContext()
@@ -44,6 +46,8 @@ func main() {
 	mux := http.NewServeMux()
 	path, h := runv1connect.NewRunServiceHandler(&api.Server{S: s, MaxTasks: *maxTasks})
 	mux.Handle(path, h)
+	spath, sh := sandboxv1connect.NewSandboxServiceHandler(&api.SandboxServer{S: s, DefaultPool: *pool})
+	mux.Handle(spath, sh)
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) { _, _ = w.Write([]byte("ok\n")) })
 	srv := sandboxd.NewHTTPServer(mux)
 	ln, err := net.Listen("tcp", *listen)

@@ -345,12 +345,13 @@ func failAttempt(ctx context.Context, tx pgx.Tx, taskID string, k int, endState,
 
 // ReapStats counts what one reaper pass did.
 type ReapStats struct {
-	LeasesExpired int
-	Requeued      int
-	Errored       int
-	TimedOut      int
-	DeadAgents    int
-	DeadSandboxes int
+	LeasesExpired   int
+	Requeued        int
+	Errored         int
+	TimedOut        int
+	DeadAgents      int
+	DeadSandboxes   int
+	ExpiredSessions int
 }
 
 // Reap expires lost leases, times out over-long tasks, and declares the
@@ -447,9 +448,16 @@ func (s *Store) Reap(ctx context.Context, agentStale time.Duration, limit int) (
 	// Reuse housekeeping: warm sandboxes reserved for a run that has ended,
 	// and resets that never completed (the worker died mid-reset), drain.
 	if _, err := s.Pool.Exec(ctx, `UPDATE sandboxes s SET state='draining', released_at=now()
-		WHERE (s.state='warm' AND s.reserved_run IS NOT NULL
+		WHERE (s.state='warm' AND s.reserved_run IS NOT NULL AND s.reserved_run NOT LIKE 'rk:%'
 		       AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id=s.reserved_run AND r.status='RUNNING'))
 		   OR (s.state='resetting' AND s.released_at < now() - interval '60 seconds')`); err != nil {
+		return rs, err
+	}
+	if err := s.tx(ctx, func(tx pgx.Tx) error {
+		n, err := reapSessions(ctx, tx)
+		rs.ExpiredSessions = n
+		return err
+	}); err != nil {
 		return rs, err
 	}
 	// 3. Tasks over their run's task timeout (the task's fault, not retried).

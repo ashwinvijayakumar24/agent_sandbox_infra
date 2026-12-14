@@ -1,0 +1,103 @@
+syntax = "proto3";
+
+package asi.sandbox.v1;
+
+import "asi/sandboxd/v1/sandboxd.proto";
+
+option go_package = "github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandbox/v1;sandboxv1";
+
+// SandboxService gives a caller that runs its own agent loop (an RL trainer)
+// direct use of warm sandboxes. Every sandbox handed out is held by a
+// session with a time-to-live, so a caller or API server that crashes does
+// not leak sandboxes: the reaper drains sessions that expire.
+service SandboxService {
+  // RunOnce claims a warm sandbox, runs one command in a fresh directory,
+  // and releases the sandbox. It maps onto the RL repo's Sandbox.run().
+  rpc RunOnce(RunOnceRequest) returns (RunOnceResponse);
+  rpc CreateSession(CreateSessionRequest) returns (CreateSessionResponse);
+  rpc Exec(ExecRequest) returns (ExecResponse);
+  rpc WriteFiles(WriteFilesRequest) returns (WriteFilesResponse);
+  rpc ReadFile(ReadFileRequest) returns (ReadFileResponse);
+  rpc CloseSession(CloseSessionRequest) returns (CloseSessionResponse);
+  // Capabilities reports the protections the pool's sandboxes enforce.
+  rpc Capabilities(CapabilitiesRequest) returns (CapabilitiesResponse);
+}
+
+message RunOnceRequest {
+  string tenant = 1;
+  string pool = 2;
+  asi.sandboxd.v1.RunRequest run = 3;
+  // How long to wait for a warm sandbox before giving up (default 60 s).
+  double claim_timeout_s = 4;
+  // Optional reuse: calls with the same key may share sandboxes, which are
+  // reset between calls and serve at most reuse_max calls each. Use one key
+  // per caller (for example per training run), never across tenants.
+  // Empty means a fresh sandbox per call.
+  string reuse_key = 5;
+  int32 reuse_max = 6;
+}
+
+message RunOnceResponse {
+  asi.sandboxd.v1.RunResult result = 1;
+  // Time spent waiting for a warm sandbox.
+  double claim_wait_s = 2;
+  string sandbox_id = 3;
+}
+
+message CreateSessionRequest {
+  string tenant = 1;
+  string pool = 2;
+  // Idle time after which the session expires (default 300 s). Every call
+  // on the session extends it.
+  double ttl_s = 3;
+  double claim_timeout_s = 4;
+}
+
+message CreateSessionResponse {
+  string session_id = 1;
+  string sandbox_id = 2;
+  double claim_wait_s = 3;
+}
+
+message ExecRequest {
+  string session_id = 1;
+  asi.sandboxd.v1.ExecRequest exec = 2;
+}
+
+message ExecResponse {
+  asi.sandboxd.v1.RunResult result = 1;
+}
+
+message WriteFilesRequest {
+  string session_id = 1;
+  map<string, bytes> files = 2;
+}
+
+message WriteFilesResponse {
+  int64 bytes_written = 1;
+}
+
+message ReadFileRequest {
+  string session_id = 1;
+  string path = 2;
+  int64 max_bytes = 3;
+}
+
+message ReadFileResponse {
+  bytes content = 1;
+  bool truncated = 2;
+}
+
+message CloseSessionRequest {
+  string session_id = 1;
+}
+
+message CloseSessionResponse {}
+
+message CapabilitiesRequest {
+  string pool = 1;
+}
+
+message CapabilitiesResponse {
+  repeated string capabilities = 1;
+}

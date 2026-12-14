@@ -1,0 +1,148 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"connectrpc.com/connect"
+
+	sandboxv1 "github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandbox/v1"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandbox/v1/sandboxv1connect"
+	sandboxdv1 "github.com/ashwinvijayakumar24/agent_sandbox_infra/gen/asi/sandboxd/v1"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/sandboxd"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/store"
+)
+
+// sandboxSetup starts one in-process sandboxd and registers n warm sandbox
+// rows pointing at it.
+func sandboxSetup(t *testing.T, n int) (*store.Store, sandboxv1connect.SandboxServiceClient) {
+	s, _ := setup(t)
+	dir := t.TempDir()
+	srv, err := sandboxd.New(sandboxd.Config{SessionDir: dir + "/work", RunBase: dir + "/runs"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hs := sandboxd.NewHTTPServer(sandboxd.Handler(srv))
+	go func() { _ = hs.Serve(ln) }()
+	t.Cleanup(func() { _ = hs.Close() })
+	ctx := context.Background()
+	if err := s.HeartbeatAgent(ctx, "ag", "test", "default", "n1"); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < n; i++ {
+		id := fmt.Sprintf("sb-%d", i)
+		if err := s.InsertSandbox(ctx, id, "ag", "test", "default", "n1"); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.MarkWarm(ctx, id, "tcp://"+ln.Addr().String(), 0.01); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mux := http.NewServeMux()
+	path, h := sandboxv1connect.NewSandboxServiceHandler(&SandboxServer{S: s, ReuseIdle: time.Minute})
+	mux.Handle(path, h)
+	api := httptest.NewServer(mux)
+	t.Cleanup(api.Close)
+	return s, sandboxv1connect.NewSandboxServiceClient(api.Client(), api.URL)
+}
+
+func state(t *testing.T, s *store.Store, id string) (st string, reserved *string) {
+	t.Helper()
+	_ = s.Pool.QueryRow(context.Background(), `SELECT state, reserved_run FROM sandboxes WHERE id=$1`, id).Scan(&st, &reserved)
+	return
+}
+
+func runReq(key string) *sandboxv1.RunOnceRequest {
+	in := "hi"
+	return &sandboxv1.RunOnceRequest{Tenant: "t", ReuseKey: key, ReuseMax: 3, ClaimTimeoutS: 1, Run: &sandboxdv1.RunRequest{
+		Files: map[string]string{"a.txt": "file"}, Cmd: []string{"/bin/sh", "-c", "cat a.txt; cat"}, Stdin: &in,
+		Limits: &sandboxdv1.Limits{WallS: 5}}}
+}
+
+func TestRunOnce(t *testing.T) {
+	s, c := sandboxSetup(t, 1)
+	ctx := context.Background()
+	res, err := c.RunOnce(ctx, connect.NewRequest(runReq("")))
+	if err != nil || string(res.Msg.Result.Stdout) != "filehi" || res.Msg.Result.GetExitCode() != 0 {
+		t.Fatalf("run once: %v %+v", err, res)
+	}
+	if st, _ := state(t, s, res.Msg.SandboxId); st != "draining" {
+		t.Fatalf("without reuse the sandbox must drain, got %s", st)
+	}
+	// The only sandbox is draining: the next call times out cleanly.
+	_, err = c.RunOnce(ctx, connect.NewRequest(runReq("")))
+	if connect.CodeOf(err) != connect.CodeResourceExhausted {
+		t.Fatalf("no warm sandbox: %v", err)
+	}
+}
+
+func TestRunOnceReuseKey(t *testing.T) {
+	s, c := sandboxSetup(t, 2)
+	ctx := context.Background()
+	first, err := c.RunOnce(ctx, connect.NewRequest(runReq("trainer-1")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb := first.Msg.SandboxId
+	if st, r := state(t, s, sb); st != "warm" || r == nil || *r != "rk:trainer-1" {
+		t.Fatalf("after a reuse-key call: %s %v", st, r)
+	}
+	// A call with another key (or none) must not take the reserved sandbox.
+	other, err := c.RunOnce(ctx, connect.NewRequest(runReq("")))
+	if err != nil || other.Msg.SandboxId == sb {
+		t.Fatalf("another caller got the reserved sandbox: %v %v", err, other)
+	}
+	// The same key gets it back, up to reuse_max = 3 uses in total.
+	for i := 2; i <= 3; i++ {
+		again, err := c.RunOnce(ctx, connect.NewRequest(runReq("trainer-1")))
+		if err != nil || again.Msg.SandboxId != sb {
+			t.Fatalf("use %d: %v %v", i, err, again)
+		}
+	}
+	if st, _ := state(t, s, sb); st != "draining" {
+		t.Fatalf("after reuse_max uses the sandbox must drain, got %s", st)
+	}
+}
+
+func TestSessionsAndExpiry(t *testing.T) {
+	s, c := sandboxSetup(t, 1)
+	ctx := context.Background()
+	cs, err := c.CreateSession(ctx, connect.NewRequest(&sandboxv1.CreateSessionRequest{Tenant: "t", TtlS: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := cs.Msg.SessionId
+	if _, err := c.WriteFiles(ctx, connect.NewRequest(&sandboxv1.WriteFilesRequest{SessionId: id, Files: map[string][]byte{"x.txt": []byte("42")}})); err != nil {
+		t.Fatal(err)
+	}
+	ex, err := c.Exec(ctx, connect.NewRequest(&sandboxv1.ExecRequest{SessionId: id, Exec: &sandboxdv1.ExecRequest{Cmd: []string{"cat", "x.txt"}}}))
+	if err != nil || string(ex.Msg.Result.Stdout) != "42" {
+		t.Fatalf("exec: %v %+v", err, ex)
+	}
+	rd, err := c.ReadFile(ctx, connect.NewRequest(&sandboxv1.ReadFileRequest{SessionId: id, Path: "x.txt"}))
+	if err != nil || string(rd.Msg.Content) != "42" {
+		t.Fatalf("read: %v", err)
+	}
+	// Let the session expire; the reaper drains its sandbox and later calls fail.
+	time.Sleep(1200 * time.Millisecond)
+	rs, err := s.Reap(ctx, time.Minute, 100)
+	if err != nil || rs.ExpiredSessions != 1 {
+		t.Fatalf("reap: %+v %v", rs, err)
+	}
+	if st, _ := state(t, s, cs.Msg.SandboxId); st != "draining" {
+		t.Fatalf("expired session's sandbox is %s", st)
+	}
+	_, err = c.Exec(ctx, connect.NewRequest(&sandboxv1.ExecRequest{SessionId: id, Exec: &sandboxdv1.ExecRequest{Cmd: []string{"true"}}}))
+	if connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("call on an expired session: %v", err)
+	}
+}
