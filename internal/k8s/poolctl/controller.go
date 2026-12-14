@@ -77,6 +77,8 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 	}
 	var warm []*corev1.Pod
 	var ready, claimed int32
+	agentGone := map[string]bool{} // agent pod name -> gone, per pass
+	hash := SpecHash(&pool)
 	for i := range pods.Items {
 		p := &pods.Items[i]
 		if p.DeletionTimestamp != nil {
@@ -101,7 +103,27 @@ func (r *Reconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Resu
 			continue
 		}
 		if p.Labels[v1.LabelSandbox] != "" {
+			gone, err := r.agentGone(ctx, p, agentGone)
+			if err != nil {
+				return ctrl.Result{}, err
+			}
+			if gone {
+				lg.Info("deleting pod of a vanished agent", "pod", p.Name, "agent", p.Annotations[v1.AnnotationAgentPod])
+				if err := r.deletePod(ctx, p, false); err != nil {
+					return ctrl.Result{}, err
+				}
+				continue
+			}
 			claimed++
+			continue
+		}
+		if p.Labels[v1.LabelSpecHash] != hash {
+			// Built from an older spec (new image, limits or runtime class).
+			// Replace it; the precondition keeps a just-claimed pod alive.
+			lg.Info("replacing outdated warm pod", "pod", p.Name)
+			if err := r.deletePod(ctx, p, true); err != nil && !apierrors.IsConflict(err) {
+				return ctrl.Result{}, err
+			}
 			continue
 		}
 		warm = append(warm, p)
@@ -183,6 +205,32 @@ func (r *Reconciler) deletePod(ctx context.Context, p *corev1.Pod, precondition 
 		return nil
 	}
 	return err
+}
+
+// agentGone reports whether the agent pod that claimed p no longer exists
+// (or is terminating). Pods claimed by an agent outside the cluster carry no
+// agent-pod annotation and are never collected this way.
+func (r *Reconciler) agentGone(ctx context.Context, p *corev1.Pod, memo map[string]bool) (bool, error) {
+	name := p.Annotations[v1.AnnotationAgentPod]
+	if name == "" {
+		return false, nil
+	}
+	if g, ok := memo[name]; ok {
+		return g, nil
+	}
+	var agent corev1.Pod
+	err := r.Reader.Get(ctx, types.NamespacedName{Namespace: p.Namespace, Name: name}, &agent)
+	gone := false
+	switch {
+	case apierrors.IsNotFound(err):
+		gone = true
+	case err != nil:
+		return false, err
+	default:
+		gone = agent.DeletionTimestamp != nil || agent.Status.Phase == corev1.PodFailed || agent.Status.Phase == corev1.PodSucceeded
+	}
+	memo[name] = gone
+	return gone, nil
 }
 
 func (r *Reconciler) deleteAllPods(ctx context.Context, ns, pool string) error {

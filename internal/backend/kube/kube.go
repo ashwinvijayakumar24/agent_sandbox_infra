@@ -38,6 +38,10 @@ type Backend struct {
 	// Agent is this node agent's id; it is stored as a label so List sees
 	// only this agent's sandboxes. It must be a valid label value.
 	Agent string
+	// AgentPod is the name of the pod this agent runs in, if any. It is
+	// recorded on claimed pods so the controller can delete them if the
+	// agent's pod disappears without cleaning up (for example a node loss).
+	AgentPod string
 	// Port is sandboxd's port in the pod (default 7000).
 	Port int
 	// Poll is how often Create looks again when no warm pod is ready
@@ -150,6 +154,9 @@ func (b *Backend) claimOne(ctx context.Context, id string) (*corev1.Pod, error) 
 			p.Annotations = map[string]string{}
 		}
 		p.Annotations[AnnotationClaimedAt] = time.Now().UTC().Format(time.RFC3339Nano)
+		if b.AgentPod != "" {
+			p.Annotations[v1.AnnotationAgentPod] = b.AgentPod
+		}
 		err := b.Client.Patch(ctx, p, patch)
 		switch {
 		case err == nil:

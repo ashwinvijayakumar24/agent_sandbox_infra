@@ -72,6 +72,8 @@ func TestCreatesHardenedWarmPods(t *testing.T) {
 		t.Error("capabilities not dropped")
 	case c.Resources.Limits.StorageEphemeral().IsZero():
 		t.Error("no ephemeral-storage limit")
+	case s.ShareProcessNamespace == nil || !*s.ShareProcessNamespace:
+		t.Error("no shared process namespace (zombies would not be reaped)")
 	case s.RestartPolicy != corev1.RestartPolicyNever:
 		t.Error("restart policy")
 	}
@@ -225,4 +227,86 @@ func TestClaimedPodsDoNotCount(t *testing.T) {
 		t.Fatal(err)
 	}
 	k8stest.Eventually(t, "dead claimed pod deleted", func() bool { return len(env.Pods(t, ns, "py")) == 0 })
+}
+
+func TestReclaimsPodsOfVanishedAgent(t *testing.T) {
+	ns := env.Namespace(t)
+	env.NewPool(t, ns, "py", 1)
+	k8stest.Eventually(t, "1 pod", func() bool { return len(env.Pods(t, ns, "py")) == 1 })
+	agent := &corev1.Pod{
+		ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "poolmgr-0"},
+		Spec:       corev1.PodSpec{Containers: []corev1.Container{{Name: "c", Image: "x"}}},
+	}
+	if err := env.Client.Create(context.Background(), agent); err != nil {
+		t.Fatal(err)
+	}
+	claim := func(p corev1.Pod, id, agentPod string) {
+		patch := client.MergeFrom(p.DeepCopy())
+		p.Labels[v1.LabelSandbox] = id
+		if agentPod != "" {
+			p.Annotations = map[string]string{v1.AnnotationAgentPod: agentPod}
+		}
+		if err := env.Client.Patch(context.Background(), &p, patch); err != nil {
+			t.Fatal(err)
+		}
+	}
+	claim(env.Pods(t, ns, "py")[0], "sb-live", "poolmgr-0")
+	k8stest.Eventually(t, "replacement", func() bool { return len(env.Pods(t, ns, "py")) == 2 })
+	for _, p := range env.Pods(t, ns, "py") {
+		if p.Labels[v1.LabelSandbox] == "" {
+			claim(p, "sb-outside", "") // claimed by an agent outside the cluster
+		}
+	}
+	k8stest.Eventually(t, "replacement", func() bool { return len(env.Pods(t, ns, "py")) == 3 })
+	k8stest.Consistently(t, "live agent's pod kept", time.Second, func() bool { return len(env.Pods(t, ns, "py")) == 3 })
+
+	if err := env.Client.Delete(context.Background(), agent); err != nil {
+		t.Fatal(err)
+	}
+	k8stest.Eventually(t, "vanished agent's pod deleted", func() bool {
+		for _, p := range env.Pods(t, ns, "py") {
+			if p.Labels[v1.LabelSandbox] == "sb-live" {
+				return false
+			}
+		}
+		return true
+	})
+	var outside bool
+	for _, p := range env.Pods(t, ns, "py") {
+		outside = outside || p.Labels[v1.LabelSandbox] == "sb-outside"
+	}
+	if !outside {
+		t.Fatal("pod claimed without an agent-pod annotation was deleted")
+	}
+}
+
+func TestReplacesOutdatedWarmPods(t *testing.T) {
+	ns := env.Namespace(t)
+	env.NewPool(t, ns, "py", 2)
+	k8stest.Eventually(t, "2 pods", func() bool { return len(env.Pods(t, ns, "py")) == 2 })
+	old := map[string]bool{}
+	for _, p := range env.Pods(t, ns, "py") {
+		old[p.Name] = true
+	}
+	var pool v1.SandboxPool
+	if err := env.Client.Get(context.Background(), types.NamespacedName{Namespace: ns, Name: "py"}, &pool); err != nil {
+		t.Fatal(err)
+	}
+	patch := client.MergeFrom(pool.DeepCopy())
+	pool.Spec.Image = "asi-sandbox:v2"
+	if err := env.Client.Patch(context.Background(), &pool, patch); err != nil {
+		t.Fatal(err)
+	}
+	k8stest.Eventually(t, "pods rebuilt with the new image", func() bool {
+		pods := env.Pods(t, ns, "py")
+		if len(pods) != 2 {
+			return false
+		}
+		for _, p := range pods {
+			if old[p.Name] || p.Spec.Containers[0].Image != "asi-sandbox:v2" {
+				return false
+			}
+		}
+		return true
+	})
 }

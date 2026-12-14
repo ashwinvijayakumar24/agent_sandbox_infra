@@ -18,6 +18,13 @@ const (
 	// LabelRole marks every sandbox pod, so one NetworkPolicy and one
 	// selector cover all pools.
 	LabelRole = "sandbox.asi.dev/role"
+	// LabelSpecHash is a hash of the pool spec (without replicas) a pod was
+	// built from. Warm pods with an outdated hash are replaced.
+	LabelSpecHash = "sandbox.asi.dev/spec-hash"
+	// AnnotationAgentPod names the pod (in the same namespace) of the node
+	// agent that claimed a sandbox pod. When that pod no longer exists the
+	// agent cannot clean up, so the controller deletes the sandbox pod.
+	AnnotationAgentPod = "sandbox.asi.dev/agent-pod"
 	// RoleSandbox is the value of LabelRole on sandbox pods.
 	RoleSandbox = "sandbox"
 )

@@ -62,6 +62,7 @@ spec:
           env:
             - {name: ASI_DSN, valueFrom: {secretKeyRef: {name: asi-db, key: dsn}}}
             - {name: POD_NAMESPACE, valueFrom: {fieldRef: {fieldPath: metadata.namespace}}}
+            - {name: POD_NAME, valueFrom: {fieldRef: {fieldPath: metadata.name}}}
           securityContext: {allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: {drop: [ALL]}}
           resources: {requests: {cpu: 50m, memory: 32Mi}, limits: {memory: 256Mi}}
 ---

@@ -1,7 +1,9 @@
 package poolctl
 
 import (
+	"encoding/json"
 	"fmt"
+	"hash/fnv"
 
 	corev1 "k8s.io/api/core/v1"
 	networkingv1 "k8s.io/api/networking/v1"
@@ -42,6 +44,22 @@ func port(p *v1.SandboxPool) int32 {
 	return 7000
 }
 
+// SpecHash identifies the pod-shaping part of a pool's spec: everything
+// except the replica count.
+func SpecHash(p *v1.SandboxPool) string {
+	spec := p.Spec.DeepCopy()
+	spec.Replicas = 0
+	b, _ := json.Marshal(spec)
+	h := fnv.New64a()
+	_, _ = h.Write(b)
+	_, _ = h.Write([]byte(podSpecVersion))
+	return fmt.Sprintf("%016x", h.Sum64())
+}
+
+// podSpecVersion changes whenever BuildPod changes what it produces, so an
+// upgraded controller replaces warm pods built by an older one.
+const podSpecVersion = "2"
+
 // BuildPod returns a new warm pod for pool p: non-root, read-only root
 // filesystem with writable emptyDirs for /work and /tmp, no service-account
 // token, no capabilities, seccomp RuntimeDefault, and resource limits
@@ -80,7 +98,7 @@ func BuildPod(p *v1.SandboxPool) *corev1.Pod {
 		ObjectMeta: metav1.ObjectMeta{
 			GenerateName: p.Name + "-",
 			Namespace:    p.Namespace,
-			Labels:       map[string]string{v1.LabelPool: p.Name, v1.LabelRole: v1.RoleSandbox},
+			Labels:       map[string]string{v1.LabelPool: p.Name, v1.LabelRole: v1.RoleSandbox, v1.LabelSpecHash: SpecHash(p)},
 			OwnerReferences: []metav1.OwnerReference{{
 				APIVersion: v1.GroupVersion.String(), Kind: "SandboxPool", Name: p.Name, UID: p.UID,
 				Controller: ptr.To(true), BlockOwnerDeletion: ptr.To(true),
@@ -92,6 +110,11 @@ func BuildPod(p *v1.SandboxPool) *corev1.Pod {
 			EnableServiceLinks:            ptr.To(false),
 			RuntimeClassName:              p.Spec.RuntimeClassName,
 			TerminationGracePeriodSeconds: ptr.To[int64](1),
+			// sandboxd would otherwise be PID 1 and inherit every orphaned
+			// process, and it does not reap them, so their zombies would hold
+			// PIDs until the pod's PID limit is exhausted. With a shared
+			// process namespace the pause container is PID 1 and reaps them.
+			ShareProcessNamespace: ptr.To(true),
 			SecurityContext: &corev1.PodSecurityContext{
 				RunAsNonRoot:   ptr.To(true),
 				RunAsUser:      ptr.To[int64](SandboxUID),

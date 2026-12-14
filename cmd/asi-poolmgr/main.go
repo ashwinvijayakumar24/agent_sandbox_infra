@@ -37,6 +37,7 @@ func main() {
 	metricsAddr := flag.String("metrics", "", "address for /metrics")
 	k8sNS := flag.String("k8s-namespace", cli.Env("POD_NAMESPACE", "default"), "namespace of the SandboxPool (kubernetes)")
 	k8sPool := flag.String("k8s-pool", "", "SandboxPool to claim pods from (kubernetes; default: --pool)")
+	k8sAgentPod := flag.String("k8s-agent-pod", cli.Env("POD_NAME", ""), "this agent's pod name, recorded on claimed pods so the controller can reclaim them if the pod vanishes (kubernetes)")
 	k8sPort := flag.Int("k8s-port", 7000, "sandboxd port in sandbox pods (kubernetes)")
 	flag.Parse()
 	if *kind == "kubernetes" {
@@ -77,7 +78,7 @@ func main() {
 		if *k8sPool == "" {
 			*k8sPool = *pool
 		}
-		b = &kube.Backend{Client: c, Namespace: *k8sNS, Pool: *k8sPool, Agent: *id, Port: *k8sPort}
+		b = &kube.Backend{Client: c, Namespace: *k8sNS, Pool: *k8sPool, Agent: *id, AgentPod: *k8sAgentPod, Port: *k8sPort}
 	default:
 		log.Error("unknown backend", "backend", *kind)
 		os.Exit(2)

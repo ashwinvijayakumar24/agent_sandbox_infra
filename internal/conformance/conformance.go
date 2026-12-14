@@ -218,15 +218,17 @@ func Run(t *testing.T, r sandbox.Runner, cfg Config) {
 		if cfg.PodPidsLimit <= 0 {
 			t.Skip("no pod PID limit configured")
 		}
-		res := run(t, r, sandbox.RunRequest{
-			Cmd:    []string{cfg.Python, "-c", "import os, time\nn=0\ntry:\n    while n < 100000:\n        if os.fork() == 0:\n            time.sleep(20); os._exit(0)\n        n += 1\nexcept OSError:\n    print('blocked', n)"},
-			Limits: sandbox.Limits{WallS: 15},
-		})
+		// Fork a bounded number of children past the limit, so a runtime
+		// that does not enforce it ends the loop instead of wedging the
+		// sandbox for the checks that follow.
+		prog := fmt.Sprintf("import os, time\nn=0\ntry:\n    while n < %d:\n        if os.fork() == 0:\n            os.execv('/bin/sleep', ['sleep', '5'])\n        n += 1\n    print('notblocked', n)\nexcept OSError:\n    print('blocked', n)", cfg.PodPidsLimit+32)
+		res := run(t, r, sandbox.RunRequest{Cmd: []string{cfg.Python, "-c", prog}, Limits: sandbox.Limits{WallS: 30}})
 		var n int
 		if _, err := fmt.Sscanf(res.Stdout, "blocked %d", &n); err != nil || n >= cfg.PodPidsLimit {
-			t.Fatalf("fork loop not stopped below %d: %+v", cfg.PodPidsLimit, res)
+			t.Fatalf("fork loop not stopped below %d: stdout %q timed_out %v", cfg.PodPidsLimit, res.Stdout, res.TimedOut)
 		}
 		t.Logf("fork loop stopped after %d children", n)
+		time.Sleep(6 * time.Second) // let the children exit before the next check
 	})
 
 	t.Run("concurrent_runs", func(t *testing.T) {
