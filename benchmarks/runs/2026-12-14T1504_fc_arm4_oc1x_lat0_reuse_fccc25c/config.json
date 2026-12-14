@@ -1,0 +1,17 @@
+{
+  "name": "fc_arm4_oc1x_lat0_reuse",
+  "traces": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/traces_rl_v2/traces.jsonl.gz",
+  "tasks": 3000,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0,
+  "python": "python3",
+  "heartbeat_s": 10,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "reuse_max": 20,
+  "recheck": 8,
+  "arrival_rate_per_s": 0,
+  "note": "PACE session 17158568, 2 sandbox nodes, firecracker, faults=0, reuse_max=20, rate=0/s, cold=0, target=8, capacity=8, pool_flags="
+}

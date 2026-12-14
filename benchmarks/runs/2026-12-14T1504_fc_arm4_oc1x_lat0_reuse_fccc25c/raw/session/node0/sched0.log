@@ -1,0 +1,2 @@
+{"time":"2026-12-14T15:02:08.354534074-05:00","level":"INFO","msg":"became leader","component":"scheduler"}
+{"time":"2026-12-14T15:04:32.581179382-05:00","level":"INFO","msg":"lost leadership","component":"scheduler"}
