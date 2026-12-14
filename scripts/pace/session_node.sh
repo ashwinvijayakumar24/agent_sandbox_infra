@@ -52,7 +52,7 @@ if [ "$NODE" = 0 ]; then
   umask 077; echo "$DSN" > "$J/dsn.tmp" && mv "$J/dsn.tmp" "$J/dsn"; umask 022
   export ASI_DSN=$DSN
   start_api() { "$BIN/asi-api" --listen "$IP:18080" --metrics "$IP:19090" >> "$LOG/api.log" 2>&1 & API=$!; }
-  start_sched() { "$BIN/asi-scheduler" --metrics "$IP:1910$1" >> "$LOG/sched$1.log" 2>&1 & eval "SCHED$1=$!"; }
+  start_sched() { "$BIN/asi-scheduler" --metrics "$IP:1910$1" ${ASI_SCHED_FLAGS:-} >> "$LOG/sched$1.log" 2>&1 & eval "SCHED$1=$!"; }
   start_api; sleep 2  # the API applies migrations
   start_sched 0; start_sched 1
   # Wait for every sandbox node to report ready, then for warm pools.
@@ -86,6 +86,14 @@ if [ "$NODE" = 0 ]; then
         --out "$OUT/raw/reuse20_tf0.05_stopfail" ) > "$OUT/raw/bench_reuse20_tf005.log" 2>&1
     echo "m6 run folder: $OUT" > "$LOG/bench.out"
     sleep 1 & BENCH=$!
+  elif [ "${ASI_MODE:-bench}" = fair ]; then
+    # M7: four tenants (weights 2:1, a capped tenant, RL-priority bursts)
+    # saturating every sandbox node for ASI_FAIR_MIN minutes.
+    "$BIN/asi-fair" --traces "$ASI_TRACES" --name "${ASI_NAME:-m7_fairness_pace}" --duration "${ASI_FAIR_MIN:-10}m" \
+      --latency-scale "${ASI_LATENCY_SCALE:-0.3}" --python python3 \
+      --note "PACE session $SLURM_JOB_ID, $want sandbox nodes x ${ASI_TARGET:-32} sandboxes / ${ASI_CAPACITY:-32} slots, podman, sched_flags=${ASI_SCHED_FLAGS:-}" \
+      --runs "$STORE/asi_runs/bench_runs" > "$LOG/bench.out" 2> "$LOG/bench.err" &
+    BENCH=$!
   else
   "$BIN/asi-bench" --traces "$ASI_TRACES" --tasks "${ASI_TASKS:-4000}" --name "${ASI_NAME:-m25_podman_session}" \
     --latency-scale "${ASI_LATENCY_SCALE:-0}" --python python3 --heartbeat-s 10 --reuse-max "${ASI_REUSE_MAX:-0}" --rate "${ASI_RATE:-0}" \
