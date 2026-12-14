@@ -364,7 +364,26 @@ The verifier boundary matters for RL. If the agent could edit the test files or 
 
 The Firecracker backend also shrinks the overlap. Agent Sandbox targets Kubernetes only, while `asi` schedules across a Kubernetes cluster and a Slurm cluster through one interface.
 
-**Unsure:** I have not read Agent Sandbox's source. Its claim path may already be faster than I assume, and its API may have changed since March 2026. Read the repo in Milestone 8 before finalizing the controller, and update this section.
+**What the source shows (read in M8, commit `fc1fc81`, 2026-12-12).** The earlier "Unsure" note is now settled. The project is at release v1.0.2 with a `v1beta1` API, so it is further along than this plan assumed.
+
+*What it provides.* There are four resources in two API groups:
+
+- `Sandbox` (group `agents.x-k8s.io`) owns exactly one pod. It can also own a headless Service, which gives the sandbox a stable DNS name, and persistent volume claims. It supports suspend and resume: suspending deletes the pod but keeps the volumes, and resuming starts a new pod on them.
+- `SandboxTemplate`, `SandboxWarmPool` and `SandboxClaim` (group `extensions.agents.x-k8s.io`) add pooling on top. A template is a pod blueprint plus a NetworkPolicy. A warm pool keeps N `Sandbox` objects (not bare pods) built from a template. A claim names a warm pool and receives one of its sandboxes.
+
+*How a claim is served.* The claim controller keeps an in-memory queue of adoptable sandboxes per pool, fed by watch events. It prefers ready ones and spreads claims across nodes. Adoption is two API writes: it annotates the claim with the sandbox's name, then rewrites the sandbox's labels and owner reference to point at the claim, guarded by a resourceVersion precondition (optimistic locking, which makes the write fail if anyone else changed the object first). If no warm sandbox has a pod IP within 2 seconds, the claim falls back to creating a sandbox from scratch. The project's own measurements are about 300 claims per second in a burst at p90 under 200 ms, and 70 to 85 per second sustained with refill. Their pod cold start was 42 to 50 seconds, which is why the warm pool exists at all.
+
+*Isolation.* The controller sets no RuntimeClass itself; gVisor and Kata appear only in examples. For templated sandboxes it does apply secure defaults: no service-account token, a NetworkPolicy that admits ingress only from its router and allows egress to the public internet but not to private address ranges, and public DNS servers instead of cluster DNS. Clients reach sandboxes through a `sandbox-router` reverse proxy keyed by a header.
+
+**How `asi`'s design relates.** The overall shape is the same: a controller keeps warm pods, and a claim takes one with an optimistic-lock write. The differences are deliberate:
+
+1. *Where the claim lives.* Upstream records a claim as a `SandboxClaim` object in etcd. `asi` records it as a row in Postgres, and the Kubernetes side only sees a label patch on the pod (`docs/DECISIONS.md` D6). That keeps thousands of short-lived claims per minute out of etcd, which matters for RL workloads that use a fresh sandbox per task.
+2. *What the pool holds.* Upstream pools `Sandbox` objects, each owning a pod, so one claim touches two objects. `asi` pools bare pods, so a claim is one patch. The cost is that `asi` has no suspend, no volumes and no stable DNS name per sandbox, none of which a stateless RL tool call needs.
+3. *Egress.* Upstream allows public egress by default because its agents browse and install packages. `asi` denies all egress, because the agent loop and the model keys stay in the worker (section 2.6).
+4. *Dead pods.* Upstream recreates a sandbox's pod under the same name, since the sandbox is long-lived. `asi` never restarts a claimed sandbox: its state is gone, so the pool manager marks it dead and the task retries from Postgres.
+5. *Over-creation.* Upstream guards against creating too many pods from a stale cache with ReplicaSet-style "expectations". `asi`'s controller lists pods uncached on every reconcile instead, which is simpler and cheap at this scale.
+
+The decision above stands. The comparison run in the stretch goals should measure claim latency and claims per second for both at the same pool size, because upstream's numbers (p90 under 200 ms at 300 per second) are the bar to beat.
 
 ### 2.8 How it plugs into `rl-post-training-systems`
 
