@@ -34,4 +34,5 @@ A dated log of what was done in each working session. Newest entries at the bott
 - Reset now kills stray processes on Kubernetes (`sandboxd --pod-pid-namespace`), verified on kind under gVisor and runc.
 - M3 / A8: Firecracker on PACE, by the owner's decision before PACE's answer (D7). `sandboxd --vm-init`, a read-only ext4 root built from the sandbox image, and a `Firecracker` backend in the pool manager. Conformance 10/10 protections; ready 0.68 s. Against Podman: -2.6% at 0.2× latency, -15% with no latency, equal with reuse, equal under the A1 faults. The warm pool cuts Firecracker task latency 20% (Podman 6%).
 - Bug found by the Firecracker fault runs: killed VMs leaked memory budget until a node stopped creating (fixed in `af2fdc2`; two runs kept, not counted).
+- Arm 6 (stretch goal): Firecracker snapshot restore. Restore to ready 53-62 ms (boot 0.67 s); with no model latency 89,722/h, +20% over Podman and +41% over booted Firecracker; within 4% of both at 0.2× latency. Restored VMs reseed their random generator (VMGenID). New `asi-exec` command for checking one sandbox by hand.
 - Still blocked: the AWS run (B3, credentials); `v1.0` waits for B3.

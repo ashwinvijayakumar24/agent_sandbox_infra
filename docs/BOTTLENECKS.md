@@ -12,7 +12,7 @@ acceptable-use question, by the owner's decision (`docs/DECISIONS.md` D7).
 | Prediction | Verdict so far |
 |---|---|
 | 1. Sandbox creation is the first bottleneck, not CPU | **Refuted on PACE at realistic latency**; creation costs 31% at zero latency; Kubernetes part pending |
-| 2. Firecracker beats Kubernetes on creation; gVisor slower on file-heavy work | **Half tested.** Firecracker measured against Podman, not Kubernetes: 0.6 s slower to create, equal with reuse |
+| 2. Firecracker beats Kubernetes on creation; gVisor slower on file-heavy work | **Half tested.** Against Podman, not Kubernetes: booted VMs 0.6 s slower to create; snapshot-restored VMs faster than containers |
 | 3. Warm claims are 10-100× faster than cold starts | **Held** for the claim itself; end-to-end effect 6% on Podman, 20% on Firecracker |
 | 4. Reuse raises throughput substantially | **Mixed**: +3% at latency 0.2, +31% at zero latency, +38-81% on the remote-sandbox path |
 | 5. 2× CPU overcommit is nearly free with real model latency, not at zero | **Held** in both halves |
@@ -86,7 +86,15 @@ sandbox nodes, 8 cores each, 3,000 replayed episodes):
 So on PACE, microVM isolation (all ten conformance protections, against eight
 for Podman) costs only boot time, and the system's warm pool and reuse make
 that cost small. Snapshots (restoring a booted VM instead of booting it) were
-not tried; they are the usual next step when creation matters.
+tried next (arm 6) and remove even that cost: a restore answers in 53-62 ms,
+faster than creating a container, and with no model latency snapshot-restored
+Firecracker runs 89,722 per hour, 20% above Podman and 41% above booted
+Firecracker. At 0.2× latency the three are within 4%. On PACE, then, the
+prediction's real question (is microVM creation fast enough?) is answered
+yes, provided VMs are restored rather than booted
+([`…1842_fc_snap_arm4_oc1x_lat0`](../benchmarks/runs/2026-12-14T1842_fc_snap_arm4_oc1x_lat0_e7540d3/),
+[`…1851_fc_snap_arm4_oc1x_lat02`](../benchmarks/runs/2026-12-14T1851_fc_snap_arm4_oc1x_lat02_e7540d3/),
+[`…1858_fc_snap_arm1_cold`](../benchmarks/runs/2026-12-14T1858_fc_snap_arm1_cold_e7540d3/)).
 Runs: [`…1500_fc_arm4_oc1x_lat02`](../benchmarks/runs/2026-12-14T1500_fc_arm4_oc1x_lat02_fccc25c/),
 [`…1455_fc_arm4_oc1x_lat0`](../benchmarks/runs/2026-12-14T1455_fc_arm4_oc1x_lat0_fccc25c/),
 [`…1504_fc_arm4_oc1x_lat0_reuse`](../benchmarks/runs/2026-12-14T1504_fc_arm4_oc1x_lat0_reuse_fccc25c/).

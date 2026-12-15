@@ -164,6 +164,7 @@ The `Firecracker` backend (`internal/backend/firecracker.go`) boots one microVM 
 - **Memory budget.** Each VM's memory is fixed at boot (512 MiB by default). `Create` refuses a VM once the sum would pass `--fc-mem-budget-mb`, which the session sets to the job's memory minus 4 GiB. Without it, Slurm's out-of-memory killer would pick a VM or the pool manager.
 - **No jailer.** The jailer needs root, so each Firecracker process runs as the PACE user with Firecracker's default seccomp filter, in its own process group so `Destroy` can kill it whole.
 - **Cost.** A VM is ready about 0.68 s after launch, and the pool's create p50 is about 0.75 s against 0.12-0.34 s for a Podman container. That is the whole throughput difference in arm 4 (`docs/BOTTLENECKS.md`, prediction 2).
+- **Snapshot mode (`--fc-snapshot`, arm 6).** The first `Create` boots a template VM, runs Python once in it, pauses it and takes a full snapshot to `Dir/_snap`; every later VM is a Firecracker process started with an API socket that loads that snapshot and resumes. The vsock path in the VM config is relative (`v.sock`) and each Firecracker runs in its own directory, so every VM restored from the one snapshot gets its own socket. Restored VMs map the memory file copy-on-write and report the template's id in `Health` (nothing checks it). The guest kernel has `CONFIG_VMGENID`, so it reseeds its random generator on restore. Create p50 falls to 27-52 ms.
 
 ### 3.7 On Kubernetes: gVisor pods
 
