@@ -19,6 +19,7 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **A7** | Remote sandbox as fast as local | with reuse **49–74 vs 35–56** executions/s at 16–128 clients; **52 vs 57** at 256; without reuse **35–41** | Earned with reuse up to 128 clients; not at 256, and not without reuse |
 | **A8** | Firecracker microVM isolation on PACE | all **10/10** protections (Podman: 8); throughput **-2.6%** vs Podman at 0.2× latency, **equal** with reuse and under faults | Earned (after Checkpoint B; D7) |
 | **A9** | Snapshot restore (arm 6) makes microVMs cheap to create | create p50 **27-52 ms** (Podman 0.10-0.34 s); **+20%** over Podman with no model latency | Earned (stretch goal) |
+| **A10** | Scale on PACE | **50,000** trajectories on 132 sandbox cores (264 slots): **365k**/hour overall, **439k**/hour in steady state, slots **97%** busy; **0** duplicates | Earned (one run; below the plan's 150-250 cores) |
 | **B2** | Fair share, quotas and RL priority | weights 2:1 → **1.988 / 1.993** over 10 min; capped tenant peak **4 / 4** (from metrics and from attempts); RL p99 queue wait **1.03 s / 0.89 s** while batch saturates 48 slots (with / without warm reserve) | Earned (phase 2, PACE) |
 | **B1** | Eval mode reproduces the RL repo's own eval | pass@1 **0.486 vs 0.468** (sampled), **0.420 vs 0.435** (greedy); paired difference CI contains 0 | Earned (phase 2) |
 | **B3** | RL trainer trains through the remote sandbox | **20 / 20** GRPO steps, Llama 3.2 3B on 2x H100, 13,603 sandbox calls with **0** errors; training time **405 s vs 626 s** with the trainer's local sandbox (one run each) | Earned (phase 2, PACE) |
@@ -58,6 +59,22 @@ All 3,000 tasks submitted at once to 2 sandbox nodes (16 cores), with 1, 2 or 4 
 An agent episode spends most of its time waiting for the model, and during that wait its sandbox's core is idle. So packing two sandboxes per core nearly doubles throughput at a 5% slower median; four per core gives 2.7× at a 44% slower median. **With real (5×) model latency the idle share is larger**, so these ratios understate the headroom rather than overstate it. vCPU-hours count sandbox-node cores only (16), not the control node.
 
 *Artifacts: [`…0027_ckA_arm5_oc1x_c9b29a4`](benchmarks/runs/2026-12-14T0027_ckA_arm5_oc1x_c9b29a4/), [`…0012_ckA_arm5_oc2x_7ff4045`](benchmarks/runs/2026-12-14T0012_ckA_arm5_oc2x_7ff4045/), [`…0010_ckA_arm5_oc4x_7ff4045`](benchmarks/runs/2026-12-14T0010_ckA_arm5_oc4x_7ff4045/).*
+
+### A10: 50,000 trajectories at scale
+
+The plan's headline PACE run: 11 sandbox nodes of 12 cores (264 slots at 2 per core) plus one control node running Postgres and both schedulers, with 50,000 replayed trajectories submitted at once at 0.2× latency.
+
+| Measure | Value |
+|---|---|
+| Succeeded | 49,986 of 50,000 (the 14 failures are one known episode with unseeded randomness) |
+| Whole run | 493 s, **365,043** trajectories/hour |
+| Steady state | **121.8** results/s (438,517/hour); ceiling for 264 slots 125.8/s, so **97%** busy |
+| Assignment to start, p50 | 32 ms |
+| Retries, duplicate results | 0, 0 |
+
+The control plane kept up: at about 120 tasks per second, a single Postgres and scheduler left the slots, not the coordination, as the limit. Per slot, this run matched the 16-slot session (0.46 vs 0.44 results per second), so scaling from 16 to 264 slots was about linear. **The slow part was submitting.** Nothing ran for the first 76 s, because every task stored its whole 42 KB episode and the run wrote 2 GB in one transaction. Storing each distinct episode once (`f034561`) cut a 50,000-task submit from 40 s to 5 s on the laptop. The first request, for 8 whole 24-core nodes, waited about 6 hours on a full partition and was cancelled before it started; half-node requests fit beside other jobs and started about 15 minutes after submission. So this run has 132 sandbox cores, below the plan's 150-250.
+
+*Artifacts: [`…0121_scale_podman_11n_oc2x_e7540d3`](benchmarks/runs/2026-12-15T0121_scale_podman_11n_oc2x_e7540d3/), [`…0026_submit_inline_3cd21e7`](benchmarks/runs/2026-12-15T0026_submit_inline_3cd21e7/), [`…0029_submit_dedup_f034561`](benchmarks/runs/2026-12-15T0029_submit_dedup_f034561/).*
 
 ### A4: warm pool versus cold start
 
@@ -188,6 +205,7 @@ Each of these is recorded with its run folder in [`benchmarks/FINDINGS.md`](benc
 - **Sandboxes had internet access.** The RL suite's network test reached `example.com` through Docker's default bridge network. Containers now start with no network and sandboxd is reached through a forwarded Unix socket.
 - **Syncing binaries killed running jobs.** Replacing a binary on PACE's network file system while another node ran it crashed four sessions with SIGBUS. Jobs now run node-local copies, and uploads go to versioned directories behind an atomic symlink.
 - **Killed microVMs leaked memory budget** (A8): a node stopped creating VMs after enough faults, until the backend learned to forget VMs that exit on their own.
+- **Submitting a large run held up the whole run** (A10): 50,000 tasks each stored their whole episode, and nothing could start during the first 76 s, spent in one 2 GB transaction. Each distinct spec is now stored once.
 - **A reuse feature that never ran** (A5), because the fallback kept results correct.
 - **Remote claims polled the database** with independent backoff, idling freed sandboxes and serving requests out of order (A7).
 

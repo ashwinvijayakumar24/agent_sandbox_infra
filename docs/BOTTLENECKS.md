@@ -22,7 +22,9 @@ The short version: on PACE with rootless Podman, starting a sandbox is so cheap
 limit. CPU was the first limit the benchmarks reached. The expensive problems
 that did show up were in coordination, not in sandboxes: a database lock held
 during cancellation, a claim path that polled, and a pool that overshot its
-target. They are listed at the end.
+target. They are listed at the end. The 50,000-trajectory scale session
+added one more of the same kind: submitting the run held up every task
+for its first 76 s.
 
 ## 1. "Sandbox creation will be the first bottleneck, not CPU"
 
@@ -187,6 +189,16 @@ PACE half.
 | Cancelling a large run in one transaction | Workers' commits blocked; one RL burst waited 106 s | Cancel in chunks that skip held rows (`cb9f2db`) |
 | Claims that polled Postgres with independent backoff | Freed sandboxes sat idle; remote sandbox at 256 clients: 43 vs 57 exec/s, p99 12.4 s vs 4.5 s | One first-in, first-out dispatcher per pool |
 | Reuse reservations not counted toward the pool target | One node reached 139 warm sandboxes with a target of 8 | Count them (`d00d4b9`), plus a hard cap `--max-total` |
+| Every task stored its 42 KB episode inline | A 50,000-task run spent its first 76 s (15% of wall time) in one 2 GB submit transaction | Store each distinct spec once (`f034561`): 40 s to 5 s on the laptop |
+
+**The control plane at scale.** The headline session ran 50,000 replayed
+trajectories on 11 sandbox nodes (264 slots on 132 cores) at 0.2× latency
+([`…0121_scale_podman_11n_oc2x_e7540d3`](../benchmarks/runs/2026-12-15T0121_scale_podman_11n_oc2x_e7540d3/)).
+In steady state it completed 121.8 tasks per second against a ceiling of
+125.8 for that many slots, so slots were 97% busy. A task started 32 ms
+(p50) after it was assigned, and the scheduler assigned about 6 tasks per
+2.7 ms claim. At this rate one Postgres and one scheduler are not the limit;
+more throughput needs more sandbox slots. Only the submit, above, was slow.
 
 One more slow path is outside this project. In the GRPO runs, the RL
 trainer's own local sandbox made each episode wait about 8.3 s on the sandbox,

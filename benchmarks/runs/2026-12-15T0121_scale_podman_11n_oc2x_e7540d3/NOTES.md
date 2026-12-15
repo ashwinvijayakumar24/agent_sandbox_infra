@@ -4,7 +4,7 @@
 
 PLAN.md's headline PACE benchmark (20,000-50,000 trajectories on about 150-250 cores), on `e7540d3`. 12 `embers` nodes with 12 cores and 32 GB each: node 0 runs Postgres, two schedulers (leader and standby) and the benchmark driver; nodes 1-11 each run a rootless Podman pool manager and a worker with 24 warm sandboxes and 24 worker slots (2 per core). That is 132 sandbox cores and 264 slots. 50,000 replayed RL trajectories from `traces_rl_v2` (2,000 episodes, each used 25 times), model latency scaled to 0.2x, all submitted at once.
 
-Shape change, recorded honestly: the first attempt (job 17165520) asked for 8 whole 24-core nodes (168 sandbox cores). It waited about 6 hours on priority while the partition had no idle nodes, and was cancelled before it started; it produced no data. Half-node requests fit beside other jobs and started within minutes. 132 sandbox cores is below the plan's 150-250.
+Shape change, recorded honestly: the first attempt (job 17165520) asked for 8 whole 24-core nodes (168 sandbox cores). It waited about 6 hours on priority while the partition had no idle nodes, and was cancelled before it started; it produced no data. Half-node requests fit beside other jobs; this one started about 15 minutes after submission. 132 sandbox cores is below the plan's 150-250.
 
 ## Results
 

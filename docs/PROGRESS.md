@@ -36,3 +36,8 @@ A dated log of what was done in each working session. Newest entries at the bott
 - Bug found by the Firecracker fault runs: killed VMs leaked memory budget until a node stopped creating (fixed in `af2fdc2`; two runs kept, not counted).
 - Arm 6 (stretch goal): Firecracker snapshot restore. Restore to ready 53-62 ms (boot 0.67 s); with no model latency 89,722/h, +20% over Podman and +41% over booted Firecracker; within 4% of both at 0.2× latency. Restored VMs reseed their random generator (VMGenID). New `asi-exec` command for checking one sandbox by hand.
 - Still blocked: the AWS run (B3, credentials); `v1.0` waits for B3.
+
+## 2026-12-15
+
+- Headline scale session (A10): 50,000 replayed trajectories on 11 Podman nodes (132 cores, 264 slots), 365,043/h overall and 438,517/h in steady state, slots 97% busy, no duplicates. An 8-node whole-node request waited about 6 hours and was cancelled unstarted; half-node requests started about 15 minutes after submission.
+- Bottleneck found by it: the submit transaction (76 s, 2 GB of inline episode specs). Fixed in `f034561` with a content-addressed `task_specs` table; new `asi-submitbench` measures submit alone (50,000 tasks: 40 s to 5 s on the laptop). Re-run on PACE queued.
