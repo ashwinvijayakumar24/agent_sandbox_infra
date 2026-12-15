@@ -164,7 +164,7 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	if _, err := s.Pool.Exec(ctx, `TRUNCATE runs, tenants, tasks, workers, agents, sandboxes, attempts, results, rejected_commits CASCADE`); err != nil {
+	if _, err := s.Pool.Exec(ctx, `TRUNCATE runs, tenants, tasks, task_specs, workers, agents, sandboxes, attempts, results, rejected_commits CASCADE`); err != nil {
 		log.Fatal(err)
 	}
 	eps, err := bench.LoadTraces(c.Traces)

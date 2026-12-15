@@ -294,11 +294,13 @@ func Compute(runID string, eps []Episode, nBoot int, seed uint64) Report {
 // LoadEpisodes reads every task of a run with its result.
 func LoadEpisodes(ctx context.Context, s *store.Store, runID string) ([]Episode, error) {
 	rows, err := s.Pool.Query(ctx, `
-		SELECT t.id, t.state, coalesce(t.spec->'problem'->>'id', ''), coalesce(t.spec->>'kind', 'sampled'),
-		       coalesce((t.spec->>'sample')::int, 0), r.output,
+		SELECT t.id, t.state, coalesce(sp.spec->'problem'->>'id', ''), coalesce(sp.spec->>'kind', 'sampled'),
+		       coalesce((sp.spec->>'sample')::int, 0), r.output,
 		       (SELECT timings FROM attempts a WHERE a.task_id=t.id AND a.attempt=r.attempt),
 		       (SELECT failure FROM attempts a WHERE a.task_id=t.id AND a.failure IS NOT NULL ORDER BY attempt DESC LIMIT 1)
 		FROM tasks t LEFT JOIN results r ON r.task_id=t.id
+		LEFT JOIN task_specs ts ON ts.hash=t.spec_ref
+		CROSS JOIN LATERAL (SELECT coalesce(t.spec, ts.body) AS spec) sp
 		WHERE t.run_id=$1 ORDER BY t.idx`, runID)
 	if err != nil {
 		return nil, err

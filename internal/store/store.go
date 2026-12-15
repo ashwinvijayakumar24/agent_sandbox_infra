@@ -6,7 +6,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"sort"
@@ -159,12 +161,7 @@ func (s *Store) CreateRun(ctx context.Context, r RunSpec) (id string, created bo
 		if _, e := tx.Exec(ctx, `INSERT INTO tenants (id) VALUES ($1) ON CONFLICT DO NOTHING`, r.Tenant); e != nil {
 			return e
 		}
-		rows := make([][]any, len(r.Tasks))
-		for i, t := range r.Tasks {
-			rows[i] = []any{fmt.Sprintf("%s/%06d", r.ID, i), r.ID, i, r.Tenant, r.Priority, r.Pool, t}
-		}
-		if _, e := tx.CopyFrom(ctx, pgx.Identifier{"tasks"},
-			[]string{"id", "run_id", "idx", "tenant", "priority", "pool", "spec"}, pgx.CopyFromRows(rows)); e != nil {
+		if e := insertTasks(ctx, tx, r.ID, 0, r.Tenant, r.Priority, r.Pool, r.Tasks); e != nil {
 			return e
 		}
 		id, created = r.ID, true
@@ -352,17 +349,56 @@ func (s *Store) AppendTasks(ctx context.Context, runID string, tasks [][]byte) e
 		if err := tx.QueryRow(ctx, `SELECT count(*) FROM tasks WHERE run_id=$1`, runID).Scan(&n); err != nil {
 			return err
 		}
-		rows := make([][]any, len(tasks))
-		for i, t := range tasks {
-			rows[i] = []any{fmt.Sprintf("%s/%06d", runID, n+i), runID, n + i, tenant, prio, pool, t}
-		}
-		if _, err := tx.CopyFrom(ctx, pgx.Identifier{"tasks"},
-			[]string{"id", "run_id", "idx", "tenant", "priority", "pool", "spec"}, pgx.CopyFromRows(rows)); err != nil {
+		if err := insertTasks(ctx, tx, runID, n, tenant, prio, pool, tasks); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `UPDATE runs SET n_tasks = greatest(n_tasks, $2) WHERE id=$1`, runID, n+len(tasks))
 		return err
 	})
+}
+
+// insertTasks adds tasks idx first.. of a run. Each distinct spec is stored
+// once in task_specs, keyed by the SHA-256 of its bytes, and a task holds
+// only the key: a replay run that cycles 2,000 episodes through 50,000 tasks
+// writes each 42 KB episode once instead of 25 times. Specs go through a
+// temporary table so a spec another run already stored is skipped (ON
+// CONFLICT DO NOTHING), which also makes concurrent submitters safe.
+func insertTasks(ctx context.Context, tx pgx.Tx, runID string, first int, tenant string, prio int, pool string, tasks [][]byte) error {
+	if len(tasks) == 0 {
+		return nil
+	}
+	refs := make([]string, len(tasks))
+	seen := make(map[string]bool, len(tasks))
+	var specs [][]any
+	for i, t := range tasks {
+		sum := sha256.Sum256(t)
+		h := hex.EncodeToString(sum[:])
+		refs[i] = h
+		if !seen[h] {
+			seen[h] = true
+			specs = append(specs, []any{h, t})
+		}
+	}
+	if _, err := tx.Exec(ctx, `CREATE TEMP TABLE task_specs_in (hash text, body jsonb) ON COMMIT DROP`); err != nil {
+		return err
+	}
+	if _, err := tx.CopyFrom(ctx, pgx.Identifier{"task_specs_in"}, []string{"hash", "body"}, pgx.CopyFromRows(specs)); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO task_specs (hash, body) SELECT hash, body FROM task_specs_in
+		ON CONFLICT (hash) DO NOTHING`); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DROP TABLE task_specs_in`); err != nil {
+		return err
+	}
+	rows := make([][]any, len(tasks))
+	for i := range tasks {
+		rows[i] = []any{fmt.Sprintf("%s/%06d", runID, first+i), runID, first + i, tenant, prio, pool, refs[i]}
+	}
+	_, err := tx.CopyFrom(ctx, pgx.Identifier{"tasks"},
+		[]string{"id", "run_id", "idx", "tenant", "priority", "pool", "spec_ref"}, pgx.CopyFromRows(rows))
+	return err
 }
 
 // ErrRunClosed means the run is no longer accepting tasks.

@@ -538,8 +538,9 @@ func (s *Store) RemoveWorker(ctx context.Context, id string) error {
 
 // PollAssigned returns attempts assigned to a worker that it has not started.
 func (s *Store) PollAssigned(ctx context.Context, workerID string) ([]Work, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT a.task_id, a.attempt, t.run_id, t.spec, a.sandbox_id, s.endpoint, r.heartbeat_s, r.task_timeout_s, a.assigned_at
+	rows, err := s.Pool.Query(ctx, `SELECT a.task_id, a.attempt, t.run_id, coalesce(t.spec, ts.body), a.sandbox_id, s.endpoint, r.heartbeat_s, r.task_timeout_s, a.assigned_at
 		FROM attempts a JOIN tasks t ON t.id=a.task_id JOIN runs r ON r.id=t.run_id JOIN sandboxes s ON s.id=a.sandbox_id
+		LEFT JOIN task_specs ts ON ts.hash=t.spec_ref
 		WHERE a.worker_id=$1 AND a.state='ASSIGNED'`, workerID)
 	if err != nil {
 		return nil, err

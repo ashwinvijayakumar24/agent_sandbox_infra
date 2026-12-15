@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -442,5 +443,58 @@ func TestReuseWithinRun(t *testing.T) {
 	}
 	if st, _ := state(mine.SandboxID); st != "draining" {
 		t.Fatalf("reserved sandbox of a finished run is %s, want draining", st)
+	}
+}
+
+// Repeated specs are stored once and every task still reads its own spec,
+// whether it was written by reference (CreateRun, AppendTasks) or inline (a
+// row from before migration 004).
+func TestTaskSpecsStoredOnce(t *testing.T) {
+	s, _ := testStore(t)
+	ctx := context.Background()
+	a, b := []byte(`{"episode": "a"}`), []byte(`{"episode": "b"}`)
+	if _, _, err := s.CreateRun(ctx, RunSpec{ID: "r", Tenant: "a", Kind: "bench", Pool: "p", HeartbeatS: 30,
+		TaskTimeoutS: 600, Tasks: [][]byte{a, b, a, a}, ExpectTasks: 6}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AppendTasks(ctx, "r", [][]byte{b, a}); err != nil {
+		t.Fatal(err)
+	}
+	// A second run reuses the stored copies.
+	if _, _, err := s.CreateRun(ctx, RunSpec{ID: "r2", Tenant: "a", Kind: "bench", Pool: "p", HeartbeatS: 30,
+		TaskTimeoutS: 600, Tasks: [][]byte{a}}); err != nil {
+		t.Fatal(err)
+	}
+	var nSpecs, inline int
+	if err := s.Pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM task_specs), (SELECT count(*) FROM tasks WHERE spec IS NOT NULL)`).
+		Scan(&nSpecs, &inline); err != nil {
+		t.Fatal(err)
+	}
+	if nSpecs != 2 || inline != 0 {
+		t.Fatalf("task_specs has %d rows and %d tasks are inline, want 2 and 0", nSpecs, inline)
+	}
+	// An inline row, as written before task_specs existed.
+	if _, err := s.Pool.Exec(ctx, `INSERT INTO tasks (id, run_id, idx, tenant, priority, pool, spec)
+		VALUES ('r/legacy', 'r', 100, 'a', 0, 'p', '{"episode": "legacy"}')`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Pool.Exec(ctx, `INSERT INTO tasks (id, run_id, idx, tenant, priority, pool) VALUES ('r/none', 'r', 101, 'a', 0, 'p')`); err == nil {
+		t.Fatal("a task with neither an inline spec nor a reference was accepted")
+	}
+	warm(t, s, 8)
+	ws := assignAll(t, s, "w1")
+	if len(ws) != 8 {
+		t.Fatalf("assigned %d, want 8", len(ws))
+	}
+	want := map[string]string{"r/000000": "a", "r/000001": "b", "r/000002": "a", "r/000003": "a",
+		"r/000004": "b", "r/000005": "a", "r2/000000": "a", "r/legacy": "legacy"}
+	for _, w := range ws {
+		var got struct{ Episode string }
+		if err := json.Unmarshal(w.Spec, &got); err != nil {
+			t.Fatal(err)
+		}
+		if got.Episode != want[w.TaskID] {
+			t.Errorf("task %s read episode %q, want %q", w.TaskID, got.Episode, want[w.TaskID])
+		}
 	}
 }
