@@ -34,6 +34,9 @@ type Config struct {
 	MaxTotal  int
 	Interval  time.Duration // control loop period
 	Reconcile time.Duration // reconciliation period
+	// HeartbeatEvery is the agent heartbeat period (default 1 s). It runs
+	// apart from the control loop, so slow backend calls cannot delay it.
+	HeartbeatEvery time.Duration
 	// Auto, when set, replaces the fixed Target with adaptive sizing;
 	// Target is then the starting value.
 	Auto *Sizing
@@ -65,6 +68,9 @@ func New(s *store.Store, b backend.Backend, cfg Config, log *slog.Logger) *Manag
 	if cfg.Reconcile <= 0 {
 		cfg.Reconcile = 5 * time.Second
 	}
+	if cfg.HeartbeatEvery <= 0 {
+		cfg.HeartbeatEvery = time.Second
+	}
 	m := &Manager{S: s, B: b, Cfg: cfg, Log: log, inProgress: map[string]bool{}, sem: make(chan struct{}, cfg.MaxCreating)}
 	m.target.Store(int64(cfg.Target))
 	return m
@@ -81,22 +87,28 @@ func (m *Manager) Run(ctx context.Context) error {
 	if err := m.S.HeartbeatAgent(ctx, m.Cfg.AgentID, m.B.Name(), m.Cfg.Pool, m.Cfg.Node); err != nil {
 		return err
 	}
+	// The heartbeat runs on its own goroutine. It used to share the control
+	// loop, so a slow backend call there (one PACE node took 4.6 s per
+	// Podman create, and listing was slow with it) delayed it past the
+	// scheduler's 10 s limit. The agent was then declared dead and its
+	// healthy sandboxes with it (scale session 17177738, 2026-12-15). The
+	// heartbeat means "this process is alive", not "the loop is fast".
+	hbDone := make(chan struct{})
+	go func() {
+		defer close(hbDone)
+		m.heartbeatLoop(ctx)
+	}()
+	defer func() { <-hbDone }()
 	m.collectOrphans(ctx)
 	tick := time.NewTicker(m.Cfg.Interval)
 	defer tick.Stop()
-	lastHB, lastRec, lastSize := time.Now(), time.Now(), time.Now()
+	lastRec, lastSize := time.Now(), time.Now()
 	for {
 		select {
 		case <-ctx.Done():
 			m.shutdown()
 			return nil
 		case <-tick.C:
-		}
-		if time.Since(lastHB) > time.Second {
-			if err := m.S.HeartbeatAgent(ctx, m.Cfg.AgentID, m.B.Name(), m.Cfg.Pool, m.Cfg.Node); err != nil {
-				m.Log.Warn("agent heartbeat", "err", err)
-			}
-			lastHB = time.Now()
 		}
 		if err := m.step(ctx); err != nil && ctx.Err() == nil {
 			m.Log.Warn("pool step", "err", err)
@@ -114,6 +126,22 @@ func (m *Manager) Run(ctx context.Context) error {
 				m.Log.Warn("reconcile", "err", err)
 			}
 			lastRec = time.Now()
+		}
+	}
+}
+
+// heartbeatLoop reports this agent alive every HeartbeatEvery until ctx ends.
+func (m *Manager) heartbeatLoop(ctx context.Context) {
+	t := time.NewTicker(m.Cfg.HeartbeatEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+		if err := m.S.HeartbeatAgent(ctx, m.Cfg.AgentID, m.B.Name(), m.Cfg.Pool, m.Cfg.Node); err != nil && ctx.Err() == nil {
+			m.Log.Warn("agent heartbeat", "err", err)
 		}
 	}
 }

@@ -177,3 +177,35 @@ func TestMaxTotalCapsSandboxesInUse(t *testing.T) {
 		t.Fatalf("%d claimed, want the pool to fill up to its cap of 3", n)
 	}
 }
+
+// A control loop stuck in a slow backend call must not stop the heartbeat:
+// the agent is alive, and missing heartbeats would get its healthy
+// sandboxes declared dead (scale session 17177738).
+func TestHeartbeatSurvivesSlowBackend(t *testing.T) {
+	s := openStore(t)
+	fb := &fakeBackend{live: map[string]bool{}, listDelay: 2 * time.Second}
+	m := New(s, fb, Config{AgentID: "ag", Pool: "p", Node: "n", Target: 2, MaxCreating: 2,
+		Interval: 5 * time.Millisecond, Reconcile: 10 * time.Millisecond, HeartbeatEvery: 50 * time.Millisecond},
+		slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() { _ = m.Run(ctx); close(done) }()
+	defer func() { cancel(); <-done }()
+	// Reconcile starts after 10 ms and then blocks in List for 2 s. Sample
+	// the heartbeat age during that window.
+	time.Sleep(300 * time.Millisecond)
+	var worst time.Duration
+	for end := time.Now().Add(1200 * time.Millisecond); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		var age float64
+		if err := s.Pool.QueryRow(context.Background(),
+			`SELECT extract(epoch FROM now() - heartbeat_at) FROM agents WHERE id='ag'`).Scan(&age); err != nil {
+			t.Fatal(err)
+		}
+		if d := time.Duration(age * float64(time.Second)); d > worst {
+			worst = d
+		}
+	}
+	if worst > 500*time.Millisecond {
+		t.Fatalf("heartbeat went %v stale while the backend was slow; want under 500 ms", worst)
+	}
+}
