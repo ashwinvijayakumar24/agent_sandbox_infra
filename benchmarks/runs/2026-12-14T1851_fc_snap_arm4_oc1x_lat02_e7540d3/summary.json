@@ -1,0 +1,39 @@
+{
+  "run_id": "fc_snap_arm4_oc1x_lat02-1797291834132698454",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 2999
+  },
+  "wall_s": 449.296863,
+  "trajectories_per_hour": 24037.559327450723,
+  "queue_wait_p50_s": 225.022527,
+  "queue_wait_p99_s": 436.49652526,
+  "run_time_p50_s": 2.385967,
+  "run_time_p99_s": 5.3391721599999995,
+  "task_latency_p50_s": 227.297577,
+  "task_latency_p99_s": 439.51208609,
+  "sandbox_create_p50_s": 0.027539479,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 9,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 3000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}

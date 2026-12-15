@@ -1,0 +1,24 @@
+{
+ "template_boot_to_ready_s": 0.669,
+ "snapshot_create_s": 0.491,
+ "mem_file_bytes": 536870912,
+ "snap_file_bytes": 13818,
+ "restore_to_ready_s": {
+  "n": 8,
+  "min": 0.0535,
+  "median": 0.0584,
+  "max": 0.0624
+ },
+ "distinct_random": {
+  "python_random": 8,
+  "os_urandom": 8,
+  "of": 8
+ },
+ "conformance_on_restored_vm": {
+  "rc": 0,
+  "skipped": [
+   "pod_pids_limit (Kubernetes only)"
+  ]
+ },
+ "firecracker_total_rss_kib_8_vms": 349364
+}

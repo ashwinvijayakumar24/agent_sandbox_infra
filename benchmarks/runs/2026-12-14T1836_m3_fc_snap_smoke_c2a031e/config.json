@@ -1,0 +1,1 @@
+{"name":"m3_fc_snap_smoke","script":"scripts/pace/fc_snap_smoke.sh","restored_vms":8,"vm":{"vcpus":1,"mem_mib":512,"network":"none (vsock only)","root":"read-only ext4"},"snapshot":"Full, taken after sandboxd answered and Python ran once; memory file on node-local /tmp","firecracker":"v1.18.0","guest_kernel":"vmlinux-6.18.65 (CONFIG_VMGENID=y)","rootfs_commit":"fccc25c"}

@@ -1,0 +1,41 @@
+{
+  "run_id": "fc_snap_arm4_oc1x_lat0-1797291646529136900",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 2999
+  },
+  "wall_s": 120.371799,
+  "trajectories_per_hour": 89722.01204702441,
+  "queue_wait_p50_s": 58.334601500000005,
+  "queue_wait_p99_s": 111.30682566999998,
+  "run_time_p50_s": 0.5360105,
+  "run_time_p99_s": 1.1976737199999927,
+  "task_latency_p50_s": 58.991851,
+  "task_latency_p99_s": 111.95178664999999,
+  "sandbox_create_p50_s": 0.0519726265,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 6,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 3000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}
+run folder: /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/bench_runs/2026-12-14T1842_fc_snap_arm4_oc1x_lat0_e7540d3
+bench_exit=0

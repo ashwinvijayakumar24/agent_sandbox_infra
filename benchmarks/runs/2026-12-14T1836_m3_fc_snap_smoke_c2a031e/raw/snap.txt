@@ -1,0 +1,8 @@
+template_boot_to_ready_s .669006934
+warm
+pause 204 
+create 204 
+snapshot_create_s .490910324
+536870912 /tmp/asi-fcsnap.kxBQ1K/mem
+13818 /tmp/asi-fcsnap.kxBQ1K/snap
+mem_file_allocated_kib 524288

@@ -1,0 +1,41 @@
+=== RUN   TestRemote
+    conformance.go:60: capabilities: [wall_timeout cpu_limit file_size_limit clean_env fresh_workdir output_cap memory_limit process_limit fs_write_isolation no_network]
+=== RUN   TestRemote/files_and_stdin
+=== RUN   TestRemote/exit_code_and_stderr
+=== RUN   TestRemote/python_grading
+=== RUN   TestRemote/wall_timeout_kills_group
+=== RUN   TestRemote/output_cap
+=== RUN   TestRemote/rejects_escaping_paths
+=== RUN   TestRemote/fresh_workdir
+=== RUN   TestRemote/clean_env
+=== RUN   TestRemote/cpu_limit
+=== RUN   TestRemote/memory_limit
+=== RUN   TestRemote/process_limit
+=== RUN   TestRemote/fs_write_isolation
+=== RUN   TestRemote/no_network
+=== RUN   TestRemote/no_service_account_token
+=== RUN   TestRemote/pod_pids_limit
+    conformance.go:237: no pod PID limit configured
+=== RUN   TestRemote/concurrent_runs
+--- PASS: TestRemote (22.38s)
+    --- PASS: TestRemote/files_and_stdin (0.01s)
+    --- PASS: TestRemote/exit_code_and_stderr (0.00s)
+    --- PASS: TestRemote/python_grading (0.02s)
+    --- PASS: TestRemote/wall_timeout_kills_group (6.01s)
+    --- PASS: TestRemote/output_cap (0.01s)
+    --- PASS: TestRemote/rejects_escaping_paths (0.00s)
+    --- PASS: TestRemote/fresh_workdir (0.01s)
+    --- PASS: TestRemote/clean_env (0.00s)
+    --- PASS: TestRemote/cpu_limit (1.00s)
+    --- PASS: TestRemote/memory_limit (0.02s)
+    --- PASS: TestRemote/process_limit (15.00s)
+    --- PASS: TestRemote/fs_write_isolation (0.01s)
+    --- PASS: TestRemote/no_network (0.03s)
+    --- PASS: TestRemote/no_service_account_token (0.00s)
+    --- SKIP: TestRemote/pod_pids_limit (0.00s)
+    --- PASS: TestRemote/concurrent_runs (0.25s)
+=== RUN   TestRemoteResetKillsStrays
+    remote_test.go:80: reset: killed=58 removed=1 wall=0.001s; after: "0\n"
+--- PASS: TestRemoteResetKillsStrays (0.23s)
+PASS
+conformance rc=0

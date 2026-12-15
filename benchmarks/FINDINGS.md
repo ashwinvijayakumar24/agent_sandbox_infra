@@ -248,3 +248,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Result:** 54,269 and 53,800 trajectories per hour against 54,204 for Podman under the same faults; 230 and 222 retries, all recovered; every task committed once; all 20 VM kills per run landed.
 - **Budget refusals:** about 235 per run, all at the 40-VM ceiling and in the seconds after a worker kill (a dead worker's VMs stay claimed until their leases expire). The cap works as intended and cost no measurable throughput.
 - **Meaning:** recovery is a control-plane property and carries over to a new backend unchanged. Two runs.
+
+## 2026-12-14: snapshot restore makes Firecracker faster to create than a container (arm 6)
+
+- **Runs:** smoke [`…1836_m3_fc_snap_smoke_c2a031e`](runs/2026-12-14T1836_m3_fc_snap_smoke_c2a031e/); arms [`…1842_fc_snap_arm4_oc1x_lat0_e7540d3`](runs/2026-12-14T1842_fc_snap_arm4_oc1x_lat0_e7540d3/), [`…1851_fc_snap_arm4_oc1x_lat02_e7540d3`](runs/2026-12-14T1851_fc_snap_arm4_oc1x_lat02_e7540d3/), [`…1858_fc_snap_arm1_cold_e7540d3`](runs/2026-12-14T1858_fc_snap_arm1_cold_e7540d3/).
+- **Restore:** 53-62 ms to a ready `sandboxd` in the smoke test against 0.67 s for a boot; create p50 27-52 ms in the pool, below Podman's 0.10-0.34 s. 8 restored VMs drew 8 distinct random numbers (VMGenID reseeding), and conformance passed on a restored VM.
+- **Throughput:** no model latency 89,722/h (boot 63,791, Podman 74,994: +41% and +20%); 0.2× latency 24,038/h (boot 24,468, Podman 25,113: all within 4%). Cold task latency p50 2.57 s (boot 3.05 s, Podman 2.47 s).
+- **Meaning:** microVM isolation costs nothing in throughput on PACE once VMs are restored from a snapshot; where creation is the bottleneck it is now cheaper than a container. One run per arm.

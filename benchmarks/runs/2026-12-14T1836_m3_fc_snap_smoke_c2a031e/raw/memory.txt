@@ -1,0 +1,4 @@
+firecracker processes 8 total_rss_kib 349364
+               total        used        free      shared  buff/cache   available
+Mem:       196137384    26863584    30792608      179880   141047472   169273800
+Swap:        8388604       34048     8354556

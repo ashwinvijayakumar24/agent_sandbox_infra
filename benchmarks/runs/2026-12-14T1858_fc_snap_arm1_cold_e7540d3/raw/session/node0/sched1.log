@@ -1,0 +1,1 @@
+{"time":"2026-12-14T18:58:24.569296969-05:00","level":"WARN","msg":"leader election","component":"scheduler","err":"context canceled"}
