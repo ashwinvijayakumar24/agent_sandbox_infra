@@ -1,0 +1,16 @@
+{
+  "tool": "asi-submitbench",
+  "traces": "traces_rl_v2/traces.jsonl.gz (2,000 episodes, mean 42,421 bytes)",
+  "tasks": [
+    10000,
+    50000
+  ],
+  "reps": {
+    "10000": 3,
+    "50000": 2
+  },
+  "latency_scale": 0.2,
+  "fresh_schema_per_rep": true,
+  "label": "after",
+  "code": "f034561 tree (measured just before the commit, identical content): distinct specs stored once in task_specs, tasks hold a reference."
+}

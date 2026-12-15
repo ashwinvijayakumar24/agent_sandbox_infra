@@ -1,0 +1,30 @@
+{
+  "episodes": 2000,
+  "reps": [
+    {
+      "submit_s": 2.160550167,
+      "tasks_per_s": 4628.450731086404,
+      "tasks_table_bytes": 3989504,
+      "task_specs_table_bytes": 44834816,
+      "distinct_specs_stored": 2000,
+      "tasks_with_inline_spec": 0
+    },
+    {
+      "submit_s": 2.152415625,
+      "tasks_per_s": 4645.942857806563,
+      "tasks_table_bytes": 3989504,
+      "task_specs_table_bytes": 44834816,
+      "distinct_specs_stored": 2000,
+      "tasks_with_inline_spec": 0
+    },
+    {
+      "submit_s": 2.121268417,
+      "tasks_per_s": 4714.160603089769,
+      "tasks_table_bytes": 3989504,
+      "task_specs_table_bytes": 44834816,
+      "distinct_specs_stored": 2000,
+      "tasks_with_inline_spec": 0
+    }
+  ],
+  "tasks": 10000
+}

@@ -1,0 +1,18 @@
+2026-12-15 01:12:31.012 EST [927796] LOG:  starting PostgreSQL 16.16 on x86_64-conda-linux-gnu, compiled by x86_64-conda-linux-gnu-cc (conda-forge gcc 15.3.0-7) 15.3.0, 64-bit
+2026-12-15 01:12:31.012 EST [927796] LOG:  listening on IPv4 address "172.27.144.166", port 15432
+2026-12-15 01:12:31.012 EST [927796] LOG:  listening on Unix socket "/tmp/.s.PGSQL.15432"
+2026-12-15 01:12:31.014 EST [927801] LOG:  database system was shut down at 2026-12-15 01:12:30 EST
+2026-12-15 01:12:31.017 EST [927796] LOG:  database system is ready to accept connections
+2026-12-15 01:13:21.232 EST [927799] LOG:  checkpoint starting: wal
+2026-12-15 01:13:53.796 EST [927799] LOG:  checkpoint complete: wrote 65807 buffers (25.1%); 0 WAL file(s) added, 0 removed, 33 recycled; write=32.539 s, sync=0.021 s, total=32.565 s; sync files=359, longest=0.017 s, average=0.001 s; distance=536162 kB, estimate=536162 kB; lsn=0/3FCBACB8, redo lsn=0/2202FB88
+2026-12-15 01:13:57.407 EST [927799] LOG:  checkpoint starting: wal
+2026-12-15 01:18:27.016 EST [927799] LOG:  checkpoint complete: wrote 66146 buffers (25.2%); 0 WAL file(s) added, 0 removed, 33 recycled; write=269.594 s, sync=0.012 s, total=269.609 s; sync files=56, longest=0.003 s, average=0.001 s; distance=542983 kB, estimate=542983 kB; lsn=0/547A4278, redo lsn=0/43271798
+2026-12-15 01:18:57.046 EST [927799] LOG:  checkpoint starting: time
+2026-12-15 01:21:36.356 EST [927796] LOG:  received fast shutdown request
+2026-12-15 01:21:36.357 EST [927796] LOG:  aborting any active transactions
+2026-12-15 01:21:36.360 EST [927796] LOG:  background worker "logical replication launcher" (PID 927804) exited with exit code 1
+2026-12-15 01:21:36.565 EST [927799] LOG:  checkpoint complete: wrote 95329 buffers (36.4%); 0 WAL file(s) added, 0 removed, 19 recycled; write=159.515 s, sync=0.001 s, total=159.520 s; sync files=69, longest=0.001 s, average=0.001 s; distance=309964 kB, estimate=519681 kB; lsn=0/5D4E6E40, redo lsn=0/56124A00
+2026-12-15 01:21:36.565 EST [927799] LOG:  shutting down
+2026-12-15 01:21:36.565 EST [927799] LOG:  checkpoint starting: shutdown immediate
+2026-12-15 01:21:36.598 EST [927799] LOG:  checkpoint complete: wrote 4138 buffers (1.6%); 0 WAL file(s) added, 0 removed, 7 recycled; write=0.029 s, sync=0.001 s, total=0.033 s; sync files=36, longest=0.001 s, average=0.001 s; distance=118537 kB, estimate=479566 kB; lsn=0/5D4E6EB8, redo lsn=0/5D4E6EB8
+2026-12-15 01:21:36.779 EST [927796] LOG:  database system is shut down

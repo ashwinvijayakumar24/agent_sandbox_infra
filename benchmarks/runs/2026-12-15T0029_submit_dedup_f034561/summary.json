@@ -1,0 +1,24 @@
+{
+  "10000": {
+    "reps": 3,
+    "submit_s_mean": 2.14,
+    "submit_s_min": 2.12,
+    "submit_s_max": 2.16,
+    "tasks_per_s_mean": 4663,
+    "tasks_table_mb": 3,
+    "task_specs_table_mb": 42,
+    "distinct_specs_stored": 2000,
+    "episodes": 2000
+  },
+  "50000": {
+    "reps": 2,
+    "submit_s_mean": 5.07,
+    "submit_s_min": 4.83,
+    "submit_s_max": 5.32,
+    "tasks_per_s_mean": 9880,
+    "tasks_table_mb": 18,
+    "task_specs_table_mb": 42,
+    "distinct_specs_stored": 2000,
+    "episodes": 2000
+  }
+}

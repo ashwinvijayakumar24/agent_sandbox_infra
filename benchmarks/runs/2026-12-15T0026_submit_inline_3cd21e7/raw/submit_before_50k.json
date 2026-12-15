@@ -1,0 +1,22 @@
+{
+  "episodes": 2000,
+  "reps": [
+    {
+      "submit_s": 40.576617584,
+      "tasks_per_s": 1232.236765336394,
+      "tasks_table_bytes": 1122598912,
+      "task_specs_table_bytes": 0,
+      "distinct_specs_stored": 0,
+      "tasks_with_inline_spec": 50000
+    },
+    {
+      "submit_s": 39.868300166,
+      "tasks_per_s": 1254.1292152365302,
+      "tasks_table_bytes": 1122598912,
+      "task_specs_table_bytes": 0,
+      "distinct_specs_stored": 0,
+      "tasks_with_inline_spec": 50000
+    }
+  ],
+  "tasks": 50000
+}
