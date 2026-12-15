@@ -1,0 +1,61 @@
+{
+  "run_id": "scale_podman_11n_oc2x_dedup-1797316465497671199",
+  "tasks": 50000,
+  "by_state": {
+    "FAILED": 21,
+    "SUCCEEDED": 49979
+  },
+  "wall_s": 432.593327,
+  "trajectories_per_hour": 416095.18401101,
+  "queue_wait_p50_s": 219.543977,
+  "queue_wait_p99_s": 421.43062433000006,
+  "run_time_p50_s": 2.1590040000000004,
+  "run_time_p99_s": 5.101875710000001,
+  "task_latency_p50_s": 221.844786,
+  "task_latency_p99_s": 423.54137497000005,
+  "sandbox_create_p50_s": 0.17070068849999998,
+  "retried_tasks": 3,
+  "recovered_tasks": 3,
+  "observation_mismatches": 21,
+  "nondeterministic_steps": 85,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 50000,
+    "Results": 50000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 1
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 50000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}
+run folder: /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/bench_runs/2026-12-15T0141_scale_podman_11n_oc2x_dedup_f034561
+bench_exit=0

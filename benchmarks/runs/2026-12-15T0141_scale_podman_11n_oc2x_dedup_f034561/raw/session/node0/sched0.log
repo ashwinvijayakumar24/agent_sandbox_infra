@@ -1,0 +1,4 @@
+{"time":"2026-12-15T01:34:15.021861079-05:00","level":"INFO","msg":"became leader","component":"scheduler"}
+{"time":"2026-12-15T01:35:02.045871687-05:00","level":"INFO","msg":"reaped","component":"scheduler","expired":3,"requeued":3,"errored":0,"timed_out":0,"dead_agents":1,"dead_sandboxes":12}
+{"time":"2026-12-15T01:42:01.424094086-05:00","level":"INFO","msg":"reaped","component":"scheduler","expired":0,"requeued":0,"errored":0,"timed_out":0,"dead_agents":1,"dead_sandboxes":10}
+{"time":"2026-12-15T01:42:05.180431522-05:00","level":"INFO","msg":"lost leadership","component":"scheduler"}

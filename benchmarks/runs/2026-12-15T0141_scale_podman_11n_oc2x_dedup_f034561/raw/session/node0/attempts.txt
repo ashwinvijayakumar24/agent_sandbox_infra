@@ -1,0 +1,6 @@
+   state   |     failure     | count 
+-----------+-----------------+-------
+ COMMITTED |                 | 50000
+ LOST      | node agent lost |     3
+(2 rows)
+
