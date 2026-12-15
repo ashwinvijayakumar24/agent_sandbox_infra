@@ -1,0 +1,17 @@
+{
+  "name": "scale_podman_11n_oc2x_hb",
+  "traces": "/storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/traces_rl_v2/traces.jsonl.gz",
+  "tasks": 50000,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0.2,
+  "python": "python3",
+  "heartbeat_s": 10,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "reuse_max": 0,
+  "recheck": 8,
+  "arrival_rate_per_s": 0,
+  "note": "PACE session 17178119, 11 sandbox nodes, podman, fc_snapshot=0, faults=0, reuse_max=0, rate=0/s, cold=0, target=24, capacity=24, pool_flags="
+}

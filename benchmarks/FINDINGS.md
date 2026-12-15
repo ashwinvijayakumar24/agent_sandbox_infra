@@ -271,3 +271,10 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Degraded node:** one node created sandboxes 24 times slower than the others (4.57 s against about 0.19 s). Its pool manager heartbeated from its control loop, behind those calls, was more than 10 s late about 25 s into the run, and was declared dead while still alive. 3 tasks were requeued and committed elsewhere, and the late commit of one first attempt was fenced. The other ten nodes' warm pools covered the gap. Why the node was slow is not known.
 - **Fix (`7542a59`):** the pool manager's heartbeat runs on its own goroutine; a new test fails on the old structure and passes now. Workers were already safe: their loop only polls the database.
 - **Meaning:** a liveness signal should say only that the process is alive. Tied to a loop that can be slow, it turned one slow node into lost work. One run; a third session on `7542a59` is queued.
+
+## 2026-12-15: the heartbeat fix holds on the same slow machine
+
+- **Run:** [`…0154_scale_podman_11n_oc2x_hb_7542a59`](runs/2026-12-15T0154_scale_podman_11n_oc2x_hb_7542a59/), the 50,000-trajectory session on `7542a59`.
+- **Result:** 414,643 trajectories per hour (previous run 416,095), steady state 120.3 results per second with slots 97% busy, submit 12 s, integrity check passed, no duplicates. No retries and no rejected commits.
+- **Natural experiment:** Slurm again placed the run on `atl1-1-02-004-21-2`, the machine whose pool manager was falsely declared dead in the previous run. It was just as slow (4.25 s per create against 0.19-0.37 s elsewhere), but with the heartbeat on its own goroutine it was never declared dead and lost no work.
+- **Meaning:** the bug and its fix were both observed on the same hardware. The scale numbers are now settled: about 415,000 trajectories per hour on 132 sandbox cores, 97% slot utilization, with the control plane not the limit. Three runs on two node sets.

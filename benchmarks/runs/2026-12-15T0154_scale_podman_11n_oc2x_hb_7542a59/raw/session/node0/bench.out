@@ -1,0 +1,56 @@
+{
+  "run_id": "scale_podman_11n_oc2x_hb-1797317250658319407",
+  "tasks": 50000,
+  "by_state": {
+    "FAILED": 16,
+    "SUCCEEDED": 49984
+  },
+  "wall_s": 434.108421,
+  "trajectories_per_hour": 414642.9585156561,
+  "queue_wait_p50_s": 219.959072,
+  "queue_wait_p99_s": 423.023767,
+  "run_time_p50_s": 2.1660545,
+  "run_time_p99_s": 5.104756470000002,
+  "task_latency_p50_s": 222.2239625,
+  "task_latency_p99_s": 425.08976056,
+  "sandbox_create_p50_s": 0.18479174050000002,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 16,
+  "nondeterministic_steps": 93,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3",
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 50000,
+    "Results": 50000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true,
+  "stream": {
+    "received": 50000,
+    "duplicates": 0,
+    "gaps": 0,
+    "reconnects": 0,
+    "complete": true
+  }
+}
+run folder: /storage/home/hcoda1/6/avijayakumar41/ps-simpliearn-0/asi_runs/bench_runs/2026-12-15T0154_scale_podman_11n_oc2x_hb_7542a59
+bench_exit=0

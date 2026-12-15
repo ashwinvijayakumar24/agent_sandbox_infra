@@ -1,0 +1,5 @@
+   state   | failure | count 
+-----------+---------+-------
+ COMMITTED |         | 50000
+(1 row)
+

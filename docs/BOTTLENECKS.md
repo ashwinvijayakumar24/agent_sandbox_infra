@@ -190,6 +190,7 @@ PACE half.
 | Claims that polled Postgres with independent backoff | Freed sandboxes sat idle; remote sandbox at 256 clients: 43 vs 57 exec/s, p99 12.4 s vs 4.5 s | One first-in, first-out dispatcher per pool |
 | Reuse reservations not counted toward the pool target | One node reached 139 warm sandboxes with a target of 8 | Count them (`d00d4b9`), plus a hard cap `--max-total` |
 | Every task stored its 42 KB episode inline | A 50,000-task run spent its first 76 s (15% of wall time) in one 2 GB submit transaction | Store each distinct spec once (`f034561`): 40 s to 5 s on the laptop |
+| Pool manager heartbeat sent from its control loop | On a machine 24x slower to create sandboxes, the agent was declared dead while alive; 3 tasks retried | Heartbeat on its own goroutine (`7542a59`); same machine, next run: nothing lost |
 
 **The control plane at scale.** The headline session ran 50,000 replayed
 trajectories on 11 sandbox nodes (264 slots on 132 cores) at 0.2× latency
@@ -198,7 +199,10 @@ In steady state it completed 121.8 tasks per second against a ceiling of
 125.8 for that many slots, so slots were 97% busy. A task started 32 ms
 (p50) after it was assigned, and the scheduler assigned about 6 tasks per
 2.7 ms claim. At this rate one Postgres and one scheduler are not the limit;
-more throughput needs more sandbox slots. Only the submit, above, was slow.
+more throughput needs more sandbox slots. Only the submit, above, was slow;
+with it fixed, two more runs gave 416,095 and 414,643 trajectories per hour
+([`…0141_…_dedup_f034561`](../benchmarks/runs/2026-12-15T0141_scale_podman_11n_oc2x_dedup_f034561/),
+[`…0154_…_hb_7542a59`](../benchmarks/runs/2026-12-15T0154_scale_podman_11n_oc2x_hb_7542a59/)).
 
 One more slow path is outside this project. In the GRPO runs, the RL
 trainer's own local sandbox made each episode wait about 8.3 s on the sandbox,

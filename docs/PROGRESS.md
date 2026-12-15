@@ -40,4 +40,5 @@ A dated log of what was done in each working session. Newest entries at the bott
 ## 2026-12-15
 
 - Headline scale session (A10): 50,000 replayed trajectories on 11 Podman nodes (132 cores, 264 slots), 365,043/h overall and 438,517/h in steady state, slots 97% busy, no duplicates. An 8-node whole-node request waited about 6 hours and was cancelled unstarted; half-node requests started about 15 minutes after submission.
-- Bottleneck found by it: the submit transaction (76 s, 2 GB of inline episode specs). Fixed in `f034561` with a content-addressed `task_specs` table; new `asi-submitbench` measures submit alone (50,000 tasks: 40 s to 5 s on the laptop). Re-run on PACE queued.
+- Bottleneck found by it: the submit transaction (76 s, 2 GB of inline episode specs). Fixed in `f034561` with a content-addressed `task_specs` table; new `asi-submitbench` measures submit alone (50,000 tasks: 40 s to 5 s on the laptop). Re-run on PACE: submit 12 s, whole run 416,095/h (+14%).
+- The re-run landed on a degraded machine (sandbox creation 24x slower) whose pool manager was declared dead while alive, because its heartbeat shared the control loop; 3 tasks retried, one late commit fenced, exactly-once held. Heartbeat moved to its own goroutine (`7542a59`). Third run, on the same machine: no false death, no retries, 414,643/h.

@@ -1,0 +1,3 @@
+{"time":"2026-12-15T01:47:18.220981957-05:00","level":"INFO","msg":"became leader","component":"scheduler"}
+{"time":"2026-12-15T01:55:08.323596025-05:00","level":"INFO","msg":"reaped","component":"scheduler","expired":0,"requeued":0,"errored":0,"timed_out":0,"dead_agents":2,"dead_sandboxes":5}
+{"time":"2026-12-15T01:55:09.799852237-05:00","level":"INFO","msg":"lost leadership","component":"scheduler"}
