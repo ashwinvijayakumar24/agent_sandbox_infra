@@ -7,6 +7,13 @@ set -euo pipefail # no -x: the trace would log the join token and password
 ROLE=@ROLE@ TOKEN=@TOKEN@ CONTROL_IP=@CONTROL_IP@
 export DEBIAN_FRONTEND=noninteractive
 sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=524288
+# Pods come and go several times a second, so a node's addresses are reused
+# quickly, and a peer that still has the dead pod's MAC address cached loses
+# 6 to 13 seconds on its first connection. Two parts to the fix: unused
+# neighbour entries expire (they never do below gc_thresh1, 128 by default),
+# and nodes get 2046 addresses instead of 254 (the server flag below), so an
+# address comes back later than the 60 s expiry.
+sysctl -w net.ipv4.neigh.default.gc_thresh1=0
 apt-get update -q && apt-get install -yq sysstat bzip2 jq $([ $ROLE = control ] && echo postgresql)
 # Load of the whole node every 5 s, for the bottleneck analysis.
 systemd-run --unit=asi-vmstat --collect bash -c 'exec vmstat -n -t -w 5 > /var/log/asi-vmstat.log'
@@ -25,7 +32,8 @@ if [ $ROLE = control ]; then
   curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=@K3S_VERSION@ K3S_TOKEN=$TOKEN sh -s - server \
     --disable traefik --disable servicelb --disable metrics-server --disable local-storage \
     --node-taint node-role.kubernetes.io/control-plane=true:NoSchedule --node-label asi/role=control \
-    --write-kubeconfig-mode 644 "${KUBELET[@]}"
+    --write-kubeconfig-mode 644 "${KUBELET[@]}" \
+    --kube-controller-manager-arg=node-cidr-mask-size=21
   v=$(ls /etc/postgresql)
   cat > /etc/postgresql/$v/main/conf.d/asi.conf <<CONF
 listen_addresses = '*'
