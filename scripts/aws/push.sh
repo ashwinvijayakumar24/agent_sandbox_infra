@@ -3,7 +3,7 @@
 # loads the images on every node, and installs the CRD, controller, control
 # plane and Agent Sandbox. Run again after adding workers or changing code.
 #
-#   TRACES=traces.jsonl.gz scripts/aws/push.sh [--no-build]
+#   TRACES=traces.jsonl.gz scripts/aws/push.sh [--no-build | --build-only]
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd); ROOT=$(cd "$HERE/../.." && pwd); . "$HERE/env.sh"; cd "$ROOT"
 OUT=$ROOT/bin/aws; mkdir -p "$OUT"
@@ -19,6 +19,7 @@ if [ "${1:-}" != --no-build ]; then
   docker save asi-sandbox:amd64 asi-control:amd64 asi-job:amd64 | gzip -1 > "$OUT/images.tar.gz"
   git rev-parse HEAD | tr -d '\n' > "$OUT/GIT_SHA"; git diff --quiet HEAD -- . ':!benchmarks' || printf ' dirty' >> "$OUT/GIT_SHA"
 fi
+[ "${1:-}" != --build-only ] || exit 0
 C=$(ips control); W=$(ips worker)
 for h in $C $W; do until on "$h" test -f /var/lib/asi-ready; do sleep 5; done; done
 rsync -az -e "ssh ${SSH_OPTS[*]}" "$OUT/" deploy/k8s deploy/aws scripts/aws/arm.sh "ubuntu@$C:asi/"
