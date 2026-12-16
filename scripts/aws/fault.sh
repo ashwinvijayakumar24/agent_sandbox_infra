@@ -12,7 +12,8 @@ on "$C" "cd asi; SLOTS=96 POOL=96 TARGET=24 TASKS=${TASKS:-3000} NOTE='one worke
 proc=$([ "$BACKEND" = jobs ] && echo asi-k8s-jobs || echo asi-bench)
 until on "$C" "pgrep -x $proc >/dev/null"; do sleep 2; done
 sleep "$DELAY"
-id=$(aws ec2 describe-instances "${tagged[@]}" Name=tag:Role,Values=worker Name=instance-state-name,Values=running --query 'Reservations[0].Instances[0].InstanceId' --output text)
+ip=$(on "$C" "KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl get nodes -l asi/role=worker -o jsonpath='{.items[0].status.addresses[0].address}'")
+id=$(aws ec2 describe-instances "${tagged[@]}" Name=tag:Role,Values=worker Name=instance-state-name,Values=running "Name=private-ip-address,Values=$ip" --query 'Reservations[0].Instances[0].InstanceId' --output text)
 t=$(date -u +%FT%TZ)
 aws ec2 terminate-instances --instance-ids "$id" --query 'TerminatingInstances[0].CurrentState.Name' --output text
 while on "$C" "pgrep -f 'bash arm.s[h]' >/dev/null"; do sleep 10; done
