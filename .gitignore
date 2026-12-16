@@ -6,4 +6,4 @@ GIT_SHA
 .claude/
 
 # Per-job Postgres connection string (has the job's throwaway password).
-benchmarks/runs/*/raw/session/dsn
+benchmarks/runs/**/dsn
