@@ -1,0 +1,29 @@
+{
+  "run_id": "diag2-1797389786257918413",
+  "tasks": 600,
+  "by_state": {
+    "SUCCEEDED": 600
+  },
+  "wall_s": 191.812384,
+  "trajectories_per_hour": 11261.003877622417,
+  "queue_wait_p50_s": 60.053244,
+  "queue_wait_p99_s": 147.13146368999998,
+  "run_time_p50_s": 4.3338205,
+  "run_time_p99_s": 16.58683757,
+  "task_latency_p50_s": 65.73017100000001,
+  "task_latency_p99_s": 190.15281882,
+  "sandbox_create_p50_s": 0.642463478,
+  "retried_tasks": 43,
+  "recovered_tasks": 43,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 0,
+  "integrity": {
+    "Tasks": 600,
+    "Results": 600,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /home/ubuntu/runs/2026-12-16T0259_diag2_c228245

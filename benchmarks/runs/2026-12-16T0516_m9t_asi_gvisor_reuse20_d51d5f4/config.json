@@ -1,0 +1,17 @@
+{
+  "name": "m9t_asi_gvisor_reuse20",
+  "traces": "traces.jsonl.gz",
+  "tasks": 3000,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0.2,
+  "python": "python3",
+  "heartbeat_s": 10,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "reuse_max": 20,
+  "recheck": 8,
+  "arrival_rate_per_s": 0,
+  "note": "3 worker nodes; backend asi, runtime gvisor; slots 96, pool 96, pool manager target 2x24, kube qps/burst 0/0. in-run reuse, up to 20 tasks per sandbox"
+}

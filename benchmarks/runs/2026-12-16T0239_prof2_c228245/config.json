@@ -1,0 +1,17 @@
+{
+  "name": "prof2",
+  "traces": "traces.jsonl.gz",
+  "tasks": 600,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0.2,
+  "python": "python3",
+  "heartbeat_s": 10,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "reuse_max": 0,
+  "recheck": 8,
+  "arrival_rate_per_s": 0,
+  "note": "1 worker nodes; backend asi, runtime gvisor; slots 32, pool 48, pool manager target 2x16, kube qps/burst 0/0. one-node profile run with perf"
+}

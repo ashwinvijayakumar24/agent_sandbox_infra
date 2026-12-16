@@ -1,0 +1,6 @@
+NAME               STATUS                     ROLES           AGE     VERSION
+ip-172-31-80-107   NotReady                   <none>          141m    v1.37.3+k3s1
+ip-172-31-81-111   Ready                      <none>          141m    v1.37.3+k3s1
+ip-172-31-83-115   Ready,SchedulingDisabled   <none>          8m34s   v1.37.3+k3s1
+ip-172-31-90-125   Ready                      <none>          9m16s   v1.37.3+k3s1
+ip-172-31-90-244   Ready                      control-plane   3h20m   v1.37.3+k3s1

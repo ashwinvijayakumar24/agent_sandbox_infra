@@ -1,0 +1,17 @@
+{
+  "name": "smoke_jobs_gvisor",
+  "tasks": 300,
+  "episodes": 2000,
+  "max_active": 32,
+  "runtime_class": "gvisor",
+  "image": "asi-job:dev",
+  "latency_scale": 0.2,
+  "recheck": 8,
+  "backoff_limit": 5,
+  "kube_qps": 0,
+  "kube_burst": 0,
+  "creators": 16,
+  "namespace": "asi",
+  "kube_context": "",
+  "note": "1 worker nodes; backend jobs, runtime gvisor; slots 32, pool 24, pool manager target 2x12, kube qps/burst 0/0. "
+}

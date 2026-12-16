@@ -1,0 +1,29 @@
+{
+  "run_id": "m9t_asi_runc-1797395178912024639",
+  "tasks": 3000,
+  "by_state": {
+    "SUCCEEDED": 3000
+  },
+  "wall_s": 125.663849,
+  "trajectories_per_hour": 85943.57156766701,
+  "queue_wait_p50_s": 57.7861575,
+  "queue_wait_p99_s": 114.864797,
+  "run_time_p50_s": 2.438173,
+  "run_time_p99_s": 5.395869979999999,
+  "task_latency_p50_s": 59.759329,
+  "task_latency_p99_s": 117.86770335,
+  "sandbox_create_p50_s": 1.020123111,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 9,
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /home/ubuntu/runs/2026-12-16T0428_m9t_asi_runc_84ddc14

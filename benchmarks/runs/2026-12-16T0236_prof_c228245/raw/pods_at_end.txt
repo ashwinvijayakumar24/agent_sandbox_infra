@@ -1,0 +1,16 @@
+NAME                              READY   STATUS        RESTARTS   AGE     IP            NODE               NOMINATED NODE   READINESS GATES
+asi-controller-7d8c7c5644-kd8mc   1/1     Running       0          14m     10.42.0.30    ip-172-31-90-244   <none>           <none>
+asi-scheduler-665f5f9b87-2mxwm    1/1     Running       0          14m     10.42.0.25    ip-172-31-90-244   <none>           <none>
+asi-scheduler-665f5f9b87-sbwn2    1/1     Running       0          14m     10.42.0.27    ip-172-31-90-244   <none>           <none>
+asi-worker-75d9b4cdc-c6rg7        1/1     Terminating   0          2m53s   10.42.1.229   ip-172-31-87-53    <none>           <none>
+default-4qnvt                     1/1     Terminating   0          25s     10.42.1.86    ip-172-31-87-53    <none>           <none>
+default-8jwxb                     1/1     Terminating   0          30s     10.42.1.66    ip-172-31-87-53    <none>           <none>
+default-9cxnw                     1/1     Terminating   0          33s     10.42.1.53    ip-172-31-87-53    <none>           <none>
+default-k256k                     1/1     Terminating   0          31s     10.42.1.63    ip-172-31-87-53    <none>           <none>
+default-kk4fc                     1/1     Terminating   0          27s     10.42.1.81    ip-172-31-87-53    <none>           <none>
+default-nqmnc                     1/1     Terminating   0          17s     10.42.1.96    ip-172-31-87-53    <none>           <none>
+default-pcjvk                     1/1     Terminating   0          16s     10.42.1.101   ip-172-31-87-53    <none>           <none>
+default-pnwgm                     1/1     Terminating   0          16s     10.42.1.102   ip-172-31-87-53    <none>           <none>
+default-r6fbf                     1/1     Terminating   0          27s     10.42.1.83    ip-172-31-87-53    <none>           <none>
+default-rwwk6                     1/1     Terminating   0          28s     10.42.1.77    ip-172-31-87-53    <none>           <none>
+default-xfllx                     1/1     Terminating   0          25s     10.42.1.85    ip-172-31-87-53    <none>           <none>

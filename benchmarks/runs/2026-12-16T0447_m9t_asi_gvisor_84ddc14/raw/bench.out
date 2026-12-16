@@ -1,0 +1,33 @@
+{
+  "run_id": "m9t_asi_gvisor-1797396255418240084",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 2999
+  },
+  "wall_s": 170.838003,
+  "trajectories_per_hour": 63217.7841601204,
+  "queue_wait_p50_s": 78.530667,
+  "queue_wait_p99_s": 159.00208770999998,
+  "run_time_p50_s": 3.1381354999999997,
+  "run_time_p99_s": 6.190111679999992,
+  "task_latency_p50_s": 81.2579885,
+  "task_latency_p99_s": 163.11924728,
+  "sandbox_create_p50_s": 1.5803842685,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 7,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /home/ubuntu/runs/2026-12-16T0447_m9t_asi_gvisor_84ddc14

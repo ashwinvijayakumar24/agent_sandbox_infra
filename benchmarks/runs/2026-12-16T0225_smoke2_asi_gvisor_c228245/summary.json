@@ -1,0 +1,28 @@
+{
+  "run_id": "smoke2_asi_gvisor-1797387751835816518",
+  "tasks": 600,
+  "by_state": {
+    "SUCCEEDED": 600
+  },
+  "wall_s": 173.061676,
+  "trajectories_per_hour": 12481.099512754054,
+  "queue_wait_p50_s": 70.6511965,
+  "queue_wait_p99_s": 159.85550735,
+  "run_time_p50_s": 3.9142125,
+  "run_time_p99_s": 16.27336383,
+  "task_latency_p50_s": 79.5072045,
+  "task_latency_p99_s": 169.54079149999998,
+  "sandbox_create_p50_s": 3.113143088,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 1,
+  "integrity": {
+    "Tasks": 600,
+    "Results": 600,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}

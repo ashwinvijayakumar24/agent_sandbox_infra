@@ -1,0 +1,11 @@
+{"time":"2026-12-16T05:13:26.192792433Z","level":"INFO","msg":"became leader","component":"scheduler"}
+{"time":"2026-12-16T05:17:59.601633537Z","level":"INFO","msg":"reaped","component":"scheduler","expired":1,"requeued":1,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:00.299981727Z","level":"INFO","msg":"reaped","component":"scheduler","expired":1,"requeued":1,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:00.650500445Z","level":"INFO","msg":"reaped","component":"scheduler","expired":2,"requeued":2,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:00.767727448Z","level":"INFO","msg":"reaped","component":"scheduler","expired":2,"requeued":2,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:00.849083664Z","level":"INFO","msg":"reaped","component":"scheduler","expired":1,"requeued":1,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:01.152347933Z","level":"INFO","msg":"reaped","component":"scheduler","expired":1,"requeued":1,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:01.897783546Z","level":"INFO","msg":"reaped","component":"scheduler","expired":1,"requeued":1,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:02.001894362Z","level":"INFO","msg":"reaped","component":"scheduler","expired":1,"requeued":1,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:02.350740951Z","level":"INFO","msg":"reaped","component":"scheduler","expired":1,"requeued":1,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}
+{"time":"2026-12-16T05:18:02.500545829Z","level":"INFO","msg":"reaped","component":"scheduler","expired":2,"requeued":2,"errored":0,"timed_out":0,"dead_agents":0,"dead_sandboxes":0}

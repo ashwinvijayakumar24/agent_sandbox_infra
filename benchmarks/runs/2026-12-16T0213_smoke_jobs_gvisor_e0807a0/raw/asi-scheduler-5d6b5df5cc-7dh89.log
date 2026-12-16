@@ -1,0 +1,4 @@
+{"time":"2026-12-16T02:05:48.050733038Z","level":"INFO","msg":"became leader","component":"scheduler"}
+{"time":"2026-12-16T02:05:56.80434514Z","level":"INFO","msg":"reaped","component":"scheduler","expired":0,"requeued":0,"errored":0,"timed_out":0,"dead_agents":1,"dead_sandboxes":6}
+{"time":"2026-12-16T02:10:53.403964339Z","level":"INFO","msg":"reaped","component":"scheduler","expired":0,"requeued":0,"errored":0,"timed_out":0,"dead_agents":1,"dead_sandboxes":6}
+{"time":"2026-12-16T02:10:53.453989697Z","level":"INFO","msg":"reaped","component":"scheduler","expired":0,"requeued":0,"errored":0,"timed_out":0,"dead_agents":1,"dead_sandboxes":6}

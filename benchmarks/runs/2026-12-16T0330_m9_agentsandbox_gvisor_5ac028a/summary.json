@@ -1,0 +1,32 @@
+{
+  "run_id": "m9_agentsandbox_gvisor-1797391425764295580",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 2999
+  },
+  "wall_s": 374.361434,
+  "trajectories_per_hour": 28849.1255218346,
+  "queue_wait_p50_s": 136.8668745,
+  "queue_wait_p99_s": 361.40791277999995,
+  "run_time_p50_s": 3.0963205,
+  "run_time_p99_s": 6.278947489999988,
+  "task_latency_p50_s": 139.6788585,
+  "task_latency_p99_s": 364.85207348,
+  "sandbox_create_p50_s": 0.570226415,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 7,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}

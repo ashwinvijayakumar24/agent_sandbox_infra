@@ -1,0 +1,2 @@
+{"time":"2026-12-16T05:09:45.14304438Z","level":"WARN","msg":"sandbox vanished","component":"poolmgr","agent":"ag-asi-poolmgr-86d49c8b77-l8t4w-1","id":"sb-3285bf625ac8a64b","state":"claimed"}
+{"time":"2026-12-16T05:09:45.147569121Z","level":"WARN","msg":"sandbox vanished","component":"poolmgr","agent":"ag-asi-poolmgr-86d49c8b77-l8t4w-1","id":"sb-472970f5832193cb","state":"claimed"}

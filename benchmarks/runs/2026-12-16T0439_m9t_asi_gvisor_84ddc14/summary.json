@@ -1,0 +1,28 @@
+{
+  "run_id": "m9t_asi_gvisor-1797395801536318394",
+  "tasks": 3000,
+  "by_state": {
+    "SUCCEEDED": 3000
+  },
+  "wall_s": 169.402521,
+  "trajectories_per_hour": 63753.478615586835,
+  "queue_wait_p50_s": 78.96177,
+  "queue_wait_p99_s": 157.58331859999998,
+  "run_time_p50_s": 3.133615,
+  "run_time_p99_s": 6.183212239999984,
+  "task_latency_p50_s": 81.4961105,
+  "task_latency_p99_s": 161.45986908999998,
+  "sandbox_create_p50_s": 1.5794767265,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 6,
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}

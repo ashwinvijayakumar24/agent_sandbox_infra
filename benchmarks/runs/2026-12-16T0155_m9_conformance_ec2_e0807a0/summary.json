@@ -1,0 +1,42 @@
+{
+ "sandbox_pod_runc": {
+  "files_and_stdin": "pass",
+  "exit_code_and_stderr": "pass",
+  "python_grading": "pass",
+  "wall_timeout_kills_group": "pass",
+  "output_cap": "pass",
+  "rejects_escaping_paths": "pass",
+  "fresh_workdir": "pass",
+  "clean_env": "pass",
+  "cpu_limit": "pass",
+  "memory_limit": "pass",
+  "process_limit": "skip",
+  "fs_write_isolation": "pass",
+  "no_network": "pass",
+  "no_service_account_token": "pass",
+  "pod_pids_limit": "pass",
+  "concurrent_runs": "pass",
+  "TestRemote": "pass",
+  "TestRemoteResetKillsStrays": "pass"
+ },
+ "sandbox_pod_gvisor": {
+  "files_and_stdin": "pass",
+  "exit_code_and_stderr": "pass",
+  "python_grading": "pass",
+  "wall_timeout_kills_group": "pass",
+  "output_cap": "pass",
+  "rejects_escaping_paths": "pass",
+  "fresh_workdir": "pass",
+  "clean_env": "pass",
+  "cpu_limit": "pass",
+  "memory_limit": "pass",
+  "process_limit": "skip",
+  "fs_write_isolation": "pass",
+  "no_network": "pass",
+  "no_service_account_token": "pass",
+  "pod_pids_limit": "fail",
+  "concurrent_runs": "fail",
+  "TestRemote": "fail",
+  "TestRemoteResetKillsStrays": "fail"
+ }
+}

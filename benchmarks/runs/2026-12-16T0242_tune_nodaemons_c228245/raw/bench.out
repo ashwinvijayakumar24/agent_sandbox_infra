@@ -1,0 +1,29 @@
+{
+  "run_id": "tune_nodaemons-1797388793026374448",
+  "tasks": 600,
+  "by_state": {
+    "SUCCEEDED": 600
+  },
+  "wall_s": 156.108565,
+  "trajectories_per_hour": 13836.524600684146,
+  "queue_wait_p50_s": 58.783962,
+  "queue_wait_p99_s": 140.95918659,
+  "run_time_p50_s": 4.6852425,
+  "run_time_p99_s": 16.334735539999997,
+  "task_latency_p50_s": 64.058702,
+  "task_latency_p99_s": 154.3810125,
+  "sandbox_create_p50_s": 0.873463996,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 1,
+  "integrity": {
+    "Tasks": 600,
+    "Results": 600,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /home/ubuntu/runs/2026-12-16T0242_tune_nodaemons_c228245

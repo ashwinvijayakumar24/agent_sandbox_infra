@@ -1,0 +1,4 @@
+NAME               STATUS   ROLES           AGE     VERSION        INTERNAL-IP     EXTERNAL-IP   OS-IMAGE             KERNEL-VERSION           CONTAINER-RUNTIME
+ip-172-31-83-115   Ready    <none>          20m     v1.37.3+k3s1   172.31.83.115   <none>        Ubuntu 24.04.5 LTS   7.0.0-1021-aws (amd64)   containerd://2.3.7-k3s1
+ip-172-31-90-125   Ready    <none>          21m     v1.37.3+k3s1   172.31.90.125   <none>        Ubuntu 24.04.5 LTS   7.0.0-1021-aws (amd64)   containerd://2.3.7-k3s1
+ip-172-31-90-244   Ready    control-plane   3h32m   v1.37.3+k3s1   172.31.90.244   <none>        Ubuntu 24.04.5 LTS   7.0.0-1021-aws (amd64)   containerd://2.3.7-k3s1

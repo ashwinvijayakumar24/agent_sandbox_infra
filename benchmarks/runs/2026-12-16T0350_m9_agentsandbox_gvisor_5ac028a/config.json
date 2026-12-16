@@ -1,0 +1,17 @@
+{
+  "name": "m9_agentsandbox_gvisor",
+  "traces": "traces.jsonl.gz",
+  "tasks": 3000,
+  "pool": "default",
+  "tenant": "bench",
+  "priority": 0,
+  "latency_scale": 0.2,
+  "python": "python3",
+  "heartbeat_s": 10,
+  "infra_retries": 5,
+  "max_concurrent": 0,
+  "reuse_max": 0,
+  "recheck": 8,
+  "arrival_rate_per_s": 0,
+  "note": "3 worker nodes; backend agent-sandbox, runtime gvisor; slots 96, pool 96, pool manager target 2x24, kube qps/burst 0/0. round 2"
+}

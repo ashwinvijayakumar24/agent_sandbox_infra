@@ -1,0 +1,33 @@
+{
+  "run_id": "m9_asi_runc-1797391254778285781",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 2999
+  },
+  "wall_s": 142.856044,
+  "trajectories_per_hour": 75600.58151967305,
+  "queue_wait_p50_s": 63.8216305,
+  "queue_wait_p99_s": 131.54491536999998,
+  "run_time_p50_s": 2.3991565,
+  "run_time_p99_s": 5.343703649999994,
+  "task_latency_p50_s": 65.80346800000001,
+  "task_latency_p99_s": 134.43254703,
+  "sandbox_create_p50_s": 1.2675962035,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 6,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /home/ubuntu/runs/2026-12-16T0323_m9_asi_runc_5ac028a

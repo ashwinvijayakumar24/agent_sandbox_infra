@@ -1,0 +1,23 @@
+{
+  "run_id": "jobs-1797387076",
+  "tasks": 300,
+  "by_state": {
+    "FAILED": 29,
+    "SUCCEEDED": 271
+  },
+  "wall_s": 112.01157021522522,
+  "trajectories_per_hour": 9641.861085643459,
+  "job_create_to_agent_start_p50_s": 3.4457234144210815,
+  "job_create_to_agent_start_p99_s": 4.723383421897887,
+  "run_time_p50_s": 3.6711618900299072,
+  "run_time_p99_s": 14.607581861019112,
+  "sandbox_mean_s": 1.4760940792033337,
+  "agent_end_to_job_done_p50_s": 4.163124442100525,
+  "job_latency_p50_s": 11.450104117393494,
+  "job_latency_p99_s": 21.925780270099615,
+  "retried_tasks": 0,
+  "duplicate_results": 0,
+  "observation_mismatches": 93,
+  "nondeterministic_steps": 1,
+  "integrity_pass": true
+}

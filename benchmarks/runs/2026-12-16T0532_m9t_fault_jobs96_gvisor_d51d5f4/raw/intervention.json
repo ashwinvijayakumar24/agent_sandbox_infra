@@ -1,0 +1,1 @@
+{"action": "kubectl delete node (the dead one), by hand", "at": "2026-12-16T05:31:37Z", "why": "its pods stayed Terminating, so their Jobs could not complete; a cloud controller would do this"}

@@ -1,0 +1,11 @@
+{"level":"info","ts":"2026-12-16T05:02:25Z","logger":"asi-k8s-controller","msg":"starting"}
+{"level":"info","ts":"2026-12-16T05:02:25Z","logger":"controller-runtime.metrics","msg":"Starting metrics server"}
+{"level":"info","ts":"2026-12-16T05:02:25Z","msg":"starting server","name":"health probe","addr":"[::]:8081"}
+{"level":"info","ts":"2026-12-16T05:02:25Z","logger":"controller-runtime.metrics","msg":"Serving metrics server","bindAddress":":8080","secure":false}
+{"level":"info","ts":"2026-12-16T05:02:25Z","logger":"leaderelection","msg":"Attempting to acquire leader lease...","lock":"asi/asi-k8s-controller.sandbox.asi.dev"}
+{"level":"info","ts":"2026-12-16T05:02:29Z","logger":"leaderelection","msg":"Successfully acquired lease","lock":"asi/asi-k8s-controller.sandbox.asi.dev"}
+{"level":"info","ts":"2026-12-16T05:02:29Z","msg":"Starting EventSource","controller":"sandboxpool","controllerGroup":"sandbox.asi.dev","controllerKind":"SandboxPool","source":"kind source: *v1.Pod"}
+{"level":"info","ts":"2026-12-16T05:02:29Z","msg":"Starting EventSource","controller":"sandboxpool","controllerGroup":"sandbox.asi.dev","controllerKind":"SandboxPool","source":"kind source: *v1.NetworkPolicy"}
+{"level":"info","ts":"2026-12-16T05:02:29Z","msg":"Starting EventSource","controller":"sandboxpool","controllerGroup":"sandbox.asi.dev","controllerKind":"SandboxPool","source":"kind source: *v1alpha1.SandboxPool"}
+{"level":"info","ts":"2026-12-16T05:02:29Z","msg":"Starting Controller","controller":"sandboxpool","controllerGroup":"sandbox.asi.dev","controllerKind":"SandboxPool"}
+{"level":"info","ts":"2026-12-16T05:02:29Z","msg":"Starting workers","controller":"sandboxpool","controllerGroup":"sandbox.asi.dev","controllerKind":"SandboxPool","worker count":1}

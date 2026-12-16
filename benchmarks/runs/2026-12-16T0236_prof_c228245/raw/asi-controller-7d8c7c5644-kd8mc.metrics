@@ -1,0 +1,11 @@
+controller_runtime_reconcile_time_seconds_sum{controller="sandboxpool"} 364.8979158359985
+controller_runtime_reconcile_time_seconds_count{controller="sandboxpool"} 15523
+rest_client_requests_total{code="200",host="10.43.0.1:443",method="DELETE"} 203
+rest_client_requests_total{code="200",host="10.43.0.1:443",method="GET"} 44753
+rest_client_requests_total{code="200",host="10.43.0.1:443",method="PUT"} 5574
+rest_client_requests_total{code="201",host="10.43.0.1:443",method="POST"} 2757
+rest_client_requests_total{code="404",host="10.43.0.1:443",method="DELETE"} 80
+rest_client_requests_total{code="404",host="10.43.0.1:443",method="PUT"} 4
+rest_client_requests_total{code="409",host="10.43.0.1:443",method="PUT"} 2883
+workqueue_depth{controller="sandboxpool",name="sandboxpool",priority="-100"} 0
+workqueue_depth{controller="sandboxpool",name="sandboxpool",priority="0"} 0

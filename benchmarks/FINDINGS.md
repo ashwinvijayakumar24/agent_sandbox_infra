@@ -278,3 +278,73 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Result:** 414,643 trajectories per hour (previous run 416,095), steady state 120.3 results per second with slots 97% busy, submit 12 s, integrity check passed, no duplicates. No retries and no rejected commits.
 - **Natural experiment:** Slurm again placed the run on `atl1-1-02-004-21-2`, the machine whose pool manager was falsely declared dead in the previous run. It was just as slow (4.25 s per create against 0.19-0.37 s elsewhere), but with the heartbeat on its own goroutine it was never declared dead and lost no work.
 - **Meaning:** the bug and its fix were both observed on the same hardware. The scale numbers are now settled: about 415,000 trajectories per hour on 132 sandbox cores, 97% slot utilization, with the control plane not the limit. Three runs on two node sets.
+
+## 2026-12-16: EC2 setup, and 10% false failures from the wrong Python version
+
+- **Setup (M9):** k3s v1.37.3 on EC2, one c7a.2xlarge control node and spot c6a.4xlarge workers, gVisor 20261207.4, Agent Sandbox v1.0.14. The plan named c7a.xlarge and c7a.4xlarge; the control node is one size larger and the workers are the plan's fallback type, because there was no c7a.4xlarge spot capacity in us-east-1a.
+- **Runs:** [`…0213_smoke_jobs_gvisor_e0807a0`](runs/2026-12-16T0213_smoke_jobs_gvisor_e0807a0/), [`…0215_smoke_asi_gvisor_e0807a0`](runs/2026-12-16T0215_smoke_asi_gvisor_e0807a0/), [`…0217_smoke_agent-sandbox_gvisor_e0807a0`](runs/2026-12-16T0217_smoke_agent-sandbox_gvisor_e0807a0/), [`…0218_smoke_asi_runc_e0807a0`](runs/2026-12-16T0218_smoke_asi_runc_e0807a0/); repeat [`…0225_smoke2_asi_gvisor_c228245`](runs/2026-12-16T0225_smoke2_asi_gvisor_c228245/).
+- **Result:** the same 29 of 300 tasks mismatched in every arm. The image had Python 3.11 and the traces were recorded under 3.12. With 3.12 there were none in 600.
+- **Conformance** ([`…0155_m9_conformance_ec2_e0807a0`](runs/2026-12-16T0155_m9_conformance_ec2_e0807a0/)): runc passes everything; under gVisor the fork bomb is contained but takes its own sandbox down, as on kind.
+- **Meaning:** a failure rate identical across backends points at the workload, not at any backend.
+
+## 2026-12-16: reused pod addresses plus stale neighbour entries stalled a third of episodes for 11-13 s
+
+- **Symptom:** one node stayed at about 3.8 tasks/s whatever the pool size ([`…0229_tune_pool48_c228245`](runs/2026-12-16T0229_tune_pool48_c228245/), [`…0232_tune_pool96_c228245`](runs/2026-12-16T0232_tune_pool96_c228245/)), with host daemons stopped ([`…0242_tune_nodaemons_c228245`](runs/2026-12-16T0242_tune_nodaemons_c228245/)), and with 39% of CPU idle ([`…0236_prof_c228245`](runs/2026-12-16T0236_prof_c228245/), [`…0239_prof2_c228245`](runs/2026-12-16T0239_prof2_c228245/)). It also happened under runc, and only after about 250 pods.
+- **Cause**, from a packet capture ([`…0259_diag2_c228245`](runs/2026-12-16T0259_diag2_c228245/)): 35 of 798 new connections in 25 s sent their first packet to the MAC address of a dead pod. Each node had a /24, so addresses came round again after about 250 pods. Linux never expires neighbour entries while there are fewer than `gc_thresh1` (128) of them, so the old entry was still there.
+- **Fix (`5ac028a`):** a /21 per node and `gc_thresh1=0`. On three nodes ([`…0304_check_asi_5ac028a`](runs/2026-12-16T0304_check_asi_5ac028a/)) the steady rate per node rose from 3.8 to 6.5 tasks/s and mean sandbox time per episode fell from 4.84 s to 1.14 s.
+- **Meaning:** one fresh pod per task is an unusual load, and it reaches limits that ordinary services never meet. All earlier one-node asi and Agent Sandbox rates on EC2 are affected and not counted.
+
+## 2026-12-16: at stock limits plain Jobs run 5.7 times slower, and most of that is one Kubernetes flag
+
+- **Runs (stock limits, 3 nodes, 3,000 tasks, 2 rounds):** Jobs, 96 at once: [`…0316_m9_jobs96_gvisor_5ac028a`](runs/2026-12-16T0316_m9_jobs96_gvisor_5ac028a/), [`…0417_m9_jobs96_gvisor_5ac028a`](runs/2026-12-16T0417_m9_jobs96_gvisor_5ac028a/). Jobs, 192 at once: [`…0343_m9_jobs192_gvisor_5ac028a`](runs/2026-12-16T0343_m9_jobs192_gvisor_5ac028a/), [`…0404_m9_jobs192_gvisor_5ac028a`](runs/2026-12-16T0404_m9_jobs192_gvisor_5ac028a/). asi with gVisor: [`…0320_m9_asi_gvisor_5ac028a`](runs/2026-12-16T0320_m9_asi_gvisor_5ac028a/), [`…0420_m9_asi_gvisor_5ac028a`](runs/2026-12-16T0420_m9_asi_gvisor_5ac028a/). asi with runc: [`…0323_m9_asi_runc_5ac028a`](runs/2026-12-16T0323_m9_asi_runc_5ac028a/), [`…0423_m9_asi_runc_5ac028a`](runs/2026-12-16T0423_m9_asi_runc_5ac028a/). Agent Sandbox: [`…0330_m9_agentsandbox_gvisor_5ac028a`](runs/2026-12-16T0330_m9_agentsandbox_gvisor_5ac028a/), [`…0350_m9_agentsandbox_gvisor_5ac028a`](runs/2026-12-16T0350_m9_agentsandbox_gvisor_5ac028a/).
+- **Steady rates per second:** Jobs 3.33 and 3.32 (96), 3.29 and 3.29 (192); asi 18.96 and 18.73; asi with runc 22.19 and 22.56; Agent Sandbox 7.67 and 7.63. All four Jobs runs hit the 12 minute limit with 601 to 663 Jobs unfinished.
+- **Why Jobs were flat:** kube-controller-manager sends at most 20 requests per second by default. During a run 178 Jobs waited in the Job controller's queue while about 8 pods ran, and three nodes were barely faster than one ([`…0246_tune_jobs_c228245`](runs/2026-12-16T0246_tune_jobs_c228245/), 2.97).
+- **Why Agent Sandbox was slow:** not upstream's limit (it sets none). Our adapter read each pending claim every 25 ms, about 197 reads per task. That was fixed and the limits raised at the same time, so the two effects are not separated.
+- **Decision (D9):** the planned third round became two rounds with raised limits. The 5.7 times is not claimed as the value of this system.
+
+## 2026-12-16: with raised limits the fresh-sandbox arms are close; reuse is what doubles throughput
+
+- **Runs (`scripts/aws/tune.sh`: 500 requests/s for kube-controller-manager and kubelet, 50 parallel Job syncs; 3 nodes, 3,000 tasks):**
+
+| Arm | Steady per second, each run | Mean | Slots running | vCPU-h per 1,000 | Dollars per 1,000 |
+|---|---|---|---|---|---|
+| 7. Jobs, 96 at once | 15.21, 14.75 | 14.98 | 39 of 96 | 0.89 | 0.023 |
+| 7. Jobs, 192 at once | 17.21 | 17.21 | 47 of 192 | 0.77 | 0.020 |
+| 9. asi on Agent Sandbox | 17.73, 17.71 | 17.72 | 50 of 96 | 0.75 | 0.020 |
+| 8. asi, gVisor | 18.69, 18.38 | 18.54 | 52 of 96 | 0.72 | 0.019 |
+| 10. asi, runc | 25.66, 23.90 | 24.78 | 55 of 96 | 0.54 | 0.014 |
+| asi, gVisor, reuse 20 | 33.80 | 33.80 | 94 of 96 | 0.39 | 0.010 |
+
+- **Links:** [`…0432_m9t_jobs96_gvisor_84ddc14`](runs/2026-12-16T0432_m9t_jobs96_gvisor_84ddc14/), [`…0454_m9t_jobs96_gvisor_84ddc14`](runs/2026-12-16T0454_m9t_jobs96_gvisor_84ddc14/), [`…0442_m9t_jobs192_gvisor_84ddc14`](runs/2026-12-16T0442_m9t_jobs192_gvisor_84ddc14/), [`…0436_m9t_agentsandbox_gvisor_84ddc14`](runs/2026-12-16T0436_m9t_agentsandbox_gvisor_84ddc14/), [`…0450_m9t_agentsandbox_gvisor_84ddc14`](runs/2026-12-16T0450_m9t_agentsandbox_gvisor_84ddc14/), [`…0439_m9t_asi_gvisor_84ddc14`](runs/2026-12-16T0439_m9t_asi_gvisor_84ddc14/), [`…0447_m9t_asi_gvisor_84ddc14`](runs/2026-12-16T0447_m9t_asi_gvisor_84ddc14/), [`…0428_m9t_asi_runc_84ddc14`](runs/2026-12-16T0428_m9t_asi_runc_84ddc14/), [`…0457_m9t_asi_runc_84ddc14`](runs/2026-12-16T0457_m9t_asi_runc_84ddc14/), [`…0516_m9t_asi_gvisor_reuse20_d51d5f4`](runs/2026-12-16T0516_m9t_asi_gvisor_reuse20_d51d5f4/).
+- **Prices:** worker spot price that day $0.2817 an hour, control node $0.4106 on demand, so $1.256 an hour for the cluster. vCPU-hours count the 48 worker vCPUs. Both use the steady rate.
+- **The limit is pod churn.** Every fresh-sandbox arm with gVisor ends at about 5 to 6 pods per second per node. Under that load the kubelet's `run_podsandbox` takes 1.6 to 2.1 s in the asi arms, against 0.13 s in the lightly loaded stock Jobs runs. A warm pool hides a pod's start from one task, but under sustained load the pool must refill at the same rate, so it cannot raise throughput past what the nodes can start.
+- **Reuse removes the limit:** 1.8 times the fresh-sandbox rate and 2.0 times the best Jobs rate, with 94 of 96 slots running. It is then limited by slots. One run, and reuse weakens isolation between tasks of the same run.
+- **gVisor costs 25%** of throughput against runc on this path.
+- **Known waste on our side:** pool managers race for the same warm pods, with about 16 rejected claims per task. It was not fixed; the API server was not the limit.
+- **Failures:** every failed task in these runs is the known unseeded-random episode `kodcode/Taco_69682_I#3`. The stock-limit run `0417` has one more mismatch, `kodcode/Filter_80484_I#6`, which happened once and is not explained.
+
+## 2026-12-16: client-go's default rate limit cuts throughput by 83%
+
+- **Run:** [`…0501_m9t_asi_gvisor_qps5_84ddc14`](runs/2026-12-16T0501_m9t_asi_gvisor_qps5_84ddc14/): 600 tasks with 5 requests per second and bursts of 10 on our controller and pool managers.
+- **Result:** 3.15 tasks per second against 18.54 without the limit. Sandbox create p50 was 7.2 s against 1.6 s, and fewer than 9 of 96 slots ran.
+- **Meaning:** the trap the plan named is real, but it is no longer set by default: controller-runtime v0.25.3 turns the client-side limit off. The same kind of limit did bite in kube-controller-manager (above). One run.
+
+## 2026-12-16: terminating a worker loses no tasks, and exposed a 5 minute hang
+
+- **Runs:** one of three spot workers terminated through the EC2 API 60 s into 3,000 tasks. asi before the fix: [`…0509_m9t_fault_asi_gvisor_84ddc14`](runs/2026-12-16T0509_m9t_fault_asi_gvisor_84ddc14/); after it: [`…0520_m9t_fault_asi_gvisor_d51d5f4`](runs/2026-12-16T0520_m9t_fault_asi_gvisor_d51d5f4/); plain Jobs: [`…0532_m9t_fault_jobs96_gvisor_d51d5f4`](runs/2026-12-16T0532_m9t_fault_jobs96_gvisor_d51d5f4/).
+
+| | asi, before | asi, after | Jobs |
+|---|---|---|---|
+| Interrupted tasks, all recovered | 24 | 20 | 34 |
+| Duplicate results | 0 | 0 | 0 |
+| Last result after the kill | 360 s | 146 s | 358 s |
+
+- **The hang:** 4 tasks waited about 355 s in sandboxes on the dead node. Kubernetes evicts pods from an unreachable node only after 300 s, and until then the sandbox looked alive.
+- **Fix (`fa949b1`):** sandbox pods tolerate an unreachable or not-ready node for 5 s.
+- **Jobs** waited the same 300 s, and then could not complete because the dead node's pods stayed `Terminating`. This cluster has no cloud controller to remove the node, so it was deleted by hand at 596 s. The same toleration would speed up Jobs too.
+- **Meaning:** exactly-once held throughout; recovery time came from a Kubernetes default, not from the leases. One run each, and the three runs lost different nodes.
+
+## 2026-12-16: AWS session closed
+
+- **Cost:** an estimated $4.46 from launch times, the day's spot price and an allowance for disks and addresses. The limit was $20. The bill itself was not checked.
+- **Cleanup:** all six instances are terminated, and no volumes, security group or key pair of this session remain.

@@ -1,0 +1,32 @@
+{
+  "run_id": "m9t_fault_asi_gvisor-1797398208183404233",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 2999
+  },
+  "wall_s": 209.162537,
+  "trajectories_per_hour": 51634.48557711843,
+  "queue_wait_p50_s": 82.24258,
+  "queue_wait_p99_s": 195.8162966,
+  "run_time_p50_s": 3.1449305,
+  "run_time_p99_s": 6.167791819999996,
+  "task_latency_p50_s": 87.286157,
+  "task_latency_p99_s": 200.99064083,
+  "sandbox_create_p50_s": 1.915277792,
+  "retried_tasks": 20,
+  "recovered_tasks": 20,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 6,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}

@@ -1,0 +1,8 @@
+{
+ "name": "m9_conformance_ec2",
+ "command": "scripts/kind/conformance.sh",
+ "runtimes": [
+  "runc",
+  "gvisor"
+ ]
+}

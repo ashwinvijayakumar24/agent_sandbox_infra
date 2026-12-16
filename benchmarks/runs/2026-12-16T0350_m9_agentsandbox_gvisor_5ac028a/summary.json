@@ -1,0 +1,28 @@
+{
+  "run_id": "m9_agentsandbox_gvisor-1797392673672765721",
+  "tasks": 3000,
+  "by_state": {
+    "SUCCEEDED": 3000
+  },
+  "wall_s": 374.308547,
+  "trajectories_per_hour": 28853.201687644076,
+  "queue_wait_p50_s": 136.977735,
+  "queue_wait_p99_s": 361.60055060999997,
+  "run_time_p50_s": 3.090503,
+  "run_time_p99_s": 6.315090459999996,
+  "task_latency_p50_s": 139.99313949999998,
+  "task_latency_p99_s": 365.02008781,
+  "sandbox_create_p50_s": 0.6635382255,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 6,
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}

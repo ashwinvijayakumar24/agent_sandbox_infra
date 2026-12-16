@@ -1,0 +1,1 @@
+failed to try resolving symlinks in path "/var/log/pods/asi_asi-worker-75d9b4cdc-c6rg7_7ce1d1ca-29e6-4e95-b318-69007e6910c3/worker/0.log": lstat /var/log/pods/asi_asi-worker-75d9b4cdc-c6rg7_7ce1d1ca-29e6-4e95-b318-69007e6910c3: no such file or directory

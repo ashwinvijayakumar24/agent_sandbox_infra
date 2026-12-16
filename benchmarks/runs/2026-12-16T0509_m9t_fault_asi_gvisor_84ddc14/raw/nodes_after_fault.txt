@@ -1,0 +1,5 @@
+NAME               STATUS     ROLES           AGE     VERSION
+ip-172-31-80-107   Ready      <none>          130m    v1.37.3+k3s1
+ip-172-31-81-111   Ready      <none>          130m    v1.37.3+k3s1
+ip-172-31-87-53    NotReady   <none>          130m    v1.37.3+k3s1
+ip-172-31-90-244   Ready      control-plane   3h10m   v1.37.3+k3s1

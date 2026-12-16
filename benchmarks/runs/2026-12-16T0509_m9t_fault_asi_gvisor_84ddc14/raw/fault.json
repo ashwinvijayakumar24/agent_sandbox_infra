@@ -1,0 +1,1 @@
+{"action": "ec2 terminate-instances", "target": "1 of the spot workers", "at": "2026-12-16T05:03:49Z", "seconds_after_start": 60}

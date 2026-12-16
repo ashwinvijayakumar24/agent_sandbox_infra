@@ -1,0 +1,33 @@
+{
+  "run_id": "m9t_asi_gvisor_reuse20-1797398075086865040",
+  "tasks": 3000,
+  "by_state": {
+    "FAILED": 1,
+    "SUCCEEDED": 2999
+  },
+  "wall_s": 101.706876,
+  "trajectories_per_hour": 106187.51086209748,
+  "queue_wait_p50_s": 45.985395499999996,
+  "queue_wait_p99_s": 90.50997890999999,
+  "run_time_p50_s": 3.064964,
+  "run_time_p99_s": 6.0192384599999995,
+  "task_latency_p50_s": 48.409789,
+  "task_latency_p99_s": 94.05480135999997,
+  "sandbox_create_p50_s": 0.077706345,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 1,
+  "nondeterministic_steps": 4,
+  "mismatch_episodes": [
+    "kodcode/Taco_69682_I#3"
+  ],
+  "integrity": {
+    "Tasks": 3000,
+    "Results": 3000,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /home/ubuntu/runs/2026-12-16T0516_m9t_asi_gvisor_reuse20_d51d5f4

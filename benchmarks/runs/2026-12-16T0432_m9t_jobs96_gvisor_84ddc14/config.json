@@ -1,0 +1,17 @@
+{
+  "name": "m9t_jobs96_gvisor",
+  "tasks": 3000,
+  "episodes": 2000,
+  "max_active": 96,
+  "runtime_class": "gvisor",
+  "image": "asi-job:dev",
+  "latency_scale": 0.2,
+  "recheck": 8,
+  "backoff_limit": 5,
+  "kube_qps": 0,
+  "kube_burst": 0,
+  "creators": 16,
+  "namespace": "asi",
+  "kube_context": "",
+  "note": "3 worker nodes; backend jobs, runtime gvisor; slots 96, pool 96, pool manager target 2x24, kube qps/burst 0/0. round tuned-1"
+}

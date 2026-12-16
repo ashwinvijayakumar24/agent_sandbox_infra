@@ -1,0 +1,29 @@
+{
+  "run_id": "tune_pool96-1797388202131327003",
+  "tasks": 600,
+  "by_state": {
+    "SUCCEEDED": 600
+  },
+  "wall_s": 163.503571,
+  "trajectories_per_hour": 13210.720639245243,
+  "queue_wait_p50_s": 62.7810615,
+  "queue_wait_p99_s": 146.27651352999996,
+  "run_time_p50_s": 4.4375805,
+  "run_time_p99_s": 17.307355259999998,
+  "task_latency_p50_s": 67.321646,
+  "task_latency_p99_s": 157.83336713,
+  "sandbox_create_p50_s": 2.053677688,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 3,
+  "integrity": {
+    "Tasks": 600,
+    "Results": 600,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /home/ubuntu/runs/2026-12-16T0232_tune_pool96_c228245

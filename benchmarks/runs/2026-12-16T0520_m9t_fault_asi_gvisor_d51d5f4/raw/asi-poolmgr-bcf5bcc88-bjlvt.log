@@ -1,0 +1,2 @@
+{"time":"2026-12-16T05:18:22.723773764Z","level":"WARN","msg":"create sandbox","component":"poolmgr","agent":"ag-asi-poolmgr-bcf5bcc88-bjlvt-1","id":"sb-76e135e0fb7146fb","err":"sandboxd at tcp://10.42.12.145:7000 not healthy: context deadline exceeded (last error: deadline_exceeded: context deadline exceeded)"}
+{"time":"2026-12-16T05:18:49.49519364Z","level":"WARN","msg":"sandbox vanished","component":"poolmgr","agent":"ag-asi-poolmgr-bcf5bcc88-bjlvt-1","id":"sb-aff6fd859b66af04","state":"claimed"}

@@ -1,0 +1,2 @@
+{"time":"2026-12-16T02:22:04.232703975Z","level":"INFO","msg":"became leader","component":"scheduler"}
+{"time":"2026-12-16T02:22:11.386065252Z","level":"INFO","msg":"reaped","component":"scheduler","expired":0,"requeued":0,"errored":0,"timed_out":0,"dead_agents":1,"dead_sandboxes":1}

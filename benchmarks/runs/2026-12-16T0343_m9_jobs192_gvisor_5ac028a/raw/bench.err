@@ -1,0 +1,110 @@
+2026/12/16 03:31:37 0/3000 jobs done after 10 s
+2026/12/16 03:31:47 0/3000 jobs done after 20 s
+2026/12/16 03:31:57 45/3000 jobs done after 30 s
+2026/12/16 03:32:07 100/3000 jobs done after 40 s
+2026/12/16 03:32:17 156/3000 jobs done after 50 s
+2026/12/16 03:32:27 192/3000 jobs done after 60 s
+2026/12/16 03:32:37 192/3000 jobs done after 70 s
+2026/12/16 03:32:47 196/3000 jobs done after 80 s
+2026/12/16 03:32:57 251/3000 jobs done after 90 s
+2026/12/16 03:33:07 306/3000 jobs done after 100 s
+2026/12/16 03:33:17 362/3000 jobs done after 110 s
+2026/12/16 03:33:27 384/3000 jobs done after 120 s
+2026/12/16 03:33:37 384/3000 jobs done after 130 s
+2026/12/16 03:33:47 401/3000 jobs done after 140 s
+2026/12/16 03:33:57 456/3000 jobs done after 150 s
+2026/12/16 03:34:07 512/3000 jobs done after 160 s
+2026/12/16 03:34:17 558/3000 jobs done after 170 s
+2026/12/16 03:34:27 576/3000 jobs done after 180 s
+2026/12/16 03:34:37 576/3000 jobs done after 190 s
+2026/12/16 03:34:47 601/3000 jobs done after 200 s
+2026/12/16 03:34:57 658/3000 jobs done after 210 s
+2026/12/16 03:35:07 714/3000 jobs done after 220 s
+2026/12/16 03:35:17 766/3000 jobs done after 230 s
+2026/12/16 03:35:27 768/3000 jobs done after 240 s
+2026/12/16 03:35:37 768/3000 jobs done after 250 s
+2026/12/16 03:35:47 807/3000 jobs done after 260 s
+2026/12/16 03:35:57 862/3000 jobs done after 270 s
+2026/12/16 03:36:07 918/3000 jobs done after 280 s
+2026/12/16 03:36:17 960/3000 jobs done after 290 s
+2026/12/16 03:36:27 960/3000 jobs done after 300 s
+2026/12/16 03:36:37 960/3000 jobs done after 310 s
+2026/12/16 03:36:47 1012/3000 jobs done after 320 s
+2026/12/16 03:36:57 1068/3000 jobs done after 330 s
+2026/12/16 03:37:07 1124/3000 jobs done after 340 s
+2026/12/16 03:37:17 1152/3000 jobs done after 350 s
+2026/12/16 03:37:27 1152/3000 jobs done after 360 s
+2026/12/16 03:37:37 1162/3000 jobs done after 370 s
+2026/12/16 03:37:47 1217/3000 jobs done after 380 s
+2026/12/16 03:37:57 1273/3000 jobs done after 390 s
+2026/12/16 03:38:07 1329/3000 jobs done after 400 s
+[controller-runtime] log.SetLogger(...) was never called; logs will not be displayed.
+Detected at:
+	>  goroutine 120 [running]:
+	>  runtime/debug.Stack()
+	>  	runtime/debug/stack.go:26 +0x5e
+	>  sigs.k8s.io/controller-runtime/pkg/log.eventuallyFulfillRoot()
+	>  	sigs.k8s.io/controller-runtime@v0.25.3/pkg/log/log.go:60 +0xcd
+	>  sigs.k8s.io/controller-runtime/pkg/log.(*delegatingLogSink).Enabled(0x389515a0180, 0x4)
+	>  	sigs.k8s.io/controller-runtime@v0.25.3/pkg/log/deleg.go:111 +0x32
+	>  github.com/go-logr/logr.Logger.Info({{0x2049d78?, 0x389515a0180?}, 0x389523c4508?}, {0x12b548d, 0xb}, {0x3895250f740, 0x6, 0x6})
+	>  	github.com/go-logr/logr@v1.4.3/logr.go:276 +0x6e
+	>  k8s.io/client-go/tools/cache.handleAnyWatch({0x2048470, 0x38951966060}, {0x0?, 0x389516df990?, 0x20ec880?}, {0x20455c8, 0x389518f2820}, {0x7d5e3a0ae300, 0x38951c02280}, {0x204f3d0, ...}, ...)
+	>  	k8s.io/client-go@v0.37.0/tools/cache/reflector.go:1093 +0x1565
+	>  k8s.io/client-go/tools/cache.handleWatch({0x2048470?, 0x38951966060?}, {0x0?, 0x0?, 0x20ec880?}, {0x20455c8?, 0x389518f2820?}, {0x7d5e3a0ae300?, 0x38951c02280?}, {0x204f3d0, ...}, ...)
+	>  	k8s.io/client-go@v0.37.0/tools/cache/reflector.go:958 +0xea
+	>  k8s.io/client-go/tools/cache.(*Reflector).watch(0x38951a10000, {0x2048470, 0x38951966060}, {0x20455c8, 0x389518f2820}, 0x389516ea230)
+	>  	k8s.io/client-go@v0.37.0/tools/cache/reflector.go:620 +0x6df
+	>  k8s.io/client-go/tools/cache.(*Reflector).watchWithResync(0x38951a10000, {0x2048470, 0x38951966060}, {0x20455c8, 0x389518f2820})
+	>  	k8s.io/client-go@v0.37.0/tools/cache/reflector.go:553 +0x199
+	>  k8s.io/client-go/tools/cache.(*Reflector).ListAndWatchWithContext(0x38951a10000, {0x2048470, 0x38951966060})
+	>  	k8s.io/client-go@v0.37.0/tools/cache/reflector.go:508 +0x4a5
+	>  k8s.io/client-go/tools/cache.(*Reflector).RunWithContext.func1({0x2048470, 0x38951966060})
+	>  	k8s.io/client-go@v0.37.0/tools/cache/reflector.go:429 +0x2f
+	>  k8s.io/apimachinery/pkg/util/wait.loopConditionUntilContext.func1({0x2048470?, 0x38951966060?}, 0x7d5e3a2ae828?)
+	>  	k8s.io/apimachinery@v0.37.0/pkg/util/wait/loop.go:53 +0x62
+	>  k8s.io/apimachinery/pkg/util/wait.loopConditionUntilContext({0x2048470, 0x38951966060}, {0x2047628, 0x38951612800}, 0x1, 0x1, 0x389516dff48)
+	>  	k8s.io/apimachinery@v0.37.0/pkg/util/wait/loop.go:54 +0x115
+	>  k8s.io/apimachinery/pkg/util/wait.DelayFunc.Until(...)
+	>  	k8s.io/apimachinery@v0.37.0/pkg/util/wait/delay.go:39
+	>  k8s.io/client-go/tools/cache.(*Reflector).RunWithContext(0x38951a10000, {0x2048470, 0x38951966060})
+	>  	k8s.io/client-go@v0.37.0/tools/cache/reflector.go:428 +0x293
+	>  k8s.io/apimachinery/pkg/util/wait.(*Group).StartWithContext.func1()
+	>  	k8s.io/apimachinery@v0.37.0/pkg/util/wait/wait.go:63 +0x1f
+	>  k8s.io/apimachinery/pkg/util/wait.(*Group).Start.func1()
+	>  	k8s.io/apimachinery@v0.37.0/pkg/util/wait/wait.go:72 +0x4c
+	>  created by k8s.io/apimachinery/pkg/util/wait.(*Group).Start in goroutine 114
+	>  	k8s.io/apimachinery@v0.37.0/pkg/util/wait/wait.go:70 +0x7d
+2026/12/16 03:38:17 1344/3000 jobs done after 410 s
+2026/12/16 03:38:27 1344/3000 jobs done after 420 s
+2026/12/16 03:38:37 1368/3000 jobs done after 430 s
+2026/12/16 03:38:47 1423/3000 jobs done after 440 s
+2026/12/16 03:38:57 1478/3000 jobs done after 450 s
+2026/12/16 03:39:07 1532/3000 jobs done after 460 s
+2026/12/16 03:39:17 1536/3000 jobs done after 470 s
+2026/12/16 03:39:27 1536/3000 jobs done after 480 s
+2026/12/16 03:39:37 1573/3000 jobs done after 490 s
+2026/12/16 03:39:47 1629/3000 jobs done after 500 s
+2026/12/16 03:39:57 1685/3000 jobs done after 510 s
+2026/12/16 03:40:07 1728/3000 jobs done after 520 s
+2026/12/16 03:40:17 1728/3000 jobs done after 530 s
+2026/12/16 03:40:27 1728/3000 jobs done after 540 s
+2026/12/16 03:40:37 1778/3000 jobs done after 550 s
+2026/12/16 03:40:47 1833/3000 jobs done after 560 s
+2026/12/16 03:40:57 1889/3000 jobs done after 570 s
+2026/12/16 03:41:07 1920/3000 jobs done after 580 s
+2026/12/16 03:41:17 1920/3000 jobs done after 590 s
+2026/12/16 03:41:27 1928/3000 jobs done after 600 s
+2026/12/16 03:41:37 1985/3000 jobs done after 610 s
+2026/12/16 03:41:47 2040/3000 jobs done after 620 s
+2026/12/16 03:41:57 2095/3000 jobs done after 630 s
+2026/12/16 03:42:07 2112/3000 jobs done after 640 s
+2026/12/16 03:42:17 2112/3000 jobs done after 650 s
+2026/12/16 03:42:27 2133/3000 jobs done after 660 s
+2026/12/16 03:42:37 2188/3000 jobs done after 670 s
+2026/12/16 03:42:47 2244/3000 jobs done after 680 s
+2026/12/16 03:42:57 2298/3000 jobs done after 690 s
+2026/12/16 03:43:07 2304/3000 jobs done after 700 s
+2026/12/16 03:43:17 2304/3000 jobs done after 710 s
+2026/12/16 03:43:27 timed out; unfinished Jobs are reported as INCOMPLETE
+2026/12/16 03:43:28 integrity check failed

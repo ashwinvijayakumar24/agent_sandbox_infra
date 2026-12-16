@@ -1,0 +1,29 @@
+{
+  "run_id": "prof2-1797388601299840407",
+  "tasks": 600,
+  "by_state": {
+    "SUCCEEDED": 600
+  },
+  "wall_s": 159.454342,
+  "trajectories_per_hour": 13546.197443779862,
+  "queue_wait_p50_s": 59.536082,
+  "queue_wait_p99_s": 142.43967272,
+  "run_time_p50_s": 4.6678370000000005,
+  "run_time_p99_s": 16.63077752,
+  "task_latency_p50_s": 64.556119,
+  "task_latency_p99_s": 151.71796467,
+  "sandbox_create_p50_s": 0.350965815,
+  "retried_tasks": 0,
+  "recovered_tasks": 0,
+  "observation_mismatches": 0,
+  "nondeterministic_steps": 3,
+  "integrity": {
+    "Tasks": 600,
+    "Results": 600,
+    "NonTerminal": 0,
+    "DuplicateResult": 0,
+    "Rejected": 0
+  },
+  "integrity_pass": true
+}
+run folder: /home/ubuntu/runs/2026-12-16T0239_prof2_c228245
