@@ -40,6 +40,12 @@ host all asi 172.16.0.0/12 scram-sha-256" >> /etc/postgresql/$v/main/pg_hba.conf
   install -m 600 -o ubuntu /dev/null /home/ubuntu/dsn
   echo "postgres://asi:$pw@$ip:5432/asi?sslmode=disable" > /home/ubuntu/dsn
 else
+  # Desktop and update daemons rescan the mount table or the network links on
+  # every pod start and stop; a sandbox node needs none of them.
+  for u in udisks2 fwupd packagekit multipathd.socket multipathd snapd.socket snapd unattended-upgrades; do
+    systemctl disable --now $u 2>/dev/null || true
+    systemctl mask $u 2>/dev/null || true
+  done
   # gVisor: the release tarball, checked against its published SHA-512.
   cd /tmp
   u=https://storage.googleapis.com/gvisor/releases/release/@GVISOR_RELEASE@/x86_64
