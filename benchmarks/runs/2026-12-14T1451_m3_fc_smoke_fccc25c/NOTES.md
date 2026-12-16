@@ -43,3 +43,5 @@ The earlier attempt, on an uncommitted build of the same code, is in
 [`…1446_m3_fc_smoke_2ccf06c`](../2026-12-14T1446_m3_fc_smoke_2ccf06c/).
 
 Counts: valid.
+
+*Corrected on 2026-12-16: the question to PACE was drafted but never sent, so there was no reply to wait for. See D7 in `docs/DECISIONS.md`.*

@@ -4,8 +4,9 @@
 //
 // Source of truth (read-only, never modified from here):
 //
-//	repo:   /Applications/Ashwin/Programming/personal projects/rl-post-training-systems
-//	commit: 0866e8dedb39aaaade7f68bdcd8f27e32f15aaf1
+//	repo:   https://github.com/ashwinvijayakumar24/rl-post-training-systems
+//	commit: 0866e8dedb39aaaade7f68bdcd8f27e32f15aaf1 (adf154b since that repo's
+//	        history was rewritten)
 //	files:  pts/envs/code_env.py   (make_prompt, parse_action, CodeEpisode, rewards)
 //	        pts/sandbox/grading.py (harness_request, default_limits, grade, format_feedback)
 //	        pts/sandbox/_harness.py, pts/sandbox/_runner.py (copied verbatim below)

@@ -1,6 +1,8 @@
 # Final checkpoint: phase 3 "done when" checks
 
-This file lists every "**Done when:**" check of phase 3 in `PLAN.md` (milestones M8 and M9), whether it passed, and the evidence. Phases 1 and 2 are in [`checkpoint-a.md`](checkpoint-a.md) and [`checkpoint-b.md`](checkpoint-b.md). It was written on 2026-12-16 (UTC); the tag `v1.0` points at the commit that adds it.
+> **A dated record.** README claim codes (A1 to C4) now live in [docs/RESULTS.md](../../docs/RESULTS.md), and later corrections are in the last entry of [FINDINGS.md](../FINDINGS.md). The study guide mentioned here is a private file.
+
+This file lists every "**Done when:**" check of phase 3 in [`docs/PLAN.md`](../../docs/PLAN.md) (milestones M8 and M9), whether it passed, and the evidence. Phases 1 and 2 are in [`checkpoint-a.md`](checkpoint-a.md) and [`checkpoint-b.md`](checkpoint-b.md). It was written on 2026-12-16 (UTC); the tag `v1.0` points at the commit that adds it.
 
 **Summary:** of 8 checks, 7 passed and 1 passed partly (gVisor conformance, 8.3).
 
@@ -19,7 +21,7 @@ This file lists every "**Done when:**" check of phase 3 in `PLAN.md` (milestones
 
 | # | Check | Status | Evidence |
 |---|---|---|---|
-| 9.1 | Arms 7 to 10 run, with results, git SHA, hardware and the day's prices | Passed | The `2026-12-16T…_m9_…` and `…_m9t_…` folders; [`FINDINGS.md`](../FINDINGS.md), entries of 2026-12-16 |
+| 9.1 | Arms 7 to 10 run, with results, git SHA, hardware and the day's prices | Passed, except that the spot price is recorded only in FINDINGS, not in the run folders | The `2026-12-16T…_m9_…` and `…_m9t_…` folders; [`FINDINGS.md`](../FINDINGS.md), entries of 2026-12-16 |
 | 9.2 | The bottleneck analysis says which hypotheses held | Passed | [`docs/BOTTLENECKS.md`](../../docs/BOTTLENECKS.md) |
 | 9.3 | AWS spend under $20, every instance terminated | Passed | Estimated $4.46; `scripts/aws/down.sh` and separate queries found no instances or volumes left |
 | 9.4 | This file, the `v1.0` tag and the study guide's phase 3 section | Passed | The study guide is private and not in the repository |
@@ -35,5 +37,5 @@ This file lists every "**Done when:**" check of phase 3 in `PLAN.md` (milestones
 
 ## Not done
 
-- **Stretch goals:** hard preemption, a SWE-bench Lite workload and a 50,000-task run with faults. Snapshot restore was done earlier (README A9).
-- **B2:** the optional commit to the RL repo still waits for the owner's yes. Nothing depends on it.
+- **Stretch goals:** hard preemption, a SWE-bench Lite workload and a 50,000-task run with faults. Snapshot restore was done earlier (RESULTS A9).
+- **B2:** the optional commit to the RL repo has not been made. Nothing depends on it.

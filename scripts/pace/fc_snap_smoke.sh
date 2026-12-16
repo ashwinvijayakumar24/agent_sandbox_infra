@@ -1,5 +1,5 @@
 #!/bin/bash
-# Firecracker snapshot-restore smoke test (PLAN.md arm 6, stretch goal).
+# Firecracker snapshot-restore smoke test (docs/PLAN.md arm 6, stretch goal).
 # Boots one template VM, snapshots it once sandboxd is ready, then restores
 # N VMs from that snapshot and measures each restore until sandboxd answers.
 # Checks that restored VMs work (conformance on the first) and that they do

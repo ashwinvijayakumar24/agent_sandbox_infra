@@ -1,4 +1,4 @@
-// Package eval runs benchmark evaluations through asi (PLAN.md section 2.3
+// Package eval runs benchmark evaluations through asi (docs/PLAN.md section 2.3
 // and milestone M5): it loads a benchmark spec, submits one task per
 // (problem, sample) through the store, and reports pass@1, pass@k and a
 // bootstrap confidence interval computed exactly as the RL repo does.
@@ -25,7 +25,7 @@ import (
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/store"
 )
 
-// Spec is a benchmark spec: the JSON form of PLAN.md 2.3's example.
+// Spec is a benchmark spec: the JSON form of docs/PLAN.md 2.3's example.
 type Spec struct {
 	Name            string `json:"name"`
 	Tenant          string `json:"tenant"`

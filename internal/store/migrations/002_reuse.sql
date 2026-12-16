@@ -1,4 +1,4 @@
--- In-run sandbox reuse (PLAN.md section 2.5, benchmark arm 3). Off unless a
+-- In-run sandbox reuse (docs/PLAN.md section 2.5, benchmark arm 3). Off unless a
 -- run sets reuse_max > 0: then a sandbox may serve up to reuse_max tasks of
 -- that one run, with a sandboxd Reset between tasks.
 ALTER TABLE runs ADD COLUMN IF NOT EXISTS reuse_max int NOT NULL DEFAULT 0;

@@ -1,5 +1,5 @@
 // Package benchrec writes benchmark run folders in the layout described in
-// PLAN.md section 5, so every run leaves the same record:
+// docs/PLAN.md section 5, so every run leaves the same record:
 //
 //	benchmarks/runs/<date>_<name>_<sha>/
 //	  config.json  env.json  summary.json  raw/  plots/  NOTES.md

@@ -1,5 +1,5 @@
 // Command asi-eval runs a benchmark evaluation through asi and reports it
-// (PLAN.md milestone M5).
+// (docs/PLAN.md milestone M5).
 //
 //	asi-eval run [flags] spec.json     submit, wait, report, write a run folder
 //	asi-eval report --run <id> [--out eval_report.json]

@@ -1,6 +1,6 @@
 // Command asi-bench submits a replay run through the store, waits for it to
 // finish, checks the exactly-once guarantees, and writes a benchmark run
-// folder (PLAN.md section 5).
+// folder (docs/PLAN.md section 5).
 //
 //	asi-bench --traces traces/synth.jsonl --tasks 1000 --pool default --name m2_bench
 package main

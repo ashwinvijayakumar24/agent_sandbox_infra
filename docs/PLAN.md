@@ -1,4 +1,11 @@
-# Agent Sandbox Infra: Project Plan
+# The original plan
+
+> **This is the plan, not a description of the system.** It was written on 2026-12-13, before any code, and lightly updated while building. [DESIGN.md](DESIGN.md) describes what was built and where it differs. [BOTTLENECKS.md](BOTTLENECKS.md) checks the predictions in section 3.4 against the results. Section numbers are unchanged, so references such as "plan section 2.5" in the code still point here.
+>
+> Two notes on reading it:
+>
+> - Day-to-day working notes (who does which step, study notes) were removed from sections 4 to 6 on 2026-12-16. Nothing technical was dropped.
+> - The plan made asking PACE about microVMs a gate before any Firecracker run. That gate was not followed: the question was never sent, and the runs happened anyway. [DECISIONS.md](DECISIONS.md) D7 records this.
 
 A Go control plane that runs thousands of agent trajectories in parallel, each inside an isolated sandbox, with retries, quotas, timeouts, and metrics. It serves two kinds of users:
 
@@ -8,9 +15,9 @@ A Go control plane that runs thousands of agent trajectories in parallel, each i
 Sandboxes run on two kinds of capacity behind one Go interface:
 
 - **Firecracker microVMs on PACE**, Georgia Tech's Slurm cluster, using the free `embers` queue. This is where the scale benchmark runs, at no cost.
-- **gVisor pods on Kubernetes.** This runs on kind on your laptop for development, and on a small AWS cluster for one short run (about $10) that measures the Kubernetes-specific behavior.
+- **gVisor pods on Kubernetes.** This runs on kind on a laptop for development, and on a small AWS cluster for one short run (about $10) that measures the Kubernetes-specific behavior.
 
-Status: plan only. First version 2026-12-13; rewritten the same day after probing a PACE compute node (section 2.9), and again so that Claude Code builds the whole system (section 4). No implementation code yet.
+Status when written: plan only, no code. First version 2026-12-13; rewritten the same day after probing a PACE compute node (section 2.9).
 
 Working name used below: **`asi`** (agent sandbox infra). Rename freely.
 
@@ -50,15 +57,13 @@ The result: scale, fault tolerance, and fairness get measured on PACE for free, 
 
 A separate short AWS run measures the Kubernetes path against a Job-per-task baseline.
 
-**Cost.** PACE `embers` costs nothing, and you have committed to `embers` only for personal projects, never the charged `inferno` queue. Expected cloud cost is **about $10, with a hard ceiling of $20**, all for the Kubernetes run. The model API for one small real-model validation run adds about $3 to $8.
+**Cost.** PACE `embers` costs nothing, and this project uses only `embers`, never the charged `inferno` queue. Expected cloud cost is **about $10, with a hard ceiling of $20**, all for the Kubernetes run. The model API for one small real-model validation run adds about $3 to $8.
 
-**How it plugs into your RL repo.** A ~150-line Python `RemoteSandbox` class implements the existing `pts.sandbox.base.Sandbox` protocol. The RL repo's `CodeEpisode`, grader, and trainer do not change. Because the trainer and the sandboxes can both run on PACE, a real GPU training run through `RemoteSandbox` is now possible. Section 2.8 explains why the agent loop must stay in the trainer for RL.
+**How it plugs into the RL repo.** A ~150-line Python `RemoteSandbox` class implements the existing `pts.sandbox.base.Sandbox` protocol. The RL repo's `CodeEpisode`, grader, and trainer do not change. Because the trainer and the sandboxes can both run on PACE, a real GPU training run through `RemoteSandbox` is now possible. Section 2.8 explains why the agent loop must stay in the trainer for RL.
 
 **First gate.** Before building the Firecracker backend, email PACE support and confirm that running Firecracker microVMs inside `embers` jobs is acceptable use. Everything else in this plan is fallback-safe if the answer is no (section 7).
 
-**Who builds it.** Claude Code writes all of the code, runs every test and benchmark, and commits to a public GitHub repository after each medium-sized piece of work, about 45 to 70 commits in total. Every benchmark run, including failed ones, is saved to files and logged in `benchmarks/FINDINGS.md`. You learn the system afterwards from a study guide written at each checkpoint (sections 4 and 5).
-
-**Timeline.** About 16 to 26 working days, or roughly 3 to 5 calendar weeks, in 10 milestones grouped into three phases. Writing code is no longer the slow part. The timeline is set by PACE queue waits, Firecracker debugging on real nodes, hours-long benchmark sessions, and a few things only you can do. Each milestone has a "done when" check, and each phase ends at a tagged checkpoint where the project is finished and benchmarked (section 6).
+**Timeline.** About 16 to 26 working days, or roughly 3 to 5 calendar weeks, in 10 milestones grouped into three phases. The timeline is set by PACE queue waits, Firecracker debugging on real nodes, hours-long benchmark sessions. Each milestone has a "done when" check, and each phase ends at a tagged checkpoint where the project is finished and benchmarked (section 6).
 
 ---
 
@@ -98,7 +103,7 @@ Details for each:
 
 **Kubernetes Jobs.** The built-in way to run batch work. The useful parts are `backoffLimit` (retry count), `activeDeadlineSeconds` (a wall-clock limit), and `podFailurePolicy`. That last one can tell "the container exited with code 1" (the task's fault: do not retry) apart from "the pod was evicted or its node disappeared" (the infrastructure's fault: retry without counting it). That distinction is the core of this project's retry logic. **Use as the naive baseline** in the AWS run: one Job per task.
 
-**Ray.** A distributed runtime of tasks and actors (long-lived stateful workers) with retries and a shared object store. Many RL frameworks use Ray actors to orchestrate rollouts. Ray does not isolate untrusted code; it assumes the code is yours. **Borrow nothing structural.** This project does not use Ray, because Ray does not isolate untrusted code and its scheduler is not aware of tenants or quotas; this system would end up writing its own scheduler on top of Ray's anyway.
+**Ray.** A distributed runtime of tasks and actors (long-lived stateful workers) with retries and a shared object store. Many RL frameworks use Ray actors to orchestrate rollouts. Ray does not isolate untrusted code; it assumes the code is trusted. **Borrow nothing structural.** This project does not use Ray, because Ray does not isolate untrusted code and its scheduler is not aware of tenants or quotas; this system would end up writing its own scheduler on top of Ray's anyway.
 
 **Temporal.** A durable-execution engine. Workflows are code whose every step is recorded, so a crashed worker resumes where it left off. Its activities have four distinct timeouts: schedule-to-start (time waiting in the queue), start-to-close (time running), schedule-to-close (total), and heartbeat (time since the worker last said it was alive). **Borrow:** this timeout taxonomy and the heartbeat-plus-lease model, implemented directly on Postgres.
 
@@ -110,7 +115,7 @@ Details for each:
 2. *User-space kernel (gVisor).* The sandbox's system calls go to gVisor's own kernel written in Go. Escape requires a gVisor bug plus a host-kernel bug through a much smaller surface. The cost is slower system calls and file I/O.
 3. *MicroVMs (Firecracker, Kata).* Each sandbox has its own guest kernel behind hardware virtualization. This is the strongest boundary, and it needs KVM.
 
-This project uses tier 3 on PACE, where KVM is available, and tier 2 on Kubernetes, where it is not (your Mac and ordinary EC2 instances have no KVM). Running both tiers gives a real measurement of what each costs, instead of quoting vendors.
+This project uses tier 3 on PACE, where KVM is available, and tier 2 on Kubernetes, where it is not (a Mac and ordinary EC2 instances have no KVM). Running both tiers gives a real measurement of what each costs, instead of quoting vendors.
 
 **Startup latency and warm pools.** A cold start has several parts. For a pod, they are scheduling, image pull, container start, and readiness of the daemon inside. For a microVM, they are copying or attaching the root filesystem, booting the guest kernel, and readiness of the daemon. Warm pools hide all of them by creating sandboxes before anyone asks. The cost is idle capacity, so the pool size should follow demand. Little's law (average items in a system = arrival rate × average time each spends there) gives the target: pool size ≈ claim rate × time to create one sandbox, plus a safety margin. Snapshot restore (E2B, Modal) is the next step beyond warm pools. On Firecracker it is cheap enough to try as a stretch arm.
 
@@ -219,7 +224,7 @@ This is the VM lifecycle, the hardest part of the PACE backend.
 
 **Artifact store.** One directory per attempt: `runs/{run}/tasks/{task}/attempts/{n}/{trajectory.jsonl, sandbox.log, verifier.log, result.json}`. Behind a small interface: PACE project storage (`$ASI_PACE_STORAGE`) on PACE, MinIO locally, S3 on AWS.
 
-**Observability.** Prometheus metrics from every component, a Grafana dashboard, and structured JSON logs carrying `run_id`, `task_id`, and `attempt`. On PACE, Prometheus and Grafana run inside the control-plane job and you reach Grafana through an SSH tunnel. Every attempt also records a timeline of spans (queued, claimed, sandbox ready, each model call, each tool call, verifier, committed), like the span tracing in the RL repo. The benchmark's latency breakdown comes from these spans.
+**Observability.** Prometheus metrics from every component, a Grafana dashboard, and structured JSON logs carrying `run_id`, `task_id`, and `attempt`. On PACE, Prometheus and Grafana run inside the control-plane job and Grafana is reached through an SSH tunnel. Every attempt also records a timeline of spans (queued, claimed, sandbox ready, each model call, each tool call, verifier, committed), like the span tracing in the RL repo. The benchmark's latency breakdown comes from these spans.
 
 ### 2.2 Data model and state machine
 
@@ -321,7 +326,7 @@ The claim protocol is the same on both backends:
 - *The host-side memory budget.* All VMs on a node share the Slurm job's memory limit. If they overcommit it, Slurm's out-of-memory killer may kill an arbitrary VM, or the node agent itself. So the node agent never lets the sum of VM memory sizes exceed the job's memory minus a reserve. It does allow CPU overcommit, because sandboxes spend most of their time waiting on the model. The benchmark measures what that overcommit costs.
 - *Reconciliation.* The node agent compares its running Firecracker processes with the `sandboxes` rows for its node on every pass. A row whose VM is gone is marked dead, and the attempt using it fails with an infrastructure error. A VM with no row is killed.
 - *Losing a node.* If a Slurm job is preempted, its node agent stops heartbeating. The scheduler marks all of that node's sandboxes dead, and their attempts get retried elsewhere.
-- *No jailer.* Firecracker's jailer needs root, so it is skipped. The Firecracker process runs as your user with seccomp filters, which Firecracker applies by default. Section 2.6 states what this gives up.
+- *No jailer.* Firecracker's jailer needs root, so it is skipped. The Firecracker process runs as the job's user with seccomp filters, which Firecracker applies by default. Section 2.6 states what this gives up.
 
 **On Kubernetes (gVisor pods).** The controller creates pods from a pool's template with the label `asi/state=warm`, and inserts the row when the readiness probe passes. It reconciles both ways: a row whose pod is gone is marked dead, and a pod with no row is deleted after a grace period. The claim never touches the Kubernetes API, so it avoids both API-server latency and client rate limits.
 
@@ -331,7 +336,7 @@ The claim protocol is the same on both backends:
 
 ### 2.6 Security boundaries
 
-The threat model: the agent's code is untrusted and may be adversarial, because an RL policy under optimization pressure will find any exploit that raises reward. Your RL repo's reward-hacking checks are evidence of exactly this.
+The threat model: the agent's code is untrusted and may be adversarial, because an RL policy under optimization pressure will find any exploit that raises reward. The RL repo's reward-hacking checks are evidence of exactly this.
 
 | Boundary | PACE (Firecracker) | Kubernetes (gVisor) |
 |---|---|---|
@@ -348,7 +353,7 @@ The most important line is the API keys one. Because the agent loop runs in the 
 
 The verifier boundary matters for RL. If the agent could edit the test files or the grading script in the same sandbox where grading happens, a policy could learn to pass tests without solving the task. The verifier therefore starts a clean sandbox from the task's pinned template and copies in only the agent's final artifact (a file or a patch). The RL repo's nonce-stamped harness (hidden tests sent over stdin, results stamped with a secret nonce) carries over unchanged, because it travels through `Exec` as `stdin`.
 
-**What skipping the jailer gives up.** The Firecracker process is the boundary between the guest and the host. Without the jailer, that process is not chrooted and runs as your normal user. A guest that escaped through a Firecracker bug would land in your PACE account with your file access. Firecracker's default seccomp filter still limits what that process can call. For a research project on code your own model wrote, this is acceptable. For hostile multi-tenant use it is not, and the write-up should say so.
+**What skipping the jailer gives up.** The Firecracker process is the boundary between the guest and the host. Without the jailer, that process is not chrooted and runs as the normal user. A guest that escaped through a Firecracker bug would land in the PACE account with that account's file access. Firecracker's default seccomp filter still limits what that process can call. For a research project on code the project's own model wrote, this is acceptable. For hostile multi-tenant use it is not, and the write-up should say so.
 
 **Conformance tests.** Port the RL repo's `tests/test_sandbox.py` cases into a Go test suite that runs against `sandboxd` on every backend. The cases are: a fork bomb, an output flood, a memory hog, an infinite loop, a `setsid()` escape from the process group, a write outside the working directory, an outbound connection, and (on Kubernetes) a read of the service-account token path. Each backend reports a `capabilities` set, as the RL repo already does. A protection that is not enforced is reported missing, never assumed.
 
@@ -356,11 +361,11 @@ The verifier boundary matters for RL. If the agent could edit the test files or 
 
 `kubernetes-sigs/agent-sandbox` already provides `SandboxTemplate`, `SandboxWarmPool`, and `SandboxClaim`. Using it would skip the controller entirely.
 
-**Decision: write your own `SandboxPool` controller, and use Agent Sandbox as a comparison in the AWS run if it installs in under a day.** The reasons:
+**Decision: write a `SandboxPool` controller, and use Agent Sandbox as a comparison in the AWS run if it installs in under a day.** The reasons:
 
-1. Writing a reconcile loop is one of the gaps this project exists to close. Installing someone else's does not close it.
-2. Your claim path goes through Postgres, not through creating a `SandboxClaim` object in the API server. That is a real design difference to measure: claims per second and claim latency at the same pool size.
-3. Saying "I know the upstream project exists, here is how mine differs, and here is the measured difference" is far stronger in a write-up or design review than not knowing it exists.
+1. Writing a reconcile loop is one of the things this project sets out to do.
+2. This claim path goes through Postgres, not through creating a `SandboxClaim` object in the API server. That is a real design difference to measure: claims per second and claim latency at the same pool size.
+3. A measured comparison with the upstream project is more useful than leaving it out.
 
 The Firecracker backend also shrinks the overlap. Agent Sandbox targets Kubernetes only, while `asi` schedules across a Kubernetes cluster and a Slurm cluster through one interface.
 
@@ -409,7 +414,7 @@ Reading the RL repo settles one design question. In `pts/rollout/agentic.py`, th
 
 **A real training run.** Both pieces can now live on PACE. The trainer runs in a GPU job on `embers`, and the sandboxes run in a CPU job on `embers`. A short multi-turn GRPO run that uses `RemoteSandbox` for every tool call is in scope (Milestone 6). It needs the GPU job to reach the CPU job's API over PACE's internal network. That should work, but Milestone 0 tests it explicitly. If it fails, the fallback is the RL repo's fake engine (`pts/testing/fake_engine.py`) against `asi`, which proves the interface but not GPU-side throughput.
 
-**`llm_serving_layer`** is an optional backend for the model gateway, since it serves an OpenAI-compatible `/v1/chat/completions`. It runs on PACE GPUs and is now reachable from `asi` workers on PACE. For the scale benchmark use replay, and for the real-model validation use either a cheap hosted API or your serving layer on an `embers` GPU.
+**`llm_serving_layer`** is an optional backend for the model gateway, since it serves an OpenAI-compatible `/v1/chat/completions`. It runs on PACE GPUs and is now reachable from `asi` workers on PACE. For the scale benchmark use replay, and for the real-model validation use either a cheap hosted API or the serving layer on an `embers` GPU.
 
 ### 2.9 Where everything runs, and what the PACE probe found
 
@@ -430,17 +435,17 @@ Not yet tested: TCP between two compute nodes in one job, TCP between a GPU job 
 - **Nodes 1 to N** each run one `asi-nodeagent` and one `asi-worker`.
 - The trainer, for the RL integration, runs in a separate GPU job.
 
-Nothing listens on a public address. You reach Grafana and the API from your laptop through an SSH tunnel over the GT VPN.
+Nothing listens on a public address. Grafana and the API are reached from a laptop through an SSH tunnel over the GT VPN.
 
 *The control-plane node can be preempted too.* That loses the run's in-progress state unless Postgres data survives. For a benchmark session that is acceptable: the session restarts, and the run's correctness is checked from the data that was committed. If preemption of node 0 turns out to be frequent, there are two options. One is to put the Postgres data directory on project storage and accept slower writes. The other is to move only the control plane to a small always-on cloud VM, about $0.04 an hour, which PACE nodes can reach over outbound HTTPS. Decide after measuring preemption in Milestone 0.
 
-**Development without PACE.** Firecracker needs Linux with KVM, so it does not run on your Mac directly. Develop everything except the Firecracker backend on your Mac with the Docker backend and kind. Develop the Firecracker backend in interactive `embers` jobs (`salloc`). **Unsure:** if your Mac has an M3 or newer chip, a Linux VM in UTM on macOS 15 can expose nested KVM, which would let you run Firecracker locally. That is worth one hour to try, not more.
+**Development without PACE.** Firecracker needs Linux with KVM, so it does not run on a Mac directly. Develop everything except the Firecracker backend on a Mac with the Docker backend and kind. Develop the Firecracker backend in interactive `embers` jobs (`salloc`). **Unsure:** on an M3 or newer chip, a Linux VM in UTM on macOS 15 can expose nested KVM, which would run Firecracker locally. That is worth one hour to try, not more.
 
 **AWS layout.** Only for the Kubernetes measurements: k3s on one on-demand control-plane instance plus three spot workers (section 3.5).
 
 ### 2.10 What to leave out
 
-Each item below is a reasonable feature that would double the project's length without closing one of your stated gaps.
+Each item below is a reasonable feature that would double the project's length without adding to what it shows.
 
 - **Kata Containers.** Firecracker on PACE already covers the microVM tier.
 - **The Firecracker jailer and VM networking.** The jailer needs root, and the sandboxes need no network.
@@ -565,9 +570,9 @@ Prices: c7a.4xlarge spot in us-east-1 was about $0.29 to $0.35 an hour in late 2
 
 Why this setup:
 
-- **k3s on plain EC2 instead of EKS.** You control API server flags and client rate limits, which the bottleneck analysis needs. EKS adds a control-plane fee and managed limits that would confound the measurement. Provision it with one shell script.
-- **Control plane on demand, workers on spot.** A spot interruption on a worker is a fault you want to measure. On the control plane it just ruins the run.
-- **x86_64 everywhere except your Mac.** PACE and c7a are x86_64, so build images and root filesystems for both arm64 and amd64 from Milestone 1 (`docker buildx`).
+- **k3s on plain EC2 instead of EKS.** It gives control of API server flags and client rate limits, which the bottleneck analysis needs. EKS adds a control-plane fee and managed limits that would confound the measurement. Provision it with one shell script.
+- **Control plane on demand, workers on spot.** A spot interruption on a worker is a fault worth measuring. On the control plane it just ruins the run.
+- **x86_64 everywhere except the Mac.** PACE and c7a are x86_64, so build images and root filesystems for both arm64 and amd64 from Milestone 1 (`docker buildx`).
 
 **Budget.**
 
@@ -579,7 +584,7 @@ Why this setup:
 | AWS storage, transfer, slack | | ~$2 |
 | **AWS expected total** | | **~$10** |
 | **AWS hard ceiling** (budget alarm plus auto-terminate) | | **$20** |
-| Real-model validation (500 trajectories, hosted API) | | ~$3–8, or $0 with your serving layer on `embers` |
+| Real-model validation (500 trajectories, hosted API) | | ~$3–8, or $0 with `llm_serving_layer` on `embers` |
 
 **AWS safety:** every instance gets a tag and a `shutdown -h +240` at boot, and an AWS Budgets alarm is set at $15. Spot instances left running overnight are the usual way a $10 project becomes a $100 one.
 
@@ -589,38 +594,14 @@ Why this setup:
 
 ## 4. How the project gets built
 
-**Claude Code builds everything.** That means all the Go code, the Python client package, tests, CI, scripts, Slurm jobs, benchmark runs, plots, and documentation. You write no code. You learn the system afterwards, from the code, the commit history, the docs, and a study guide written at each checkpoint, which is kept out of the public repository.
+Four rules:
 
-This changes what limits the timeline. Writing code is no longer the slow part. What stays slow is everything that depends on real hardware or on other people:
-
-- **PACE queue waits** for multi-node `embers` jobs and GPU jobs.
-- **Firecracker debugging on PACE.** It cannot run on your Mac, so every fix needs a real compute node.
-- **Benchmark sessions** that run for hours by design.
-- **Replies and access** that only you can provide (listed below).
-
-**How Claude works through it.**
-
-- Independent pieces run in parallel subagents. For example, in M2 the API server, the Postgres schema and the metrics can be built at the same time, while the scheduler is built in the main session because everything else depends on it.
-- Every milestone is tested against its "done when" check before the next one starts. Unit and integration tests run on every medium-sized change, and the chaos tests run before each checkpoint.
-- Work that does not depend on a blocker keeps going. If PACE support has not replied yet, for example, the Docker backend, the control plane and the Kubernetes backend all move forward.
+- Independent pieces are built in parallel, and every milestone must pass its "done when" check before the next one starts.
+- Unit and integration tests run on every medium-sized change. The chaos tests run before each checkpoint.
+- Work that does not depend on a blocker keeps going.
 - PACE jobs use the free `embers` queue only, never `inferno`, and are cancelled as soon as a session finishes.
-- Anything Claude cannot do is written into `docs/BLOCKERS.md` with exactly what is needed from you.
 
-**What only you can do.** These are one-off actions, each needed at a known point:
-
-| When | What you do | Why Claude can't |
-|---|---|---|
-| Before M3 | Send the PACE support email (Claude drafts it in `docs/pace_support_email.md`) | It's a message from you to PACE |
-| Before M9 | Set up AWS credentials on this Mac and an AWS Budgets alarm at $15 | It's your account and its billing settings |
-| End of M6 | Approve one small commit to the RL repo that adds a `remote` sandbox option | It changes another project you are still working on |
-| Any time | Read `docs/BLOCKERS.md` when a session stops | Only for things that need you |
-
-**What you do afterwards: learning the system.** At each checkpoint Claude adds a section to the private study guide. Each section gives:
-
-- the order to read the code in, starting with the files that matter most,
-- the key design decisions and the reasoning behind them, linked to `docs/DECISIONS.md`,
-- questions to test yourself with, with answers below them, and
-- the Go and Kubernetes concepts that the new code uses, with short readings.
+What sets the pace is everything that depends on real hardware: queue waits for multi-node and GPU jobs, Firecracker debugging that needs a real compute node, and benchmark sessions that run for hours by design.
 
 ---
 
@@ -628,44 +609,14 @@ This changes what limits the timeline. Writing code is no longer the slow part. 
 
 ### The repository
 
-- **Name:** `agent_sandbox_infra`, created on your GitHub account with `gh repo create`. This folder becomes the repository.
-- **Visibility:** public, like your other project repos, so the commit history is visible to anyone reviewing it. Personal notes are gitignored from the first commit.
 - **Branch:** work goes straight to `main` in small steps, and every push must pass CI (lint, `go test -race`, and the small chaos test once it exists).
-- **The RL repo (`rl-post-training-systems`) is only read from until the end of M6.** The Python client (`RecordingSandbox`, `RemoteSandbox`) lives in this repo under `clients/python/asi_sandbox/`, the way a service ships its own SDK. The RL repo's `Sandbox` interface is a Python `Protocol`, so these classes satisfy it without living there. Trace recording and the GRPO test run use a frozen checkout of one RL repo commit (`$ASI_PACE_STORAGE/asi_rl_frozen/` on PACE), so your ongoing work there is never touched.
-- **One small commit to the RL repo at the end of M6**, after you approve it: a config option to choose the `local` or `remote` sandbox, the client as an optional dependency, and a README note linking to the results. No long-lived branch.
+- **The RL repo (`rl-post-training-systems`) is only read from until the end of M6.** The Python client (`RecordingSandbox`, `RemoteSandbox`) lives in this repo under `clients/python/asi_sandbox/`, the way a service ships its own SDK. The RL repo's `Sandbox` interface is a Python `Protocol`, so these classes satisfy it without living there. Trace recording and the GRPO test run use a frozen checkout of one RL repo commit (`$ASI_PACE_STORAGE/asi_rl_frozen/` on PACE), so ongoing work there is never touched.
+- **One small commit to the RL repo at the end of M6**: a config option to choose the `local` or `remote` sandbox, the client as an optional dependency, and a README note linking to the results. No long-lived branch.
 - **Secrets:** API keys, AWS credentials and PACE details never get committed. They live in a gitignored `.env`, and a `.env.example` lists the names without values.
 
-### How often to commit
+### Commits and tags
 
-**Commit and push after each medium-sized unit of work.** A unit is one working piece plus its tests. For example:
-
-- "add lease heartbeats and the reaper, with tests"
-- "boot Firecracker VMs from the warm pool"
-- "add arm 2 results from PACE session 1"
-
-A one-line fix or a typo doesn't get its own commit; it joins the next unit. A whole milestone never goes into one commit.
-
-That works out to roughly 4 to 9 commits per milestone and about **45 to 70 commits** over the project.
-
-| Milestone | Expected commits |
-|---|---|
-| M0 | 5–7 |
-| M1 | 3–5 |
-| M2 | 6–9 |
-| M3 | 6–9 |
-| M4 | 4–6 |
-| M5 | 4–6 |
-| M6 | 4–6 |
-| M7 | 3–5 |
-| M8 | 6–9 |
-| M9 | 3–5 |
-
-**Commit rules.**
-
-- Tests pass locally before every commit, and CI passes after every push. A red CI run is fixed before new work starts.
-- Messages use a short prefix and say what changed and why, for example `scheduler: fence late commits with the attempt number`.
-- Each milestone ends with a commit that updates `docs/PROGRESS.md`.
-- **Each checkpoint gets a git tag** (`checkpoint-a`, `checkpoint-b`, `v1.0` at the end). The tag marks the exact code that the checkpoint's tests and benchmarks ran against, so you can always show "this is what was tested".
+Commit and push after each medium-sized unit of work: one working piece plus its tests. Tests pass locally before every commit, and CI passes after every push. Each checkpoint gets a git tag (`checkpoint-a`, `checkpoint-b`, `v1.0`) that marks the exact code its tests and benchmarks ran against.
 
 ### Benchmark records: nothing gets lost
 
@@ -687,7 +638,7 @@ Three documents tie the runs together:
 
 - **`benchmarks/FINDINGS.md`** is an append-only log with one dated entry per run: the question it answered, the headline numbers, what was learned, and a link to the run folder. Entries are never deleted; a wrong conclusion gets a later entry correcting it.
 - **`README.md`'s claims table** links every number to the run folder it came from.
-- **`docs/PROGRESS.md`** records what was done each session, and **`docs/DECISIONS.md`** records each non-obvious design choice and the evidence behind it.
+- **`docs/DECISIONS.md`** records each non-obvious design choice and the evidence behind it.
 
 **Large files.** If a run's raw data is over about 50 MB, the full copy stays in PACE project storage (`$ASI_PACE_STORAGE/asi_runs/`), and git gets the summary, a sample, and a checksum of the full file.
 
@@ -697,7 +648,7 @@ Three documents tie the runs together:
 
 ## 6. Phased milestones
 
-Claude Code builds every milestone (section 4). The estimates are in **working days**: days on which a Claude Code session is running. They include waiting for PACE jobs, which is usually the larger share. Every milestone ends with its "done when" check passing, a pushed commit with green CI, a `docs/PROGRESS.md` entry, and a `docs/DECISIONS.md` entry for anything non-obvious.
+The estimates are in **working days**. They include waiting for PACE jobs, which is usually the larger share. Every milestone ends with its "done when" check passing, a pushed commit with green CI, a progress entry, and a `DECISIONS.md` entry for anything non-obvious.
 
 ### How the phases are ordered
 
@@ -712,7 +663,7 @@ The work is split into three phases. **Each phase ends at a checkpoint where the
 |---|---|---|---|---|---|
 | 1. Core system on PACE | M0–M4 | 7–12 | PACE reply, CPU and GPU queues | ~3–5 | **Checkpoint A** |
 | 2. Real users: evals and RL | M5–M7 | 5–8 | GPU queue | ~8–13 | **Checkpoint B** |
-| 3. Kubernetes | M8–M9 | 4–6 | Your AWS setup | 0 | **Final (`v1.0`)** |
+| 3. Kubernetes | M8–M9 | 4–6 | AWS setup | 0 | **Final (`v1.0`)** |
 | **Total** | | **16–26** | | **~11–18** | |
 
 The GPU hours in phase 1 are for recording about 2,000 agent traces with Llama 3.2 in M0, plus a short networking check. All GPU work uses the free `embers` queue.
@@ -723,7 +674,7 @@ The GPU hours in phase 1 are for recording about 2,000 agent traces with Llama 3
 - They need no new infrastructure, while Kubernetes needs a new backend and an AWS run.
 - The fairness and priority tests need an eval run and an RL run competing with each other, so they belong in phase 2.
 
-If Kubernetes matters more, swap phases 2 and 3. Nothing else in the plan changes. With Claude building everything, the order matters less than before, because both phases are likely to get done.
+If Kubernetes matters more, swap phases 2 and 3. Nothing else in the plan changes.
 
 Two pieces of work sit earlier than a naive ordering would put them, so that Checkpoint A is complete:
 
@@ -736,15 +687,15 @@ Two pieces of work sit earlier than a naive ordering would put them, so that Che
 
 #### M0. Repo bootstrap, PACE gate, and traces (1–2 days)
 
-- **Create the GitHub repository** (`agent_sandbox_infra`, public), with `.gitignore` covering personal notes and `.env`, and push the plan as the first commit.
-- **Draft the PACE support email** in `docs/pace_support_email.md` for you to send. It describes running Firecracker microVMs on `/dev/kvm` inside `embers` jobs for a research sandbox and asks whether that is acceptable use. The answer goes in `docs/DECISIONS.md`.
+- **Create the GitHub repository** (`agent_sandbox_infra`, public), with `.gitignore` covering `.env`, and push the plan as the first commit.
+- **Ask PACE support** whether running Firecracker microVMs on `/dev/kvm` inside `embers` jobs is acceptable use, and record the answer in `DECISIONS.md`.
 - **Finish probing PACE** with one free 2-node `embers` job and one GPU job. Check:
   - TCP between two nodes,
   - TCP from the GPU job to the CPU job,
   - node-local disk size, CPU model, and core counts, and
   - whether rootless Podman runs with `XDG_RUNTIME_DIR` set.
 
-  Also download a Firecracker release and boot its quickstart VM. Then start tracking `embers` preemptions across your jobs.
+  Also download a Firecracker release and boot its quickstart VM. Then start tracking `embers` preemptions across the project's jobs.
 - Set up the Go module layout (`cmd/`, `internal/`, `api/`), `golangci-lint`, and GitHub Actions CI running `go test -race ./...`.
 - Add `RecordingSandbox` to the Python client package, and a recording script that runs the frozen RL repo checkout with it. Record about 2,000 multi-turn code episodes on an `embers` GPU and convert them to the trace format. Also check, by reading the RL repo's code, whether the trainer can be given a custom sandbox without any code change, and record the answer. The traces are saved like a benchmark run (section 5), with the model, settings and job ID.
 - Write the replay agent and a local executor that runs commands as plain processes.
@@ -753,9 +704,9 @@ While waiting on PACE jobs, the Go module layout, CI, and the replay agent get b
 
 **Done when:**
 
-- The PACE email is drafted and sent, or listed in `docs/BLOCKERS.md`. M3's PACE runs wait for the answer; everything else does not.
+- The PACE question is sent, or listed as a blocker. M3's PACE runs wait for the answer; everything else does not.
 - A Firecracker VM has booted in an `embers` job, and the probe results are written into section 2.9.
-- `asi-replay --executor=local traces/` replays 200 traces on your Mac with an observation-mismatch rate of 0 for steps that did not time out.
+- `asi-replay --executor=local traces/` replays 200 traces on a Mac with an observation-mismatch rate of 0 for steps that did not time out.
 - CI is green.
 
 #### M1. `sandboxd` and the conformance suite (1 day)
@@ -764,7 +715,7 @@ While waiting on PACE jobs, the Go module layout, CI, and the replay agent get b
 - Implement process-group kill, wall timeout, output caps, and a fresh working directory.
 - Build a multi-arch container image and port the conformance tests.
 
-**Done when:** the conformance suite passes against `sandboxd` in Docker (runc) on your Mac, with every protection either enforced or explicitly reported missing in `capabilities`.
+**Done when:** the conformance suite passes against `sandboxd` in Docker (runc) on a Mac, with every protection either enforced or explicitly reported missing in `capabilities`.
 
 #### M2. Control plane, the `Backend` interface, and metrics (2–3 days)
 
@@ -808,14 +759,13 @@ M3 waits on PACE's answer about microVMs (blocker B1), but the control plane doe
 - Write the fault-injection script for the PACE faults in section 3.1, runnable with one command.
 - Build one Grafana dashboard showing the section 3.2 metrics that exist so far.
 - Run one full-size PACE session (4 to 8 nodes) covering arms 1, 2, 3, and 5 from section 3.3: cold, warm, warm with reuse, and CPU overcommit levels.
-- Write README v1 in the style of your `llm_serving_layer` README: a claims table saying which claims were earned and which were not, with every number linked to an artifact.
+- Write README v1 in the style of the `llm_serving_layer` README: a claims table saying which claims were earned and which were not, with every number linked to an artifact.
 
 **Done when:**
 
 - The PACE results are committed, with git SHA, node hardware, and core counts.
 - The README reports trajectories per hour, cold versus warm start, p50 and p99 latency, failure recovery rate, duplicate commits, and vCPU-hours per 1,000 trajectories.
 - `benchmarks/checkpoints/checkpoint-a.md` lists every phase 1 "done when" check with its evidence, and the commit is tagged `checkpoint-a`.
-- The private study guide has its phase 1 section.
 
 **If the project stops here,** it has a Go control plane with effectively-once results, a Firecracker sandbox backend, and a fault-tested benchmark on preemptible capacity. That is a complete project on its own. What's missing is the two real users and Kubernetes.
 
@@ -827,12 +777,12 @@ M3 waits on PACE's answer about microVMs (blocker B1), but the control plane doe
 
 - Build the benchmark spec loader, the `hidden_tests` verifier (fresh sandbox), the LLM agent (OpenAI-compatible, through the model gateway with a token bucket), and an `asi eval report` that prints pass@1, pass@k, error counts, and cost.
 
-**Done when:** running the RL repo's held-out code eval split through `asi` on PACE, with the same model and sampling settings, gives a pass@1 within the bootstrap confidence interval of the RL repo's own `evaluate_checkpoint` number. This is the correctness check for the whole system: if the two disagree, something in `asi` changes the task. Use your serving layer or vLLM on an `embers` GPU, or a cheap hosted model, on about 200 tasks.
+**Done when:** running the RL repo's held-out code eval split through `asi` on PACE, with the same model and sampling settings, gives a pass@1 within the bootstrap confidence interval of the RL repo's own `evaluate_checkpoint` number. This is the correctness check for the whole system: if the two disagree, something in `asi` changes the task. Use `llm_serving_layer` or vLLM on an `embers` GPU, or a cheap hosted model, on about 200 tasks.
 
 #### M6. RL mode (2–3 days)
 
 - Build `RemoteSandbox` in the Python client package, `SandboxService` sessions and `RunOnce`, and group-gated `StreamResults` with backpressure.
-- Run the GRPO test from the frozen RL repo checkout, with the client plugged in from outside. If the trainer needs a small hook to accept a custom sandbox, write it as a proposal in `docs/rl_repo_change.md` rather than committing it.
+- Run the GRPO test from the frozen RL repo checkout, with the client plugged in from outside. If the trainer needs a small hook to accept a custom sandbox, write it as a proposal rather than committing it.
 
 **Done when:**
 
@@ -848,10 +798,10 @@ M3 waits on PACE's answer about microVMs (blocker B1), but the control plane doe
 - No tenant ever exceeds its concurrency quota, as checked from metrics.
 - An RL-priority run's p99 queue wait stays under 5 seconds while a batch eval saturates the cluster.
 - README v2 adds the eval-match result, the RL integration, and the fairness numbers.
-- `benchmarks/checkpoints/checkpoint-b.md` is written, the commit is tagged `checkpoint-b`, and the study guide has its phase 2 section.
-- The small RL repo commit (a `remote` sandbox option) is made after your approval, or is waiting in `docs/BLOCKERS.md`.
+- `benchmarks/checkpoints/checkpoint-b.md` is written, the commit is tagged `checkpoint-b`.
+- The small RL repo commit (a `remote` sandbox option) is proposed, or made.
 
-**If the project stops here,** it serves both of its intended users on real hardware, validated against your RL repo. Only the Kubernetes backend is missing. Say so plainly in the README rather than leaving it implied.
+**If the project stops here,** it serves both of its intended users on real hardware, validated against the RL repo. Only the Kubernetes backend is missing. Say so plainly in the README rather than leaving it implied.
 
 ---
 
@@ -871,13 +821,13 @@ M3 waits on PACE's answer about microVMs (blocker B1), but the control plane doe
 - The conformance suite passes under gVisor on kind, including blocking outbound connections and token reads.
 - The same replay run produces the same results on `DockerBackend` and `KubernetesBackend`.
 
-**Unsure:** whether kind's default network plugin (kindnet) enforces NetworkPolicy in your kind version. Recent releases added support, but verify. If it does not, install Calico.
+**Unsure:** whether kind's default network plugin (kindnet) enforces NetworkPolicy in this kind version. Recent releases added support, but verify. If it does not, install Calico.
 
 #### M9. AWS benchmark and the final write-up (1–2 days)
 
-> **Done 2026-12-16.** Run on k3s rather than EKS, with changes listed in [`benchmarks/checkpoints/final.md`](benchmarks/checkpoints/final.md).
+> **Done 2026-12-16.** Run on k3s rather than EKS, with changes listed in [`benchmarks/checkpoints/final.md`](../benchmarks/checkpoints/final.md).
 
-- Run arms 7 to 10 from section 3.3 in one AWS session, after you have set up AWS credentials and the budget alarm.
+- Run arms 7 to 10 from section 3.3 in one AWS session.
 - Run PACE arm 4 (Firecracker versus runc through Podman) if rootless Podman worked in M0.
 - Finish README v3 and `docs/DESIGN.md` covering sections 2.4, 2.5, and 2.6.
 
@@ -886,7 +836,7 @@ M3 waits on PACE's answer about microVMs (blocker B1), but the control plane doe
 - All arms are run, with results committed alongside the git SHA, hardware, and prices on the day.
 - The bottleneck analysis is written, including which hypotheses in section 3.4 held.
 - AWS spend is under $20, and every instance is confirmed terminated.
-- The final checkpoint file is written, the commit is tagged `v1.0`, and the study guide has its phase 3 section.
+- The final checkpoint file is written, the commit is tagged `v1.0`.
 
 **Stretch goals, only after M9:**
 
@@ -902,7 +852,7 @@ M3 waits on PACE's answer about microVMs (blocker B1), but the control plane doe
 | Risk | Likelihood | Mitigation |
 |---|---|---|
 | PACE says no to microVMs | Low–Medium | Rootless Podman on PACE, or a larger AWS run (~$40) |
-| `/dev/kvm` access changes mid-project | Low | Same fallback; record the date you verified it |
+| `/dev/kvm` access changes mid-project | Low | Same fallback; record the date it was verified |
 | `embers` queue waits are long | Medium | Submit early; pack arms into one session; develop on Docker meanwhile |
 | `embers` preemption interrupts a session | Medium | Measured as a fault; restart the session; option to move control plane to a ~$0.04/h VM |
 | Compute nodes can't talk over TCP | Low | Tested in M0; fall back to single-node sessions with more cores |
@@ -912,18 +862,17 @@ M3 waits on PACE's answer about microVMs (blocker B1), but the control plane doe
 | AWS spot capacity unavailable | Low | Two instance types in the request (c7a, c6a) |
 | AWS cost overrun | Low with guards | Budget alarm, tags, auto-shutdown at boot |
 | Agent Sandbox makes the Kubernetes half look redundant | Medium | Measure against it; the Slurm backend is not covered by it |
-| You can't yet explain code Claude wrote | High at first | Study guide per checkpoint; `DECISIONS.md` gives the why behind each choice |
-| Claude's code passes tests but hides a subtle bug | Medium | Chaos tests, the eval-match check in M5, and same-results checks across backends |
+| Code passes tests but hides a subtle bug | Medium | Chaos tests, the eval-match check in M5, and same-results checks across backends |
 | Replayed traces under-represent real agents | Medium | M5 and M6 run a real model; report both |
 
 A few of these need more than a table cell:
 
 - **If PACE says no.** The plan still works with containers on PACE. Rootless Podman uses user namespaces, which already work there, though it needs `/etc/subuid` entries that M0 checks. Isolation drops to tier 1, and the write-up has to say so. The other option is to move the scale benchmark back to AWS, which costs about $40 as in the first version of this plan. Either way, the control plane, Kubernetes backend, and RL integration don't change.
-- **gVisor in kind on your Mac** is plausible but unverified. The setup copies `runsc` into each kind node container and registers a RuntimeClass. gVisor publishes arm64 builds, and its default "systrap" mode needs no KVM. If it fails after a day, use runc locally and gVisor only on AWS.
+- **gVisor in kind on a Mac** is plausible but unverified. The setup copies `runsc` into each kind node container and registers a RuntimeClass. gVisor publishes arm64 builds, and its default "systrap" mode needs no KVM. If it fails after a day, use runc locally and gVisor only on AWS.
 - **Linux and KVM requirements, in one place:**
-  - Firecracker needs Linux plus `/dev/kvm`: PACE yes, your Mac no (except maybe nested in UTM on M3 or newer), ordinary EC2 no.
+  - Firecracker needs Linux plus `/dev/kvm`: PACE yes, a Mac no (except maybe nested in UTM on M3 or newer), ordinary EC2 no.
   - gVisor needs Linux, which Docker Desktop's VM and EC2 provide.
-  - Kubernetes needs cgroup control: your laptop through Docker Desktop yes, EC2 yes, PACE jobs no.
+  - Kubernetes needs cgroup control: a laptop through Docker Desktop yes, EC2 yes, PACE jobs no.
 - **The PACE model rule.** Recording traces and the RL integration use Llama 3.2, as the RL repo already does, because Qwen and DeepSeek are not allowed on PACE.
 
 ---
@@ -933,9 +882,9 @@ A few of these need more than a table cell:
 - **Whether PACE considers Firecracker microVMs in `embers` jobs acceptable use.** This is the first gate in M0.
 - **Cross-node and GPU-to-CPU job networking on PACE.** It is very likely to work but is untested.
 - **How often `embers` jobs get preempted, and how long the queue waits are** for multi-node CPU jobs.
-- **Whether rootless Podman works in PACE jobs**, which arm 4 and the fallback plan depend on. It needs `/etc/subuid` entries for your user.
+- **Whether rootless Podman works in PACE jobs**, which arm 4 and the fallback plan depend on. It needs `/etc/subuid` entries for the user.
 - **Agent Sandbox's current claim path and performance.** Read in M8 (section 2.7) and measured in M9 (README C1).
-- **NetworkPolicy enforcement in kindnet** for your kind version. Check in M8; the fallback is Calico.
+- **NetworkPolicy enforcement in kindnet** for the kind version used. Check in M8; the fallback is Calico.
 - **gVisor in kind on Apple Silicon.** Plausible, unverified; budget one day.
 - **Throughput expectations in section 3.4 are estimates.** They are hypotheses, not commitments.
 - **Spot prices** were taken from third-party listings without timestamps. Recheck on launch day.

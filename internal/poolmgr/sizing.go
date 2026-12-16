@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Sizing chooses a pool manager's warm target (PLAN.md section 2.5):
+// Sizing chooses a pool manager's warm target (docs/PLAN.md section 2.5):
 //
 //	target = claim rate per agent × p90 create time × 1.5
 //
@@ -20,7 +20,7 @@ type Sizing struct {
 	Min, Max int
 	// Headroom is the 1.5 in the formula.
 	Headroom float64
-	// OnDemand is the "cold" arm of the benchmark (PLAN.md section 3.3):
+	// OnDemand is the "cold" arm of the benchmark (docs/PLAN.md section 3.3):
 	// no sandbox exists before a task waits for one. The target is this
 	// agent's share of waiting tasks, with no headroom, bounded by Max.
 	OnDemand bool

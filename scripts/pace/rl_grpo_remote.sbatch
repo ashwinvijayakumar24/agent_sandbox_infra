@@ -36,7 +36,7 @@ if [ "$MODE" = remote ]; then
   # Clear this job's SLURM_* variables so they do not leak into the new job.
   S=$(env $(env | sed -n 's/^\(SLURM_[A-Za-z0-9_]*\)=.*/-u \1/p') ASI_MODE=serve ASI_SERVE_FOR=$SLURM_JOB_ID ASI_SERVE_MIN=110 ASI_TARGET=24 ASI_CAPACITY=24 \
         ASI_TRACES=$STORE/asi_runs/traces_rl_v2/traces.jsonl.gz \
-        sbatch -A "${ASI_PACE_ACCOUNT:-paceship-simpliearn}" -N 3 -c 8 --mem=24G -t 120 --parsable \
+        sbatch -A "${ASI_PACE_ACCOUNT:?set it to your PACE account}" -N 3 -c 8 --mem=24G -t 120 --parsable \
         --output="$STORE/asi_runs/asi_session_%j.out" "$STORE/asi/scripts/pace/session.sbatch")
   echo "serving session $S" | tee "$OUT/serve_job.txt"
   trap 'touch "$SD/stop"' EXIT   # let the session finish and record its metrics

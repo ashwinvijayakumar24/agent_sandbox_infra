@@ -20,7 +20,7 @@ var claimGVK = schema.GroupVersionKind{Group: "extensions.agents.x-k8s.io", Vers
 
 // AgentSandbox takes sandboxes from a SandboxWarmPool of the upstream Agent
 // Sandbox project instead of this project's SandboxPool. It exists for the
-// comparison in PLAN.md section 3.3 (arm 10): everything above the backend
+// comparison in docs/PLAN.md section 3.3 (arm 10): everything above the backend
 // stays the same, so a difference between the two is the claim path and the
 // pool controller behind it.
 type AgentSandbox struct {

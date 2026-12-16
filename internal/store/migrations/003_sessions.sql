@@ -1,4 +1,4 @@
--- SandboxService sessions (PLAN.md section 2.3). A session holds one claimed
+-- SandboxService sessions (docs/PLAN.md section 2.3). A session holds one claimed
 -- sandbox; it expires when idle longer than its TTL, and the reaper then
 -- drains the sandbox, so a crashed caller or API server cannot leak it.
 CREATE TABLE IF NOT EXISTS sessions (

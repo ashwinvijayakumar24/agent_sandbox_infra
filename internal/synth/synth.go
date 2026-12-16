@@ -1,4 +1,4 @@
-// Package synth builds synthetic episodes for the classes in PLAN.md section
+// Package synth builds synthetic episodes for the classes in docs/PLAN.md section
 // 3.1 that the recorded RL traces do not cover, and small deterministic sets
 // for tests. Observations are filled in by running each step once on a
 // reference runner (see Record).

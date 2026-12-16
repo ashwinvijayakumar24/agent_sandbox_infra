@@ -1,7 +1,7 @@
 // Package poolmgr keeps a node's pool of warm sandboxes at its target size.
 // It is the generic half of a node agent: the backend creates and destroys
 // sandboxes; poolmgr publishes them to Postgres, destroys used ones, and
-// reconciles both directions (PLAN.md section 2.5).
+// reconciles both directions (docs/PLAN.md section 2.5).
 package poolmgr
 
 import (

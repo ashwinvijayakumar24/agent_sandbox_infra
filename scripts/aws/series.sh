@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The main comparison (PLAN.md arms 7 to 10) in a rotated order, so slow drift
+# The main comparison (docs/PLAN.md arms 7 to 10) in a rotated order, so slow drift
 # does not favor one arm. Runs on the control node.
 #   series.sh [rounds | tuned]
 # Jobs run at the asi arms' 96 slots and also at 192, because a Job holds its

@@ -29,3 +29,5 @@ Kubernetes also lost nothing, but slowly: the 34 interrupted Jobs got replacemen
 Files: `raw/tasks.jsonl`, kubelet and API server counters before and after the run, component logs and metrics.
 
 Counts: valid (one run).
+
+*Corrected on 2026-12-16: the node object was deleted 549 s after the kill (`raw/intervention.json`). 596 s is when the last Jobs were marked complete.*

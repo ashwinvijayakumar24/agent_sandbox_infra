@@ -7,8 +7,8 @@
 # Sandboxes use the process backend with the grpo env's Python, the same
 # interpreter the RL repo's LocalSandbox runs, so tracebacks in the feedback
 # the model reads are identical. Concurrency is 24 (8 CPUs; the RL side matches it).
+# Submit with: sbatch -A "$ASI_PACE_ACCOUNT" scripts/pace/eval_match.sbatch
 #SBATCH --job-name=asi_evalmatch
-#SBATCH --account=paceship-simpliearn
 #SBATCH --qos=embers
 #SBATCH --partition=gpu-h100
 #SBATCH --gres=gpu:h100:1
@@ -16,7 +16,7 @@
 #SBATCH --mem=96G
 #SBATCH --time=04:00:00
 set -u
-STORE=$HOME/ps-simpliearn-0
+STORE=$HOME/${ASI_PACE_STORAGE:-ps-simpliearn-0}
 ASI=$STORE/asi
 # Run node-local copies of the binaries. Project storage is a network file
 # system: replacing a binary there (scripts/pace/sync.sh) while a job on

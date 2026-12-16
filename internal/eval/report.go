@@ -42,7 +42,7 @@ type EpisodeOutput struct {
 }
 
 // scored says whether an episode counts toward the score. SUCCEEDED and
-// FAILED are results; TIMED_OUT is the task's fault (PLAN.md 2.2), so it
+// FAILED are results; TIMED_OUT is the task's fault (docs/PLAN.md 2.2), so it
 // counts as a failure. ERRORED (the infrastructure could not produce an
 // answer) and CANCELLED are left out and reported separately.
 func scored(state string) bool {

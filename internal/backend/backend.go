@@ -1,6 +1,6 @@
 // Package backend is the one interface between the control plane and
 // sandbox capacity. A backend only creates, lists and destroys sandboxes;
-// all work bookkeeping stays in Postgres (PLAN.md section 2.1).
+// all work bookkeeping stays in Postgres (docs/PLAN.md section 2.1).
 package backend
 
 import (

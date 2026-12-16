@@ -1,5 +1,5 @@
 // Package llm is a small OpenAI-compatible chat-completions client for the
-// model gateway (PLAN.md section 2.1): plain net/http and JSON, a shared
+// model gateway (docs/PLAN.md section 2.1): plain net/http and JSON, a shared
 // token-bucket rate limiter, and retries with backoff on 429, 5xx and
 // connection errors. Errors left after the retries are infrastructure
 // errors for the caller, never a task's failure.

@@ -1,4 +1,4 @@
-# The upstream Agent Sandbox comparison (PLAN.md arm 10): a template and a
+# The upstream Agent Sandbox comparison (docs/PLAN.md arm 10): a template and a
 # warm pool whose pods match internal/k8s/poolctl's BuildPod, so the two
 # arms differ in the pool controller and the claim path only. Install the
 # upstream release (sandbox-with-extensions.yaml) first.

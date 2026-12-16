@@ -1,4 +1,4 @@
-"""Generate deploy/grafana/asi-dashboard.json (one dashboard for the PLAN.md
+"""Generate deploy/grafana/asi-dashboard.json (one dashboard for the docs/PLAN.md
 section 3.2 metrics that exist so far). Run: python3 scripts/dashboards/gen_dashboard.py"""
 import json
 import os

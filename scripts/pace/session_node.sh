@@ -1,7 +1,7 @@
 #!/bin/bash
 # One node's part of scripts/pace/session.sbatch (run by srun on every node).
 #
-# With ASI_FAULTS=1, node 0 injects the PACE faults of PLAN.md section 3.1
+# With ASI_FAULTS=1, node 0 injects the PACE faults of docs/PLAN.md section 3.1
 # while the benchmark runs, by writing command files that sandbox nodes act
 # on (no SSH between nodes needed):
 #   every 60 s  kill -9 the worker on a random sandbox node (restarted 1 s later)

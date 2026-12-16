@@ -7,7 +7,7 @@ import (
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/stats"
 )
 
-// Report summarizes a replay. Every field is defined in PLAN.md section 3.2
+// Report summarizes a replay. Every field is defined in docs/PLAN.md section 3.2
 // or below.
 type Report struct {
 	Episodes   int `json:"episodes"`

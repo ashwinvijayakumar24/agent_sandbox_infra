@@ -1,6 +1,6 @@
 // Package worker runs assigned attempts: it starts each one, runs the agent
 // against the attempt's sandbox, heartbeats the lease, and commits the
-// result with its fencing token (PLAN.md section 2.4).
+// result with its fencing token (docs/PLAN.md section 2.4).
 package worker
 
 import (

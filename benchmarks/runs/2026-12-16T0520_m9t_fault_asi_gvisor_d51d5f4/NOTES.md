@@ -30,3 +30,5 @@ The failed task is checked against the known unseeded-random episode in the FIND
 Files: `raw/tasks.jsonl`, kubelet and API server counters before and after the run, component logs and metrics.
 
 Counts: valid (one run).
+
+*Corrected on 2026-12-16: 146 s is when the whole run ended, not the recovery time of one task. The 20 interrupted tasks restarted about 135 s after the kill, as the queue emptied.*

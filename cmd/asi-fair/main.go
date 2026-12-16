@@ -1,4 +1,4 @@
-// Command asi-fair runs the M7 fairness benchmark (PLAN.md M7) against a
+// Command asi-fair runs the M7 fairness benchmark (docs/PLAN.md M7) against a
 // running control plane, then measures from the attempts table:
 //
 //   - shares: two batch tenants with weights 2:1 both saturate the cluster;

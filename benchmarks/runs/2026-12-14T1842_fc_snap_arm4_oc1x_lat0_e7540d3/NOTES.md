@@ -2,7 +2,7 @@
 
 ## Setup
 
-PLAN.md arm 6: the Firecracker backend with `--fc-snapshot` (`e7540d3`). Each pool manager boots one template VM, runs Python once in it, snapshots it, and creates every sandbox after that by restoring the snapshot. VMs: 1 vCPU, 512 MiB, no network, root filesystem with `sandboxd` from `fccc25c`. Same workloads as the boot-mode Firecracker arms and the Podman arms: 2 `embers` sandbox nodes plus the control node, 8 cores each, 3,000 replayed RL trajectories.
+docs/PLAN.md arm 6: the Firecracker backend with `--fc-snapshot` (`e7540d3`). Each pool manager boots one template VM, runs Python once in it, snapshots it, and creates every sandbox after that by restoring the snapshot. VMs: 1 vCPU, 512 MiB, no network, root filesystem with `sandboxd` from `fccc25c`. Same workloads as the boot-mode Firecracker arms and the Podman arms: 2 `embers` sandbox nodes plus the control node, 8 cores each, 3,000 replayed RL trajectories.
 
 ## Results
 

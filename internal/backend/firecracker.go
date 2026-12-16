@@ -25,14 +25,14 @@ import (
 )
 
 // Firecracker runs each sandbox as a Firecracker microVM on this node
-// (PLAN.md section 2.5). The guest boots a read-only ext4 root filesystem
+// (docs/PLAN.md section 2.5). The guest boots a read-only ext4 root filesystem
 // whose init is sandboxd (--vm-init); it has no network device, only vsock.
 // This process forwards a TCP port on Advertise to the VM's vsock, so
 // workers on other nodes reach sandboxd while code in the VM cannot open
 // any connection.
 //
 // No jailer: it needs root. Each Firecracker process runs as this user with
-// Firecracker's default seccomp filter (PLAN.md section 2.6 says what that
+// Firecracker's default seccomp filter (docs/PLAN.md section 2.6 says what that
 // gives up).
 type Firecracker struct {
 	Bin       string // firecracker binary
@@ -52,7 +52,7 @@ type Firecracker struct {
 	Port        uint32
 	// BootTimeout bounds launch-to-Health (default 30 s).
 	BootTimeout time.Duration
-	// Snapshot makes Create restore a snapshot instead of booting (PLAN.md
+	// Snapshot makes Create restore a snapshot instead of booting (docs/PLAN.md
 	// arm 6). The first Create boots a template VM, waits for sandboxd, runs
 	// Python once so its files are in the guest page cache, pauses it and
 	// snapshots it to Dir/_snap; every VM after that is a restore. Restored

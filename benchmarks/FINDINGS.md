@@ -2,6 +2,8 @@
 
 An append-only log with one dated entry per benchmark or measurement run, including failed and aborted runs. Each entry gives the question, the headline numbers, what was learned, and a link to the run folder under `benchmarks/runs/`. Entries are never deleted; a wrong conclusion is corrected by a later entry.
 
+Codes such as A4 or C1 are sections of [`docs/RESULTS.md`](../docs/RESULTS.md); entries written before 2026-12-16 call them README claims. The milestones (M0 to M9) and arms come from the [original plan](../docs/PLAN.md), and the [build log](../docs/BUILD_LOG.md) explains them. The [index](README.md) lists every run folder.
+
 ## 2026-12-13: PACE compute-node capability probe
 
 - **Question:** can an `embers` CPU job run microVMs, containers, or Kubernetes?
@@ -14,7 +16,7 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 - **Question:** do cross-node networking, local disk and rootless Podman work in `embers` CPU jobs?
 - **Run:** [`2026-12-13T2138_pace_probe_m0_5ce5790`](runs/2026-12-13T2138_pace_probe_m0_5ce5790/), Slurm job 17120845, two Xeon Gold 6226 nodes.
 - **Results:** cross-node TCP connects in 1.85 ms and streams 9.87 Gbit/s; `/tmp` is 1.4 TB local scratch; rootless Podman works once `XDG_RUNTIME_DIR` is set, using a single-UID mapping because there are no subuid entries.
-- **Learned:** a multi-node session with the control plane on node 0 is viable. Podman gives a container backend on PACE that does not wait on the Firecracker acceptable-use answer, so it is used as the first real PACE backend (`docs/DECISIONS.md` D4) and as the runc arm of arm 4 later.
+- **Learned:** a multi-node session with the control plane on node 0 is viable. Podman gives a container backend on PACE that does not depend on PACE accepting microVMs, so it is used as the first real PACE backend (`docs/DECISIONS.md` D4) and as the runc arm of arm 4 later.
 
 ## 2026-12-13: M1 conformance matrix and sandboxd replay smoke
 
@@ -222,7 +224,7 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 
 ## 2026-12-14: Firecracker on PACE matches Podman once its boot time is hidden or reused
 
-- **Runs:** smoke test [`…1451_m3_fc_smoke_fccc25c`](runs/2026-12-14T1451_m3_fc_smoke_fccc25c/); arm 4 [`…1500_fc_arm4_oc1x_lat02_fccc25c`](runs/2026-12-14T1500_fc_arm4_oc1x_lat02_fccc25c/), [`…1455_fc_arm4_oc1x_lat0_fccc25c`](runs/2026-12-14T1455_fc_arm4_oc1x_lat0_fccc25c/), [`…1504_fc_arm4_oc1x_lat0_reuse_fccc25c`](runs/2026-12-14T1504_fc_arm4_oc1x_lat0_reuse_fccc25c/). Run before PACE answered the acceptable-use email, by the owner's decision (`docs/DECISIONS.md` D7).
+- **Runs:** smoke test [`…1451_m3_fc_smoke_fccc25c`](runs/2026-12-14T1451_m3_fc_smoke_fccc25c/); arm 4 [`…1500_fc_arm4_oc1x_lat02_fccc25c`](runs/2026-12-14T1500_fc_arm4_oc1x_lat02_fccc25c/), [`…1455_fc_arm4_oc1x_lat0_fccc25c`](runs/2026-12-14T1455_fc_arm4_oc1x_lat0_fccc25c/), [`…1504_fc_arm4_oc1x_lat0_reuse_fccc25c`](runs/2026-12-14T1504_fc_arm4_oc1x_lat0_reuse_fccc25c/). Run without asking PACE whether it is acceptable use (`docs/DECISIONS.md` D7; wording corrected 2026-12-16).
 - **Isolation:** a microVM passes the whole conformance suite with all ten protections, including the per-run process limit and write isolation that rootless Podman on PACE cannot give.
 - **Speed:** a VM is ready 0.68 s after launch; the pool's create p50 is 0.73-0.77 s against 0.12-0.34 s for a container. Throughput against Podman on the same 16 cores: -2.6% at latency 0.2 (24,468 vs 25,113 per hour), -15% at latency 0 (63,791 vs 74,994), and equal with reuse at latency 0 (98,873 vs 98,484). Run time inside the VM is no slower than in a container.
 - **Meaning:** the cost of microVM isolation here is boot time only. The warm pool hides it while episodes wait on a model, and reuse removes it. One run per arm.
@@ -348,3 +350,40 @@ An append-only log with one dated entry per benchmark or measurement run, includ
 
 - **Cost:** an estimated $4.46 from launch times, the day's spot price and an allowance for disks and addresses. The limit was $20. The bill itself was not checked.
 - **Cleanup:** all six instances are terminated, and no volumes, security group or key pair of this session remain.
+
+## 2026-12-16: corrections after checking every published number against its raw data
+
+Almost every headline number was recomputed from `raw/` and matched. These statements were wrong or said more than the data shows. They are corrected in the README, `docs/RESULTS.md`, `docs/BOTTLENECKS.md` and the checkpoint files. The entries above keep their original text.
+
+**Wrong**
+
+- **Asking PACE about Firecracker.** Several documents said the runs happened "before PACE answered the email". No email was ever sent. The runs went ahead without asking (`docs/DECISIONS.md` D7).
+- **Reuse on PACE (A5)** cut container creation about 16-fold (3,000 to about 190), not 10-fold.
+- **Firecracker against Podman (A8).** The two sides ran on different machines of the same type and on different commits, not "on the same nodes".
+- **Firecracker's cost is not boot time alone (A8).** At 0.2× latency an episode spent 0.436 s in the sandbox against 0.367 s under Podman, which raised the mean run time 3.2%.
+- **Snapshots at 0.2× latency (A9)** gave 24,038 trajectories per hour, 4.3% below Podman's 25,113, so "within 4%" was wrong.
+- **The remote sandbox before the claim queue** ran 38.5 executions per second at 256 clients, not 43 ([run](runs/2026-12-14T0013_m6_remote_sandbox_55ca3ce/)). The queue fix improved the p99 (12.4 s to 10.3 s), not the throughput.
+- **The dead node in the Jobs node-loss run (C3)** was deleted by hand 549 s after the kill. 596 s is when the last Jobs were marked complete.
+- **The evaluation gap (B3).** One program was graded differently on the two sides with identical final code. The remote episode never submitted it.
+
+**Overstated**
+
+- **Published ports (A4).** The 0.69 s creation time came from a session with no model wait and twice the sandboxes per core. The closest no-network run took 0.55 s, so the network setup is not what makes cold starts cheap.
+- **Scaling (A10).** 0.46 against 0.44 results per second per slot compared a steady rate with a whole-run average. In steady state at 2 sandboxes per core it is 0.461 against 0.456. Slots were 97% busy in steady state; over the whole run it was 81% to 93%.
+- **"A whole node was killed" (A1).** Every process of this system on that node was killed. The machine stayed up. No late commit arrived, so that run did not exercise the check that rejects them.
+- **Node loss on Kubernetes (C3).** 146 s is when the whole run ended, with 1,807 of 3,000 tasks still to do at the kill. It is not the recovery time of a task. Interrupted tasks restarted after about 135 s, as the queue emptied. Before the fix, a fifth task waited 269 s besides the four that waited about 355 s.
+- **Pod starts as the limit for Jobs (C1).** Shown for this system's own runs. Jobs at 96 look limited by their slots.
+- **"One setting" (C1, D9).** Three Kubernetes limits were raised together, so their separate effects are unknown.
+- **The 8% lead over Jobs (C1)** compares the mean of two runs at 96 slots with one Jobs run at 192. Identical runs differed by up to 7%.
+- **gVisor's 25% cost** holds with limits raised. At stock limits it was 16%.
+- **Stalls from reused addresses (C4)** hit a third of this system's gVisor episodes on one node, 11% in one small run with ordinary containers, and none in plain Jobs on one node.
+
+**Based on notes, with no raw file in the repository**
+
+- The packet capture (C4), the 178 waiting Jobs and the 39% idle CPU.
+- The local side of the remote-sandbox comparison and the 139 sandboxes (A7).
+- The 6-hour queue wait and the heartbeat's 10 s delay (A10).
+- The spot price and the estimated AWS cost.
+- asi's per-problem results in the eval comparison (B1).
+
+Most results are one run per setup. `docs/RESULTS.md` says where there are more.

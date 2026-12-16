@@ -4,7 +4,7 @@
 
 6,000 of 6,000 tasks committed, 5,999 succeeded (the known unseeded-random episode failed), 232 retried and all recovered. Throughput **40,540 per hour**, against 54,204 for Podman's fault run ([`…2351_m4_pace_faults`](../2026-12-13T2351_m4_pace_faults_0dd3cf7/)) and 74,437 for Firecracker without faults ([`…1535_fc_m4_nofaults`](../2026-12-14T1535_fc_m4_nofaults_21f811e/)).
 
-Same faults as the Podman run (PLAN.md section 3.1): a sandbox killed every 20 s, a worker every 60 s, the scheduler leader at 45 s, the API at 75 s, and the last sandbox node lost at 100 s. 4 `embers` nodes, 16 VMs and 16 slots per sandbox node, 6,000 tasks at latency 0.2.
+Same faults as the Podman run (docs/PLAN.md section 3.1): a sandbox killed every 20 s, a worker every 60 s, the scheduler leader at 45 s, the API at 75 s, and the last sandbox node lost at 100 s. 4 `embers` nodes, 16 VMs and 16 slots per sandbox node, 6,000 tasks at latency 0.2.
 
 ## Why this run is not counted
 

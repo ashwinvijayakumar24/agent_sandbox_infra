@@ -1,5 +1,5 @@
 // Package store holds every SQL statement of the control plane. The lease,
-// fencing and commit protocol of PLAN.md section 2.4 lives here, in one
+// fencing and commit protocol of docs/PLAN.md section 2.4 lives here, in one
 // place, so the scheduler, workers, API server and pool managers cannot
 // disagree about it.
 package store

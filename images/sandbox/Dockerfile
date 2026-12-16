@@ -1,6 +1,6 @@
 # The sandbox template: sandboxd plus a Python toolchain. The same image is
 # run directly by Docker/Podman, as a gVisor pod, and converted to an ext4
-# root filesystem for Firecracker (scripts/template/build_rootfs.sh).
+# root filesystem for Firecracker (scripts/pace/fc_rootfs.sh).
 # sandboxd is cross-compiled first (make sandboxd-linux), so the image build
 # needs no Go toolchain.
 # Replays of the recorded RL traces need PYTHON=3.12, the recorder's version:

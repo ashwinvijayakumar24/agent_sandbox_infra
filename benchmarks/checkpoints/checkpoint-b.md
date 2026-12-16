@@ -1,6 +1,8 @@
 # Checkpoint B: phase 2 "done when" checks
 
-This file lists every "**Done when:**" check of phase 2 in `PLAN.md` (milestones M5, M6 and M7), whether it passed, and the run folder, test, commit or document that proves it. It was written on 2026-12-14 against commit `c4179df`.
+> **A dated record.** README claim codes (A1 to C4) now live in [docs/RESULTS.md](../../docs/RESULTS.md), and later corrections are in the last entry of [FINDINGS.md](../FINDINGS.md). The study guide mentioned here is a private file.
+
+This file lists every "**Done when:**" check of phase 2 in [`docs/PLAN.md`](../../docs/PLAN.md) (milestones M5, M6 and M7), whether it passed, and the run folder, test, commit or document that proves it. It was written on 2026-12-14 against commit `c4179df`.
 
 ## Summary
 
@@ -12,7 +14,7 @@ Status words used below:
 
 - **Passed**: the evidence linked in the row shows the check as written.
 - **Partly**: some of the check is shown; the text under the table says what is missing.
-- **Blocked (B2)**: waits for blocker B2 in [`docs/BLOCKERS.md`](../../docs/BLOCKERS.md), your yes or no on the one RL-repo commit.
+- **Blocked (B2)**: waits for blocker B2 in [the build log](../../docs/BUILD_LOG.md#the-three-blockers), a yes or no on the one RL-repo commit.
 - **Pending**: the work is in flight or waits only on a final step.
 
 ---
@@ -84,9 +86,9 @@ This is the only M6 run that counts as the comparison. The others, each kept wit
 
 **6.3 (second update).** The first pair of jobs did not finish. Both arms trained 10 steps, then hung right after the trainer wrote its first periodic resume checkpoint, and the cluster preempted them hours later. The local arm hung the same way and does not use this project, so the cause is in the RL trainer's checkpoint path, not in the sandbox ([FINDINGS](../FINDINGS.md), 2026-12-14). The 10 steps do show the remote sandbox working inside real training: 4,784 sandbox calls with no errors, and a sandbox wait per episode of 0.29 s against 8.3 s for the local sandbox. The check stays Pending until the rerun with `checkpoint.enabled=false` reaches 20 steps.
 
-**6.3 (as first written).** No GRPO training run through the remote sandbox exists: no run folder, script or FINDINGS entry was found for one. The RL trainer builds its sandbox inside `pts/train/grpo_async.py` and has no option to use anything but `LocalSandbox`. The proposed change, a `sandbox.backend: remote` config option of about 25 lines whose default keeps today's behaviour, is written up in `docs/rl_repo_change.md` and waits for your answer as B2. The plan's fallback (a fake-engine rollout) applies only "if GPU-to-CPU job networking fails", and it did not fail: the M0 trace-recording job measured a 1.87 ms TCP connect from a GPU node to a CPU node ([`2026-12-13T2208_m0_record_rl_v1`](../runs/2026-12-13T2208_m0_record_rl_v1/), `gpu_to_cpu_tcp.txt`). So the fallback does not stand in for this check.
+**6.3 (as first written).** No GRPO training run through the remote sandbox exists: no run folder, script or FINDINGS entry was found for one. The RL trainer builds its sandbox inside `pts/train/grpo_async.py` and has no option to use anything but `LocalSandbox`. The proposed change, a `sandbox.backend: remote` config option of about 25 lines whose default keeps today's behaviour, is written up in [the build log](../../docs/BUILD_LOG.md#proposal-a-built-in-remote-sandbox-option-for-the-rl-trainer) and waits for an answer as B2. The plan's fallback (a fake-engine rollout) applies only "if GPU-to-CPU job networking fails", and it did not fail: the M0 trace-recording job measured a 1.87 ms TCP connect from a GPU node to a CPU node ([`2026-12-13T2208_m0_record_rl_v1`](../runs/2026-12-13T2208_m0_record_rl_v1/), `gpu_to_cpu_tcp.txt`). So the fallback does not stand in for this check.
 
-One option worth your decision when you answer B2: the plan's M6 work list says to run the GRPO test "with the client plugged in from outside", and the M5 eval driver already shows how (import the RL code and make the trainer's own calls). A driver that substitutes `RemoteSandbox` from outside the RL repo might run this check without the RL-repo commit. Nothing in the repository has tried this, so it is listed here as an option, not as evidence.
+One option: the plan's M6 work list says to run the GRPO test "with the client plugged in from outside", and the M5 eval driver already shows how (import the RL code and make the trainer's own calls). A driver that substitutes `RemoteSandbox` from outside the RL repo might run this check without the RL-repo commit. Nothing in the repository has tried this, so it is listed here as an option, not as evidence.
 
 ---
 
@@ -102,7 +104,7 @@ One option worth your decision when you answer B2: the plan's M6 work list says 
 | 7.4 | README v2 adds the eval-match result, the RL integration, and the fairness numbers | Passed | [`README.md`](../../README.md) claims B1, B2, A6, A7 (commits `4bb835f`, `e28ad2b`, `f76cf9a`, `c4179df`) |
 | 7.5a | This file is written, and the commit is tagged `checkpoint-b` | Passed | Tag `checkpoint-b` is on the commit that adds this row |
 | 7.5b | The study guide has its phase 2 section | Passed | `private/STUDY_GUIDE.md` (gitignored), section "Checkpoint B", including "Fairness (M7)" |
-| 7.6 | The small RL-repo commit (a `remote` sandbox option) is made after approval, or is waiting in `docs/BLOCKERS.md` | Passed | B2 in [`docs/BLOCKERS.md`](../../docs/BLOCKERS.md); [`docs/rl_repo_change.md`](../../docs/rl_repo_change.md) (commit `ab0890a`) |
+| 7.6 | The small RL-repo commit (a `remote` sandbox option) is made after approval, or is waiting in the list of blockers | Passed | B2 in [the build log](../../docs/BUILD_LOG.md#the-three-blockers); [the proposal](../../docs/BUILD_LOG.md#proposal-a-built-in-remote-sandbox-option-for-the-rl-trainer) (commit `ab0890a`) |
 
 **The PACE fairness run.** Slurm job 17128714 used 4 `embers` nodes: node 0 ran Postgres, two schedulers with `--reserve-warm 4` (4 warm sandboxes per pool that batch work may not take), `asi-api` and `asi-fair`; nodes 1 to 3 each had 16 warm rootless-Podman sandboxes and a worker with 16 slots, so 48 slots at 2× overcommit. The command is `ASI_MODE=fair ASI_TARGET=16 ASI_CAPACITY=16 ASI_SCHED_FLAGS="--reserve-warm 4" sbatch -N 4 scripts/pace/session.sbatch` (commit `08781d3` added the fair mode). The workload was replayed RL trajectories at 0.3× model latency, with four tenants: `fair-a` (weight 2) and `fair-b` (weight 1) with 50,000 batch tasks each, `fair-capped` with a cap of 4, and `fair-rl` submitting 8 RL-priority tasks every 5 s. Measurement covered 600 s after a 30 s warm-up. `env.json` shows a clean tree at `08781d3`. The notes end "Counts: valid."
 
@@ -114,7 +116,7 @@ One option worth your decision when you answer B2: the plan's M6 work list says 
 
 **7.1.** Shares are slot-seconds: the time each tenant held a worker slot, summed from each attempt's assigned-to-finished interval. Both batch tenants were saturated for the whole window: over 42,000 tasks each were still pending at the end (`pending_at_end`), while batch-A tasks waited a median of 424 s. The per-window ratios are in `raw/windows.json`.
 
-**7.2.** The property held: the capped tenant's peak was exactly its cap of 4 on both PACE and the laptop. It stays at "Partly" for two reasons. First, the plan says "as checked from metrics", but `asi-fair` computes the peak from the attempts table in Postgres (see the header of [`cmd/asi-fair/main.go`](../../cmd/asi-fair/main.go)), and no per-tenant concurrency metric exists in [`internal/metrics/metrics.go`](../../internal/metrics/metrics.go). The attempts table records every slot hold exactly, so it is arguably the stronger check, but it is not what the plan names. Either add a per-tenant running-tasks gauge and read it during a run, or accept the attempts table and say so in `PLAN.md`. Second, only one tenant had a quota, so "no tenant" was tested with a single capped tenant. The scheduler logic also has unit tests: `TestCapsAndWarmLimit` in [`internal/scheduler/decide_test.go`](../../internal/scheduler/decide_test.go).
+**7.2.** The property held: the capped tenant's peak was exactly its cap of 4 on both PACE and the laptop. It stays at "Partly" for two reasons. First, the plan says "as checked from metrics", but `asi-fair` computes the peak from the attempts table in Postgres (see the header of [`cmd/asi-fair/main.go`](../../cmd/asi-fair/main.go)), and no per-tenant concurrency metric exists in [`internal/metrics/metrics.go`](../../internal/metrics/metrics.go). The attempts table records every slot hold exactly, so it is arguably the stronger check, but it is not what the plan names. Either add a per-tenant running-tasks gauge and read it during a run, or accept the attempts table and say so in [`docs/PLAN.md`](../../docs/PLAN.md). Second, only one tenant had a quota, so "no tenant" was tested with a single capped tenant. The scheduler logic also has unit tests: `TestCapsAndWarmLimit` in [`internal/scheduler/decide_test.go`](../../internal/scheduler/decide_test.go).
 
 **7.3.** The RL-priority tenant's 976 tasks waited 0.24 s at p50 and 0.93 s at p99 while batch tasks waited a median of 424 s, well under the 5 s target. One wording difference from the plan: the saturating "batch eval" was replayed RL trajectories submitted as batch-priority runs, not `asi-eval` runs. To the scheduler these are the same thing (batch-priority tasks from a saturating tenant). Both fairness runs used `--reserve-warm 4`, so how much of the low RL wait comes from the reserve rather than from strict priority alone is unmeasured; README B2 says so (commit `c4179df`). Related unit tests: `TestPriorityTierBeatsFairShare` and `TestReserveWarmHoldsBackBatch` in the same file.
 
@@ -139,7 +141,7 @@ One option worth your decision when you answer B2: the plan's M6 work list says 
 
 These are not "done when" checks, so they are not in the counts.
 
-- **`docs/PROGRESS.md` is behind.** Its M5 entry still says "The PACE eval-match run is still to do", and it has no entry for the M6 fair run or the M7 PACE run. The plan asks for a PROGRESS entry at the end of every milestone.
+- **The progress log is behind.** Its M5 entry still says "The PACE eval-match run is still to do", and it has no entry for the M6 fair run or the M7 PACE run. The plan asks for a PROGRESS entry at the end of every milestone.
 - **FINDINGS corrections are in place.** The earlier Checkpoint A entry's 24-core figures are corrected by the later dated entry, and the M7 laptop entry's open question about the warm reserve is carried into README B2. Nothing in phase 2's FINDINGS entries contradicts the run folders.
 
 ---

@@ -1,4 +1,4 @@
-// Command asi-k8s-jobs is the baseline of PLAN.md section 3.3, arm 7: one
+// Command asi-k8s-jobs is the baseline of docs/PLAN.md section 3.3, arm 7: one
 // Kubernetes Job per task, with no warm pool and no scheduler of our own.
 // The agent loop runs inside the Job's pod, retries are the Job's
 // backoffLimit, and the verdict comes back as the container's termination

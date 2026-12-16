@@ -757,7 +757,7 @@ func (s *Store) Counts(ctx context.Context, agentID string) (map[string]int, err
 	return m, rows.Err()
 }
 
-// Integrity is the post-run check of PLAN.md section 2.4.
+// Integrity is the post-run check of docs/PLAN.md section 2.4.
 type Integrity struct {
 	Tasks           int
 	Results         int

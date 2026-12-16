@@ -2,7 +2,7 @@
 
 ## Setup
 
-PACE fault run (PLAN.md section 3.1, README A1) on the Firecracker backend, with the budget-leak fix (`af2fdc2`). 4 `embers` nodes (8 cores, 24 GB each): node 0 runs Postgres, two schedulers and the API; nodes 1-3 each run a pool manager with 16 warm VMs (1 vCPU, 512 MiB, no network, root filesystem with `sandboxd` from `fccc25c`) and a worker with 16 slots. 6,000 replayed RL trajectories at latency 0.2, all submitted at once. Faults: a random VM `kill -9`ed every 20 s (each logged with its pid), a worker every 60 s, the scheduler leader at 45 s, the API at 75 s, the last sandbox node lost at 100 s. Run twice in a row.
+PACE fault run (docs/PLAN.md section 3.1, README A1) on the Firecracker backend, with the budget-leak fix (`af2fdc2`). 4 `embers` nodes (8 cores, 24 GB each): node 0 runs Postgres, two schedulers and the API; nodes 1-3 each run a pool manager with 16 warm VMs (1 vCPU, 512 MiB, no network, root filesystem with `sandboxd` from `fccc25c`) and a worker with 16 slots. 6,000 replayed RL trajectories at latency 0.2, all submitted at once. Faults: a random VM `kill -9`ed every 20 s (each logged with its pid), a worker every 60 s, the scheduler leader at 45 s, the API at 75 s, the last sandbox node lost at 100 s. Run twice in a row.
 
 ## Results
 

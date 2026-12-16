@@ -1,5 +1,5 @@
 -- Schema for the control plane. Postgres holds all work; backends only
--- provide capacity. See PLAN.md sections 2.2 and 2.4.
+-- provide capacity. See docs/PLAN.md sections 2.2 and 2.4.
 
 CREATE TABLE IF NOT EXISTS runs (
     id                text PRIMARY KEY,

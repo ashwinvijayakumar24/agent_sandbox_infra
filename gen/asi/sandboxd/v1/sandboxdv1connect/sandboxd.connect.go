@@ -59,7 +59,7 @@ type DaemonServiceClient interface {
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
 	Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error)
 	// Reset returns the sandbox to a clean state between tasks of one run
-	// (the in-run reuse experiment, PLAN.md section 2.5): it kills every
+	// (the in-run reuse experiment, docs/PLAN.md section 2.5): it kills every
 	// process other than sandboxd when sandboxd is the container's or VM's
 	// init process, and empties the session and run directories. It waits for
 	// in-flight calls to finish first.
@@ -164,7 +164,7 @@ type DaemonServiceHandler interface {
 	ReadFile(context.Context, *connect.Request[v1.ReadFileRequest]) (*connect.Response[v1.ReadFileResponse], error)
 	Health(context.Context, *connect.Request[v1.HealthRequest]) (*connect.Response[v1.HealthResponse], error)
 	// Reset returns the sandbox to a clean state between tasks of one run
-	// (the in-run reuse experiment, PLAN.md section 2.5): it kills every
+	// (the in-run reuse experiment, docs/PLAN.md section 2.5): it kills every
 	// process other than sandboxd when sandboxd is the container's or VM's
 	// init process, and empties the session and run directories. It waits for
 	// in-flight calls to finish first.

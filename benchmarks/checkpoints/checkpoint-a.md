@@ -1,16 +1,18 @@
 # Checkpoint A: phase 1 "done when" checks
 
-This file lists every "**Done when:**" check of phase 1 in `PLAN.md` (milestones M0, M1, M2, M2.5, M3 and M4), whether it passed, and the run folder, test, commit or document that proves it. It was written on 2026-12-14 against commit `8ca6843`.
+> **A dated record.** README claim codes (A1 to C4) now live in [docs/RESULTS.md](../../docs/RESULTS.md), and later corrections are in the last entry of [FINDINGS.md](../FINDINGS.md). The study guide mentioned here is a private file.
+
+This file lists every "**Done when:**" check of phase 1 in [`docs/PLAN.md`](../../docs/PLAN.md) (milestones M0, M1, M2, M2.5, M3 and M4), whether it passed, and the run folder, test, commit or document that proves it. It was written on 2026-12-14 against commit `8ca6843`.
 
 ## Summary
 
-At the tag, of the 19 checks, **9 passed**, **4 partly passed**, **5 were blocked**, **1 was pending**, and **0 were not done**. The 5 blocked checks (Firecracker) passed later the same day; see the update at the end. (M0's second check is split in two, because its two halves have different answers.) Everything that runs on rootless Podman passed: the control plane's one-result-per-task guarantee held on the laptop and on PACE under injected faults, and the conformance suite passes in Docker. The biggest gap is Firecracker. Every M3 check, and the Firecracker boot in M0, waits for PACE's acceptable-use answer (blocker B1), and the M3 node agent and template pipeline have not been built yet. The second gap is the Checkpoint A benchmark itself: the arms ran as separate small sessions with **2 sandbox nodes (16 cores), not 3 (24 cores)** as several notes and the README say, the reuse arm is being rerun, and the tag and study-guide section are still to do.
+At the tag, of the 19 checks, **9 passed**, **4 partly passed**, **5 were blocked**, **1 was pending**, and **0 were not done**. The 5 blocked checks (Firecracker) passed later the same day; see the update at the end. (M0's second check is split in two, because its two halves have different answers.) Everything that runs on rootless Podman passed: the control plane's one-result-per-task guarantee held on the laptop and on PACE under injected faults, and the conformance suite passes in Docker. The biggest gap is Firecracker. Every M3 check, and the Firecracker boot in M0, waits for an acceptable-use answer from PACE (blocker B1; the question was never sent), and the M3 node agent and template pipeline have not been built yet. The second gap is the Checkpoint A benchmark itself: the arms ran as separate small sessions with **2 sandbox nodes (16 cores), not 3 (24 cores)** as several notes and the README say, the reuse arm is being rerun, and the tag and study-guide section are still to do.
 
 Status words used below:
 
 - **Passed**: the evidence linked in the row shows the check as written.
 - **Partly**: some of the check is shown; the row says what is missing.
-- **Blocked (B1)**: waits for blocker B1 in [`docs/BLOCKERS.md`](../../docs/BLOCKERS.md), PACE's answer on running microVMs.
+- **Blocked (B1)**: waits for blocker B1 in [the build log](../../docs/BUILD_LOG.md#the-three-blockers), an answer from PACE on running microVMs.
 - **Pending**: the work is in flight or waits only on a final step.
 
 ## A correction found while writing this file
@@ -28,15 +30,15 @@ So the sandbox cores in these arms are 2 × 8 = **16**, not 24. **Applied:** the
 
 | # | Check | Status | Evidence |
 |---|---|---|---|
-| 0.1 | PACE email drafted, and sent or listed as a blocker | Passed | [`docs/pace_support_email.md`](../../docs/pace_support_email.md); blocker B1 in [`docs/BLOCKERS.md`](../../docs/BLOCKERS.md) |
+| 0.1 | PACE email drafted, and sent or listed as a blocker | Passed | A draft that was never sent; blocker B1 in [the build log](../../docs/BUILD_LOG.md#the-three-blockers) |
 | 0.2a | A Firecracker VM has booted in an `embers` job | Passed (2026-12-14, after the tag; D7) | [`2026-12-14T1451_m3_fc_smoke_fccc25c`](../runs/2026-12-14T1451_m3_fc_smoke_fccc25c/): ready 0.68 s after launch |
-| 0.2b | Probe results written into PLAN.md section 2.9 | Partly | Results are in [`2026-12-13T2138_pace_probe_m0_5ce5790`](../runs/2026-12-13T2138_pace_probe_m0_5ce5790/) and FINDINGS, but not in section 2.9 |
+| 0.2b | Probe results written into docs/PLAN.md section 2.9 | Partly | Results are in [`2026-12-13T2138_pace_probe_m0_5ce5790`](../runs/2026-12-13T2138_pace_probe_m0_5ce5790/) and FINDINGS, but not in section 2.9 |
 | 0.3 | `asi-replay --executor=local` replays 200+ traces on the Mac with 0 mismatches | Passed | [`2026-12-13T2110_m1_replay_local_e7ed9bb`](../runs/2026-12-13T2110_m1_replay_local_e7ed9bb/) |
 | 0.4 | CI is green | Passed | GitHub Actions run 49221535832 on `8ca6843`: success |
 
-**0.1.** The check allows either "sent" or "listed in `docs/BLOCKERS.md`". The email is drafted and listed as B1; it has not been sent yet, so B1 is still open.
+**0.1.** The check allows either "sent" or "listed in the list of blockers". The email was drafted and listed as B1. It was never sent.
 
-**0.2a and 0.2b.** Booting a Firecracker quickstart VM is a microVM run on PACE, so it falls under the same gate as M3. The probe itself was done: job 17120845 measured cross-node TCP (1.85 ms connect, 9.87 Gbit/s), 1.4 TB of local `/tmp`, Xeon Gold 6226 nodes with 24 cores, and rootless Podman with a single-UID mapping. GPU-to-CPU TCP was measured in the trace-recording job ([`2026-12-13T2208_m0_record_rl_v1`](../runs/2026-12-13T2208_m0_record_rl_v1/), `gpu_to_cpu_tcp.txt`, 1.87 ms connect). But `PLAN.md` section 2.9 still reads "Not yet tested: TCP between two compute nodes…", so the write-up step is missing. Preemption tracking (asked for in the M0 work list, not in "done when") was not found.
+**0.2a and 0.2b.** Booting a Firecracker quickstart VM is a microVM run on PACE, so it falls under the same gate as M3. The probe itself was done: job 17120845 measured cross-node TCP (1.85 ms connect, 9.87 Gbit/s), 1.4 TB of local `/tmp`, Xeon Gold 6226 nodes with 24 cores, and rootless Podman with a single-UID mapping. GPU-to-CPU TCP was measured in the trace-recording job ([`2026-12-13T2208_m0_record_rl_v1`](../runs/2026-12-13T2208_m0_record_rl_v1/), `gpu_to_cpu_tcp.txt`, 1.87 ms connect). But [`docs/PLAN.md`](../../docs/PLAN.md) section 2.9 still reads "Not yet tested: TCP between two compute nodes…", so the write-up step is missing. Preemption tracking (asked for in the M0 work list, not in "done when") was not found.
 
 **0.3.** The Mac run replayed 300 synthetic episodes (`asi-tracegen -n 300 -seed 7`) with the local executor on an Apple M4: 526 steps compared, 0 mismatches, and 10 steps excluded because they timed out by design (adversarial loops). Its `config.json` gives the command: `asi-replay --executor local --traces /tmp/asi_m1.jsonl --concurrency 8 --latency-scale 0`. Two caveats. The traces are synthetic, not the recorded RL traces, and `env.json` marks the tree as dirty. The real RL traces (v2, 2,000 episodes, 6,327 steps) were replayed on a PACE Linux node instead: 0 mismatches through `sandboxd` ([`2026-12-13T2305_m0_replay_rl_pace_sandboxd_89211ac`](../runs/2026-12-13T2305_m0_replay_rl_pace_sandboxd_89211ac/)) and 1 in process ([`2026-12-13T2304_m0_replay_rl_pace_local_89211ac`](../runs/2026-12-13T2304_m0_replay_rl_pace_local_89211ac/)). That one mismatch is a model-written program that asserts on unseeded `random.randint` output, not a sandbox fault.
 
@@ -88,7 +90,7 @@ Slurm job 17124376 ran Postgres, two schedulers and the API on node 0, and a Pod
 | 3.3 | Killing Firecracker processes and a node agent leaves every task terminal, 0 duplicates | Passed (2026-12-14; D7) | [`2026-12-14T1600_fc_m4_pace_faults_af2fdc2`](../runs/2026-12-14T1600_fc_m4_pace_faults_af2fdc2/) and [`…1608`](../runs/2026-12-14T1608_fc_m4_pace_faults_af2fdc2/): 20 VM kills and a lost node each, every task committed once |
 | 3.4 | Warm claim p50 reported next to cold boot p50, both measured on Firecracker | Passed (2026-12-14; D7) | [`2026-12-14T1530_fc_arm2_warm_21f811e`](../runs/2026-12-14T1530_fc_arm2_warm_21f811e/): claim p50 0.5-1 ms (scheduler histogram, 3,000 claims) against VM create p50 0.74 s |
 
-All four checks need microVMs on PACE, which wait for the acceptable-use answer in B1. No part of M3 can be credited from work done elsewhere. `sandboxd` can listen on vsock (a direct socket between a VM and its host; `cmd/sandboxd/main.go`), and the worker side has a Firecracker vsock transport (`internal/sandboxd/transport.go`). But no test exercises either, and the rest of M3 was not found: there is no `asi-nodeagent`, no root-filesystem template pipeline, and no Firecracker backend in `internal/backend/`. So even when B1 clears, M3 is a build milestone, not only a set of runs.
+All four checks need microVMs on PACE, which wait for the acceptable-use answer in B1 (never requested). No part of M3 can be credited from work done elsewhere. `sandboxd` can listen on vsock (a direct socket between a VM and its host; `cmd/sandboxd/main.go`), and the worker side has a Firecracker vsock transport (`internal/sandboxd/transport.go`). But no test exercises either, and the rest of M3 was not found: there is no `asi-nodeagent`, no root-filesystem template pipeline, and no Firecracker backend in `internal/backend/`. So even when B1 clears, M3 is a build milestone, not only a set of runs.
 
 Two related results exist on Podman and should not be confused with M3: the M2.5 and Checkpoint A sessions already run thousands of tasks on 2 sandbox nodes, and the fault run (below) killed containers and a whole node agent with 0 duplicates.
 
@@ -198,8 +200,8 @@ The study guide's Checkpoint A section (private, gitignored) is now written: cod
 
 ## Update 2026-12-14: M3 done on Firecracker
 
-The owner chose to run Firecracker on PACE before PACE answered the acceptable-use email (`docs/DECISIONS.md` D7), so the five checks that waited on B1 (0.2a and 3.1-3.4) were run after the `checkpoint-a` tag and all passed; their rows above now point to the runs. The tag itself is unchanged and still marks phase 1 as it stood. With this, every phase 1 check has passed except the partly passed ones listed above.
+Firecracker was run on PACE without asking whether it is acceptable use (`docs/DECISIONS.md` D7), so the five checks that waited on B1 (0.2a and 3.1-3.4) were run after the `checkpoint-a` tag and all passed; their rows above now point to the runs. The tag itself is unchanged and still marks phase 1 as it stood. With this, every phase 1 check has passed except the partly passed ones listed above.
 
 - **3.3 needed a fix first.** The first two Firecracker fault runs exposed a memory-budget leak in the backend: VMs killed by a fault kept counting until a node refused all new VMs. Both runs are kept and not counted; the fix is `af2fdc2`, and 3.3's evidence is the two runs after it.
 - **3.4's claim p50 is a bucket, not a point.** The scheduler's claim histogram puts the median between 0.5 ms and 1 ms (mean 0.53 ms); the VM create p50 of 0.74 s comes from the pool manager's own timing. The ratio is about three orders of magnitude.
-- **The jailer trade-off** (PLAN.md section 2.6) is written up in `docs/DESIGN.md` section 3.7: without root there is no jailer, so each VM's Firecracker runs as the PACE user with its default seccomp filter, and the guest kernel plus KVM are the boundary.
+- **The jailer trade-off** (docs/PLAN.md section 2.6) is written up in `docs/DESIGN.md` section 3.7: without root there is no jailer, so each VM's Firecracker runs as the PACE user with its default seccomp filter, and the guest kernel plus KVM are the boundary.

@@ -1,8 +1,8 @@
 # Design: retries, sandbox lifecycle and security boundaries, as built
 
-This document describes how the system works today. It covers the ground that `PLAN.md` sections 2.4, 2.5 and 2.6 planned: the lease and commit protocol, the sandbox lifecycle and claim path, pool sizing and reuse, and the security boundaries with their conformance tests. Every mechanism names the file and function that implements it. Where the build differs from the plan, a short "Differs from the plan" note says how, and why when the code or `docs/DECISIONS.md` records a reason.
+This document describes how the system works today. It covers the ground that sections 2.4, 2.5 and 2.6 of the [original plan](PLAN.md) set out: the lease and commit protocol, the sandbox lifecycle and claim path, pool sizing and reuse, and the security boundaries with their conformance tests. Every mechanism names the file and function that implements it. Where the build differs from the plan, a short "Differs from the plan" note says how, and why when the code or `docs/DECISIONS.md` records a reason.
 
-Numbers come only from `README.md` and the run folders in `benchmarks/runs/`, and each one links to its run. Statements marked "not verified" are ones the code does not settle and no run measured.
+Numbers come only from [RESULTS.md](RESULTS.md) (where codes such as A7 and C1 are explained) and the run folders in `benchmarks/runs/`, and each one links to its run. Statements marked "not verified" are ones the code does not settle and no run measured.
 
 ## 1. The shape of the system
 
@@ -19,7 +19,7 @@ Every SQL statement of the protocol lives in one package, `internal/store`, so t
 
 **Backends.** A backend only creates, lists and destroys sandboxes (`internal/backend/backend.go`, interface `Backend`). Six are built: plain processes for a laptop (`process.go`), Docker and rootless Podman (`container.go`, type `Container`), Kubernetes (`internal/backend/kube/kube.go`), Agent Sandbox (`agentsandbox.go`, the same package), and Firecracker microVMs (`firecracker.go`).
 
-> **Differs from the plan.** The plan's PACE backend was Firecracker microVMs. On PACE the system first ran **rootless Podman** instead (decision D4), because Firecracker waited on PACE's acceptable-use answer. On 2026-12-14 the owner chose to run Firecracker without waiting (D7), so both now exist: the `Firecracker` backend (`internal/backend/firecracker.go`, section 3.7) and Podman. Every Checkpoint A arm except arm 4 used Podman. The comment in `images/sandbox/Dockerfile` refers to `scripts/template/build_rootfs.sh`; the script that exists is `scripts/pace/fc_rootfs.sh`.
+> **Differs from the plan.** The plan's PACE backend was Firecracker microVMs. On PACE the system first ran **rootless Podman** instead (decision D4). Firecracker followed on 2026-12-14, without asking PACE whether it is acceptable use (D7), so both now exist: the `Firecracker` backend (`internal/backend/firecracker.go`, section 3.7) and Podman. Every Checkpoint A arm except arm 4 used Podman.
 
 ## 2. Retries, leases and the commit protocol (plan section 2.4)
 
@@ -62,7 +62,7 @@ A worker that was presumed dead and wakes up cannot commit, because the task now
 - **The lease length is `heartbeat_s` itself.** The run's `heartbeat_s` is both the lease duration and the basis of the renewal period (`heartbeat_s / 3`). The plan's spec example used 15 s, and so does the schema default; the API's `SubmitRun` defaults it to **10 s** when the client sends none (`internal/api/api.go`).
 - **A fenced worker does not release its sandbox itself.** It cancels the agent and returns. The sandbox is drained later by whichever path fenced it: `failAttempt` when the reaper expires the lease, or `MarkDead` when the sandbox vanished.
 - **Only infrastructure retries exist.** The plan's spec had `retries: {infra: 3, task: 0}`. Only `infra_retries` is implemented; a task that fails on its own merits is committed as `FAILED` and never retried. The plan's `queue_s` timeout is not implemented (no code reads it).
-- **Cancellation is chunked** (`store.CancelRun`). It cancels up to 1,000 tasks per transaction and skips task rows another transaction holds (`SKIP LOCKED`), retrying after 20 ms until none are left. The code comment records why: one transaction over a whole run held every task row and the run row, which blocked every worker commit for about 100 s on PACE, so an RL burst waited 106 s. The README reports the fix cut cancelling 20,000 tasks from **17 s to 0.4 s** ([`…0206_m7_fairness_pace_noreserve_08781d3`](../benchmarks/runs/2026-12-14T0206_m7_fairness_pace_noreserve_08781d3/) found the bug). A running attempt of a cancelled task fails its next heartbeat and stops; its sandbox drains when its lease expires and the reaper finds it fenced.
+- **Cancellation is chunked** (`store.CancelRun`). It cancels up to 1,000 tasks per transaction and skips task rows another transaction holds (`SKIP LOCKED`), retrying after 20 ms until none are left. The code comment records why: one transaction over a whole run held every task row and the run row, which blocked every worker commit for about 100 s on PACE, so an RL burst waited 106 s. The fix cut cancelling 20,000 tasks from **17 s to 0.4 s** ([`…0206_m7_fairness_pace_noreserve_08781d3`](../benchmarks/runs/2026-12-14T0206_m7_fairness_pace_noreserve_08781d3/) found the bug). A running attempt of a cancelled task fails its next heartbeat and stops; its sandbox drains when its lease expires and the reaper finds it fenced.
 - **Results are streamed by a gap-free cursor.** Every result insert (`insertResult` in `internal/store/store.go`) takes the next `runs.next_seq` under the run-row lock, so a reader that follows a run (`Server.StreamResults`) never sees result *N + 1* before *N*. Submission is idempotent through `runs.client_request_id` (`store.CreateRun`). The plan did not detail these; they are additions.
 
 ## 3. Sandbox lifecycle and the claim protocol (plan section 2.5)
@@ -93,7 +93,7 @@ After use, a sandbox normally goes to `draining`, and the pool manager destroys 
 
 > **Differs from the plan: claims queue in arrival order.** The plan described a claim as one database round trip. For `SandboxService`, waiting callers now queue (`claimQueue` in `internal/api/claimq.go`). One dispatcher per pool claims for waiters in order, is woken at once when this API server releases a sandbox, and otherwise retries every 5 ms. It looks at most 8 waiters past the head, so a waiter whose reuse key cannot be served does not block everyone behind it. The comment records why: in the first version every waiter polled Postgres with its own backoff, freed sandboxes sat idle, and p99 latency at 256 clients was 12.4 s against 4.5 s locally ([`…0013_m6_remote_sandbox_55ca3ce`](../benchmarks/runs/2026-12-14T0013_m6_remote_sandbox_55ca3ce/)).
 
-> **Not verified: claim latency.** The plan set a target of under 10 ms per claim. The scheduler records the assignment transaction's duration in a metric (`SchedAssignSeconds`), but neither the README nor `benchmarks/FINDINGS.md` reports it, so the target has not been checked.
+> **Claim latency, partly verified.** The plan set a target of under 10 ms per claim. The scheduler records the assignment transaction's duration in a metric (`SchedAssignSeconds`), and [BOTTLENECKS.md](BOTTLENECKS.md) reports 2.7 ms for a tick that assigns about 6 tasks. The time of a single claim was not measured on its own.
 
 > **Note: direct claims bypass the scheduler.** `ClaimSession` does not consult tenant caps or fair share, and the API has no authentication; `tenant` is a request field. The scheduler's `--reserve-warm` (section 4) exists partly so that these claims still find warm sandboxes while batch work saturates the pool.
 
@@ -150,7 +150,7 @@ The plan said sandboxes are never returned to the pool, and listed reuse within 
 
 The `Container` backend (`internal/backend/container.go`) runs each sandbox as a container from the sandbox image (`images/sandbox/Containerfile.pace`), labelled with its pool manager's id.
 
-- **No network.** With `--no-network` (the default on Linux), the container starts with `--network none`. `sandboxd` listens on a Unix socket in a host directory mounted into the container, and the pool manager forwards a TCP port on the node's address to that socket (`Container.forward`), so workers and the API on other nodes can reach it. The README records why: the first design used Docker's default bridge network, and the RL suite's network test reached `example.com`.
+- **No network.** With `--no-network` (the default on Linux), the container starts with `--network none`. `sandboxd` listens on a Unix socket in a host directory mounted into the container, and the pool manager forwards a TCP port on the node's address to that socket (`Container.forward`), so workers and the API on other nodes can reach it. The reason: the first design used Docker's default bridge network, and the RL suite's network test reached `example.com`.
 - **No resource caps at the container level.** `scripts/pace/session_node.sh` passes `--memory-mb 0 --pids-limit 0`, because PACE does not delegate cgroups to jobs. Limits come only from `sandboxd`'s per-command rlimits (section 4.2).
 - **Code runs as the container's root user.** The PACE image's comment explains that rootless Podman there has no `/etc/subuid` entry, so only UID 0 inside the container maps to the user. The entrypoint passes `--user ''` and `--cgroup-root off`.
 
@@ -163,10 +163,10 @@ The `Firecracker` backend (`internal/backend/firecracker.go`) boots one microVM 
 - **No network.** The VM has no network device, only a vsock device. The pool manager listens on a TCP port of the node and relays each connection to the VM's vsock socket with Firecracker's `CONNECT 7000` handshake (`forwardTo`), so workers on other nodes reach `sandboxd`.
 - **Memory budget.** Each VM's memory is fixed at boot (512 MiB by default). `Create` refuses a VM once the sum would pass `--fc-mem-budget-mb`, which the session sets to the job's memory minus 4 GiB. Without it, Slurm's out-of-memory killer would pick a VM or the pool manager.
 - **No jailer.** The jailer needs root, so each Firecracker process runs as the PACE user with Firecracker's default seccomp filter, in its own process group so `Destroy` can kill it whole.
-- **Cost.** A VM is ready about 0.68 s after launch, and the pool's create p50 is about 0.75 s against 0.12-0.34 s for a Podman container. That is the whole throughput difference in arm 4 (`docs/BOTTLENECKS.md`, prediction 2).
+- **Cost.** A VM is ready about 0.68 s after launch, and the pool's create p50 is about 0.75 s against 0.12-0.34 s for a Podman container. That is most of the throughput difference from Podman (`docs/BOTTLENECKS.md`, prediction 2).
 - **Snapshot mode (`--fc-snapshot`, arm 6).** The first `Create` boots a template VM, runs Python once in it, pauses it and takes a full snapshot to `Dir/_snap`; every later VM is a Firecracker process started with an API socket that loads that snapshot and resumes. The vsock path in the VM config is relative (`v.sock`) and each Firecracker runs in its own directory, so every VM restored from the one snapshot gets its own socket. Restored VMs map the memory file copy-on-write and report the template's id in `Health` (nothing checks it). The guest kernel has `CONFIG_VMGENID`, so it reseeds its random generator on restore. Create p50 falls to 27-52 ms.
 
-### 3.7 On Kubernetes: gVisor pods
+### 3.8 On Kubernetes: gVisor pods
 
 Decision D6 in `docs/DECISIONS.md` describes this design. In short:
 
@@ -178,9 +178,9 @@ Decision D6 in `docs/DECISIONS.md` describes this design. In short:
 
 **On node loss,** a sandbox pod leaves an unreachable or not-ready node after 5 s (`nodeLossSeconds` in `podspec.go`) instead of Kubernetes' default 300. Until the pod is evicted the pool manager still lists its sandbox as alive, so a task in it hangs.
 
-**A second Kubernetes backend** (`internal/backend/kube/agentsandbox.go`) claims sandboxes from the upstream Agent Sandbox project's warm pool through `SandboxClaim` objects. It exists for comparison (README C1).
+**A second Kubernetes backend** (`internal/backend/kube/agentsandbox.go`) claims sandboxes from the upstream Agent Sandbox project's warm pool through `SandboxClaim` objects. It exists for comparison (RESULTS C1).
 
-Both ran on EC2 with gVisor (README C1 to C4). On kind (Kubernetes in Docker) on a laptop, the same 300 replayed tasks produced identical outputs on Docker and on Kubernetes with gVisor, and gVisor roughly tripled a short program's run time (p50 0.20 s against 0.075 s under runc) ([gVisor](../benchmarks/runs/2026-12-13T2238_m8_replay_k8s_gvisor_ab164d5/), [Docker](../benchmarks/runs/2026-12-13T2239_m8_replay_docker_ab164d5/)).
+Both ran on EC2 with gVisor (RESULTS C1 to C4). On kind (Kubernetes in Docker) on a laptop, the same 300 replayed tasks produced identical outputs on Docker and on Kubernetes with gVisor, and gVisor roughly tripled a short program's run time (p50 0.20 s against 0.075 s under runc) ([gVisor](../benchmarks/runs/2026-12-13T2238_m8_replay_k8s_gvisor_ab164d5/), [Docker](../benchmarks/runs/2026-12-13T2239_m8_replay_docker_ab164d5/)).
 
 ## 4. Scheduling policy
 
@@ -234,7 +234,7 @@ The table marks each boundary as **enforced**, **not enforced** or **not run**. 
 | Grader separation | Partial: reset, not a fresh sandbox | Partial: same | Partial: same |
 | Privilege | Container root, mapped to the PACE user | UID 1000, no capabilities, seccomp | UID 1000 in the guest; Firecracker as the PACE user, no jailer |
 
-The two bold rows are the two isolation properties the README says rootless Podman on PACE cannot provide. The RL suite skips them because `sandboxd` does not claim `fs_write_isolation` or `process_limit` there. The cause is the same for both: PACE's rootless Podman maps only one user id and does not delegate cgroups.
+The two bold rows are the two isolation properties RESULTS.md (A6) says rootless Podman on PACE cannot provide. The RL suite skips them because `sandboxd` does not claim `fs_write_isolation` or `process_limit` there. The cause is the same for both: PACE's rootless Podman maps only one user id and does not delegate cgroups.
 
 Notes on the rows:
 
@@ -268,11 +268,51 @@ The suite is `conformance.Run` in `internal/conformance/conformance.go`. It runs
 
 The Podman-on-PACE evidence comes from the RL repo's own sandbox suite run through `RemoteSandbox`, not from this suite. `benchmarks/FINDINGS.md` notes that the later grandchild check (commit `4bb835f`) was used by no PACE run.
 
-## 6. Summary of differences from the plan
+## 6. Choices that shape the rest
+
+These come from the [original plan](PLAN.md) and still hold.
+
+### 6.1 For RL, the trainer keeps the agent loop
+
+The trainer generates tokens in its own process and needs their ids and probabilities back for learning. Moving the agent loop into this system's workers would mean sending all of that over the network, and the trainer would lose its cache of shared prompt prefixes. So for RL this system supplies only the sandboxes, through `RemoteSandbox`, which implements the RL repo's sandbox interface. For evals, where text in and text out is enough, the workers run the whole episode.
+
+### 6.2 What PACE allows, and what follows
+
+A probe job on 2026-12-13 found what an ordinary user can do on a compute node ([run](../benchmarks/runs/2026-12-13T2138_pace_probe_m0_5ce5790/)):
+
+| Fact | Consequence |
+|---|---|
+| Jobs cannot manage cgroups, the Linux feature that limits a group of processes | Kubernetes cannot run there, and Podman cannot cap a container's memory or process count |
+| `/dev/kvm` is readable and writable by every user | MicroVMs work technically. Whether PACE wants this use was never asked (D7) |
+| Rootless Podman works, with one user id mapped | Code runs as the container's root user; Postgres comes from conda, not from a container |
+| TCP works between nodes, including from a GPU job to a CPU job | One control node can serve many sandbox nodes, and a trainer can use remote sandboxes |
+| `embers` jobs can be stopped at any time | Losing a node must be a normal event for the control plane |
+
+### 6.3 A controller of its own, with Agent Sandbox as a comparison
+
+The upstream project `kubernetes-sigs/agent-sandbox` also keeps warm pods and hands them out. Its source was read in December 2026 (commit `fc1fc81`). The differences are deliberate:
+
+- **Where a claim lives.** Upstream records each claim as a Kubernetes object. Here it is a row in Postgres, and Kubernetes sees only a label on the pod. That keeps thousands of short-lived claims out of the cluster's database.
+- **What the pool holds.** Upstream pools `Sandbox` objects that each own a pod, with suspend, volumes and stable names. This system pools bare pods, so a claim is one write, and has none of those features.
+- **Network.** Upstream allows public internet access by default. Here all outgoing traffic is denied, because the model keys and the agent loop stay in the worker.
+- **Dead pods.** Upstream recreates a sandbox's pod. Here the sandbox is gone and the task retries.
+
+### 6.4 Left out on purpose
+
+- Kata Containers, and gVisor on PACE: one isolation method per backend is enough.
+- The Firecracker jailer (it needs root) and VM networking (sandboxes need no network).
+- GPU sandboxes, browser or desktop sandboxes, and long-lived sandboxes that pause and resume.
+- Adding or removing nodes during a run. The pool adapts inside a fixed set of nodes.
+- A highly available Postgres. There is one, and losing it stops the system.
+- Real authentication. `tenant` is a field in the request, used only for quotas and fairness.
+- General workflows. One task is one agent run plus one check of its answer.
+
+## 7. Summary of differences from the plan
+
 
 | Plan | As built | Reason recorded |
 |---|---|---|
-| Firecracker on PACE | Rootless Podman for most runs; Firecracker built and run for arm 4 | D4, then D7 (ran before PACE's acceptable-use answer) |
+| Firecracker on PACE | Rootless Podman for most runs; Firecracker built and run for arm 4 | D4, then D7 (ran without asking PACE) |
 | Never reuse sandboxes | Opt-in in-run reuse and `RunOnce` reuse keys | Remote path performance (A5, A7) |
 | One claim round trip | FIFO claim queue for `RunOnce` | Polling idled sandboxes (`claimq.go`) |
 | Pool bounded by min, max, quota | Adds `--max-total`; no quota bound | Unbounded growth on PACE (`poolmgr.go`) |
