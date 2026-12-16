@@ -102,6 +102,22 @@ func TestCreatesHardenedWarmPods(t *testing.T) {
 	})
 }
 
+// A sandbox pod must leave a lost node within seconds; Kubernetes' default
+// of 300 s left tasks hanging in dead sandboxes on EC2.
+func TestPodsLeaveLostNodesQuickly(t *testing.T) {
+	got := map[string]int64{}
+	for _, tol := range poolctl.BuildPod(&v1.SandboxPool{}).Spec.Tolerations {
+		if tol.Effect == corev1.TaintEffectNoExecute && tol.TolerationSeconds != nil {
+			got[tol.Key] = *tol.TolerationSeconds
+		}
+	}
+	for _, key := range []string{corev1.TaintNodeUnreachable, corev1.TaintNodeNotReady} {
+		if s, ok := got[key]; !ok || s > 10 {
+			t.Errorf("toleration for %s: %d s, set %v; want at most 10 s", key, s, ok)
+		}
+	}
+}
+
 func TestReplacesDeadPod(t *testing.T) {
 	ns := env.Namespace(t)
 	env.NewPool(t, ns, "py", 3)

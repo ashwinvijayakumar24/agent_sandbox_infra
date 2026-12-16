@@ -58,7 +58,12 @@ func SpecHash(p *v1.SandboxPool) string {
 
 // podSpecVersion changes whenever BuildPod changes what it produces, so an
 // upgraded controller replaces warm pods built by an older one.
-const podSpecVersion = "2"
+const podSpecVersion = "3"
+
+// nodeLossSeconds is how long a sandbox pod stays on a node that Kubernetes
+// has marked unreachable or not ready. The default is 300, and until the pod
+// is evicted its sandbox looks alive, so a task in it can hang that long.
+const nodeLossSeconds = 5
 
 // BuildPod returns a new warm pod for pool p: non-root, read-only root
 // filesystem with writable emptyDirs for /work and /tmp, no service-account
@@ -110,6 +115,10 @@ func BuildPod(p *v1.SandboxPool) *corev1.Pod {
 			EnableServiceLinks:            ptr.To(false),
 			RuntimeClassName:              p.Spec.RuntimeClassName,
 			TerminationGracePeriodSeconds: ptr.To[int64](1),
+			Tolerations: []corev1.Toleration{
+				{Key: corev1.TaintNodeUnreachable, Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoExecute, TolerationSeconds: ptr.To[int64](nodeLossSeconds)},
+				{Key: corev1.TaintNodeNotReady, Operator: corev1.TolerationOpExists, Effect: corev1.TaintEffectNoExecute, TolerationSeconds: ptr.To[int64](nodeLossSeconds)},
+			},
 			// sandboxd would otherwise be PID 1 and inherit every orphaned
 			// process, and it does not reap them, so their zombies would hold
 			// PIDs until the pod's PID limit is exhausted. With a shared
