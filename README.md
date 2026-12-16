@@ -2,11 +2,9 @@
 
 A control plane and sandbox fleet for running AI agents' code at scale, written in Go. One system serves two kinds of user: **evaluations**, which run an agent over a benchmark and score it, and **RL training**, which needs thousands of short sandboxed executions per training step. Tasks are leased from Postgres and fenced so that every task commits exactly one result, even when workers, sandboxes, schedulers, the API, or whole nodes are killed.
 
-Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers` nodes (Intel Xeon Gold 6226, 8 cores per node, rootless Podman with no network inside sandboxes). Every number below links to a run folder in [`benchmarks/runs/`](benchmarks/runs/) with its Slurm job, git SHA, node hardware, configuration, raw data and notes. Failed and void runs are kept there too, and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md) is the dated log of what each run taught.
+Benchmarked on two systems: Georgia Tech's PACE Phoenix cluster, on free, preemptible `embers` nodes (Intel Xeon Gold 6226, rootless Podman or Firecracker), and a small Kubernetes cluster on EC2 spot instances with gVisor. Every number below links to a run folder in [`benchmarks/runs/`](benchmarks/runs/) with its job or cluster, git SHA, node hardware, configuration, raw data and notes. Failed and void runs are kept there too, and [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md) is the dated log of what each run taught.
 
-**This is README v2, written at Checkpoint B** (the end of phase 2). Claims are listed as earned, not earned, blocked or pending; a claim is earned only by a committed run.
-
-**Where the project stands.** Phase 1 (the core system on PACE) and phase 2 (eval mode, the RL integration, fairness) are done. Firecracker microVMs now run on PACE too (A8), started on the owner's decision before PACE answered the acceptable-use question (decision D7). One item still needs the owner: the AWS benchmark waits for credentials (B3). The RL trainer itself now trains through the remote sandbox (20 GRPO steps on 2x H100) without any RL-repo change; the small RL-repo option proposed as B2 would only make that built in. The Kubernetes backend (phase 3, M8) is built and tested on kind with gVisor, but has not run on a real cloud cluster. Blockers are in [`docs/BLOCKERS.md`](docs/BLOCKERS.md).
+**This is README v3, the final version** (`v1.0`). All three phases are done: the core system on PACE, eval mode with the RL integration and fairness, and Kubernetes. A claim is marked earned only when a committed run shows it. Open items for the owner are in [`docs/BLOCKERS.md`](docs/BLOCKERS.md); none blocks anything.
 
 | | Claim | Result | Status |
 |---|---|---|---|
@@ -23,6 +21,10 @@ Benchmarked on Georgia Tech's PACE Phoenix cluster on free, preemptible `embers`
 | **B2** | Fair share, quotas and RL priority | weights 2:1 → **1.988 / 1.993** over 10 min; capped tenant peak **4 / 4** (from metrics and from attempts); RL p99 queue wait **1.03 s / 0.89 s** while batch saturates 48 slots (with / without warm reserve) | Earned (phase 2, PACE) |
 | **B1** | Eval mode reproduces the RL repo's own eval | pass@1 **0.486 vs 0.468** (sampled), **0.420 vs 0.435** (greedy); paired difference CI contains 0 | Earned (phase 2) |
 | **B3** | RL trainer trains through the remote sandbox | **20 / 20** GRPO steps, Llama 3.2 3B on 2x H100, 13,603 sandbox calls with **0** errors; training time **405 s vs 626 s** with the trainer's local sandbox (one run each) | Earned (phase 2, PACE) |
+| **C1** | Throughput on Kubernetes versus plain Jobs (gVisor) | **18.5** tasks/s vs **17.2** for one Job per task, both tuned (+8%); at stock Kubernetes limits 18.8 vs 3.3 | Earned, but small: both hit the nodes' pod-start limit |
+| **C2** | In-run reuse on Kubernetes | **33.8** tasks/s, **2.0×** the best Jobs rate, 94 of 96 slots running | Earned (one run) |
+| **C3** | Losing a spot node | all **20 / 20** interrupted tasks recovered, **0** duplicates; last result **146 s** after the kill (Jobs: 358 s) | Earned (one run each) |
+| **C4** | Two cluster-level bottlenecks found | stale neighbour entries on reused pod addresses (+70% per node when fixed); a stock 20 requests/s limit in the Job controller | Earned |
 
 ---
 
@@ -205,6 +207,44 @@ The whole cost is creation: about 0.75 s per VM against 0.12-0.34 s per containe
 
 ---
 
+### C1, C2: Kubernetes on EC2 (phase 3, M9)
+
+A k3s cluster on EC2: one on-demand control node and three spot workers of 16 vCPUs, running 3,000 replayed trajectories per run at 0.2× model latency with up to 96 worker slots. The baseline, "Jobs", is the plain Kubernetes way: one Job with a fresh pod per task, and none of this system. Agent Sandbox is the upstream Kubernetes project with its own warm pool, used here as a backend.
+
+| Arm (steady tasks per second) | Stock Kubernetes limits | Limits raised | Dollars per 1,000 tasks |
+|---|---|---|---|
+| Jobs, 96 at once | 3.3 | 15.0 | 0.023 |
+| Jobs, 192 at once | 3.3 | 17.2 | 0.020 |
+| asi on Agent Sandbox | 7.7 | 17.7 | 0.020 |
+| **asi, gVisor** | **18.8** | **18.5** | **0.019** |
+| asi, ordinary containers (runc) | 22.4 | 24.8 | 0.014 |
+| **asi, gVisor, reuse 20** | not run | **33.8** | **0.010** |
+
+- **The large gap at stock limits is mostly one setting.** Kubernetes' Job controller sends at most 20 API requests per second by default, which held Jobs at 3.3 per second on three nodes, barely above the 3.0 of one node. With that raised, Jobs come within 8% of this system.
+- **The real limit is starting pods.** With gVisor each node starts and removes only about 6 pods per second. A warm pool hides the start from a single task, but under sustained load it must refill at the same rate, so it cannot lift throughput.
+- **Reuse lifts it.** Resetting a sandbox between tasks of the same run, instead of replacing the pod, gives 2.0 times the best Jobs rate. It weakens isolation between tasks of one run, so it is off by default.
+- **gVisor costs 25%** of throughput against ordinary containers on this path.
+
+Dollars use the raised-limit rates and that day's prices ($0.2817 an hour per spot worker, $0.4106 for the control node). Most cells are the mean of two runs; Jobs at 192 with raised limits and the reuse arm are single runs. The Agent Sandbox column also includes a fix to this project's own adapter, which had been polling too often.
+
+*Artifacts: all `2026-12-16T…_m9_…` (stock) and `…_m9t_…` (raised) folders in [`benchmarks/runs/`](benchmarks/runs/), linked one by one in [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md), 2026-12-16.*
+
+### C3: losing a spot node
+
+One of the three workers was terminated through the EC2 API 60 s into a run. No task was lost or committed twice in any arm, including plain Jobs.
+
+The first run still took far too long: four tasks hung for about 355 s. Kubernetes waits 300 s before it evicts pods from an unreachable node, and until then their sandboxes looked alive. Sandbox pods now leave after 5 s (`fa949b1`), which cut the last result from 360 s after the kill to 146 s. Plain Jobs wait the same 300 s, and their last work finished at 358 s.
+
+*Artifacts: [`…0509_m9t_fault_asi_gvisor_84ddc14`](benchmarks/runs/2026-12-16T0509_m9t_fault_asi_gvisor_84ddc14/) (before), [`…0520_m9t_fault_asi_gvisor_d51d5f4`](benchmarks/runs/2026-12-16T0520_m9t_fault_asi_gvisor_d51d5f4/) (after), [`…0532_m9t_fault_jobs96_gvisor_d51d5f4`](benchmarks/runs/2026-12-16T0532_m9t_fault_jobs96_gvisor_d51d5f4/) (Jobs).*
+
+### C4: what one pod per task does to a cluster
+
+Before the main runs, a third of episodes stalled for 11 to 13 s, under every container runtime, and only after about 250 pods. A packet capture showed why: pod addresses were being reused, and Linux still held the old pod's hardware address, so the first packets to the new pod went nowhere. Giving each node more addresses and letting old entries expire raised throughput per node from 3.8 to 6.5 tasks per second.
+
+*Artifacts: [`…0259_diag2_c228245`](benchmarks/runs/2026-12-16T0259_diag2_c228245/) (capture), [`…0304_check_asi_5ac028a`](benchmarks/runs/2026-12-16T0304_check_asi_5ac028a/) (after the fix).*
+
+---
+
 ## What went wrong, and is kept
 
 Each of these is recorded with its run folder in [`benchmarks/FINDINGS.md`](benchmarks/FINDINGS.md):
@@ -214,6 +254,8 @@ Each of these is recorded with its run folder in [`benchmarks/FINDINGS.md`](benc
 - **Killed microVMs leaked memory budget** (A8): a node stopped creating VMs after enough faults, until the backend learned to forget VMs that exit on their own.
 - **A healthy node was declared dead** (A10): a pool manager's heartbeat waited behind slow sandbox creation on one degraded machine. It now runs on its own goroutine.
 - **Submitting a large run held up the whole run** (A10): 50,000 tasks each stored their whole episode, and nothing could start during the first 76 s, spent in one 2 GB transaction. Each distinct spec is now stored once.
+- **An unfair baseline** (C1): plain Jobs first looked 5.7 times slower, because of a stock rate limit. The comparison was rerun with the limit raised.
+- **Tasks hung on a dead Kubernetes node** (C3) for a default 5 minutes.
 - **A reuse feature that never ran** (A5), because the fallback kept results correct.
 - **Remote claims polled the database** with independent backoff, idling freed sandboxes and serving requests out of order (A7).
 
@@ -254,7 +296,7 @@ make build          # Go binaries into bin/
 make test           # needs ASI_TEST_DSN pointing at a Postgres for the store tests
 ```
 
-PACE scripts are in [`scripts/pace/`](scripts/pace/); `session.sbatch` runs a multi-node session, and storage paths are read from `$ASI_PACE_STORAGE`. The Grafana dashboard and Prometheus config are in [`deploy/`](deploy/).
+The EC2 benchmark is in [`scripts/aws/`](scripts/aws/) (`up.sh`, `push.sh`, `tune.sh`, `series.sh`, and `down.sh`, which terminates everything), and a local Kubernetes cluster in [`scripts/kind/`](scripts/kind/). PACE scripts are in [`scripts/pace/`](scripts/pace/); `session.sbatch` runs a multi-node session, and storage paths are read from `$ASI_PACE_STORAGE`. The Grafana dashboard and Prometheus config are in [`deploy/`](deploy/).
 
 ## Testing
 

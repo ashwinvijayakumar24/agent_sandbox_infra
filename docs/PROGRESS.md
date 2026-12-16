@@ -42,3 +42,14 @@ A dated log of what was done in each working session. Newest entries at the bott
 - Headline scale session (A10): 50,000 replayed trajectories on 11 Podman nodes (132 cores, 264 slots), 365,043/h overall and 438,517/h in steady state, slots 97% busy, no duplicates. An 8-node whole-node request waited about 6 hours and was cancelled unstarted; half-node requests started about 15 minutes after submission.
 - Bottleneck found by it: the submit transaction (76 s, 2 GB of inline episode specs). Fixed in `f034561` with a content-addressed `task_specs` table; new `asi-submitbench` measures submit alone (50,000 tasks: 40 s to 5 s on the laptop). Re-run on PACE: submit 12 s, whole run 416,095/h (+14%).
 - The re-run landed on a degraded machine (sandbox creation 24x slower) whose pool manager was declared dead while alive, because its heartbeat shared the control loop; 3 tasks retried, one late commit fenced, exactly-once held. Heartbeat moved to its own goroutine (`7542a59`). Third run, on the same machine: no false death, no retries, 414,643/h.
+- M9 tooling: `asi-k8s-jobs` (the Job-per-task baseline), an Agent Sandbox backend, client-side rate-limit flags, and `scripts/aws/` (start, deploy, run, tune, fault, tear down). Smoke-tested on kind with 60 tasks per arm.
+
+## 2026-12-16 (UTC)
+
+- M9 / phase 3: the EC2 session, k3s with gVisor on spot workers (D8). Estimated cost $4.46 of the $20 limit; everything terminated.
+- Setup faults fixed on the way: a Python 3.11 image replaying 3.12 traces, a kubelet flag that no longer exists, an image server that never started.
+- Stale neighbour entries on reused pod addresses found with a packet capture and fixed (`5ac028a`): 3.8 to 6.5 tasks/s per node.
+- Main comparison at stock limits, then again with limits raised, because the Jobs baseline was held by a stock 20 requests/s limit (D9). Tuned: asi 18.5, Agent Sandbox 17.7, Jobs 17.2, runc 24.8, reuse 33.8 tasks/s.
+- client-go's default limit, set by hand: -83%.
+- Worker terminated mid-run: nothing lost; a 355 s hang found and fixed (`fa949b1`).
+- README v3, DESIGN, BOTTLENECKS and the final checkpoint written; `v1.0` tagged.

@@ -875,6 +875,8 @@ M3 waits on PACE's answer about microVMs (blocker B1), but the control plane doe
 
 #### M9. AWS benchmark and the final write-up (1–2 days)
 
+> **Done 2026-12-16.** Run on k3s rather than EKS, with changes listed in [`benchmarks/checkpoints/final.md`](benchmarks/checkpoints/final.md).
+
 - Run arms 7 to 10 from section 3.3 in one AWS session, after you have set up AWS credentials and the budget alarm.
 - Run PACE arm 4 (Firecracker versus runc through Podman) if rootless Podman worked in M0.
 - Finish README v3 and `docs/DESIGN.md` covering sections 2.4, 2.5, and 2.6.
@@ -932,7 +934,7 @@ A few of these need more than a table cell:
 - **Cross-node and GPU-to-CPU job networking on PACE.** It is very likely to work but is untested.
 - **How often `embers` jobs get preempted, and how long the queue waits are** for multi-node CPU jobs.
 - **Whether rootless Podman works in PACE jobs**, which arm 4 and the fallback plan depend on. It needs `/etc/subuid` entries for your user.
-- **Agent Sandbox's current claim path and performance.** Not read yet; check in M8.
+- **Agent Sandbox's current claim path and performance.** Read in M8 (section 2.7) and measured in M9 (README C1).
 - **NetworkPolicy enforcement in kindnet** for your kind version. Check in M8; the fallback is Calico.
 - **gVisor in kind on Apple Silicon.** Plausible, unverified; budget one day.
 - **Throughput expectations in section 3.4 are estimates.** They are hypotheses, not commitments.

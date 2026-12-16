@@ -2,17 +2,16 @@
 
 PLAN.md section 3.4 wrote down five predictions before any measurement, so the
 results could confirm or refute them. This file checks each one against what
-was measured. **It covers PACE and the laptop only.** The Kubernetes half at
-scale needs the AWS run (blocker B3); that part is marked pending, not
-guessed. Firecracker ran on PACE on 2026-12-14, before PACE answered the
+was measured, on PACE, on the laptop, and on a Kubernetes cluster on EC2.
+Firecracker ran on PACE on 2026-12-14, before PACE answered the
 acceptable-use question, by the owner's decision (`docs/DECISIONS.md` D7).
 
 ## Summary
 
 | Prediction | Verdict so far |
 |---|---|
-| 1. Sandbox creation is the first bottleneck, not CPU | **Refuted on PACE at realistic latency**; creation costs 31% at zero latency; Kubernetes part pending |
-| 2. Firecracker beats Kubernetes on creation; gVisor slower on file-heavy work | **Half tested.** Against Podman, not Kubernetes: booted VMs 0.6 s slower to create; snapshot-restored VMs faster than containers |
+| 1. Sandbox creation is the first bottleneck, not CPU | **Refuted on PACE at realistic latency; held on Kubernetes**, where starting pods is the limit |
+| 2. Firecracker beats Kubernetes on creation; gVisor slower on file-heavy work | **First half held, across different hardware**: VM restore 0.03-0.05 s, gVisor pod start seconds under load. File-heavy half not tested |
 | 3. Warm claims are 10-100× faster than cold starts | **Held** for the claim itself; end-to-end effect 6% on Podman, 20% on Firecracker |
 | 4. Reuse raises throughput substantially | **Mixed**: +3% at latency 0.2, +31% at zero latency, +38-81% on the remote-sandbox path |
 | 5. 2× CPU overcommit is nearly free with real model latency, not at zero | **Held** in both halves |
@@ -58,16 +57,34 @@ trajectories per hour) and cut the run time p50 from 0.66 s to 0.47 s
 So creation is not free; it is hidden by the model wait at realistic
 latencies. The limit is still CPU, and creation is one of the things using it.
 
-**Pending (AWS).** The specific Kubernetes trap the plan named, client-go's
-default limit of 5 requests per second with bursts of 10, has not been
-measured. The M8 runs on kind used 300 tasks, too few to reach it.
+**Held on Kubernetes (EC2, M9).** With gVisor, every arm that uses a fresh pod
+per task ends at about 5 to 6 pods per second per 16-vCPU node, whether the
+pods come from plain Jobs (17.2 tasks per second on three nodes), Agent Sandbox
+(17.7) or this system's controller (18.5). Only 47 to 52 tasks were running at
+a time, against 94 with reuse. Reuse, which skips the pod start, reached 33.8.
+In the asi arms the kubelet's `run_podsandbox` step alone took 1.6 to 2.1 s
+under this load. A warm pool does not help here: it hides a pod's start from
+one task, but under sustained load it must refill at the same rate.
+
+**The rate-limit trap is real, in a different place.** The plan expected
+client-go's default of 5 requests per second to bite our controller.
+controller-runtime v0.25.3 no longer sets it. Set by hand, it cut throughput
+83%, from 18.5 to 3.15 tasks per second
+([`…0501_m9t_asi_gvisor_qps5_84ddc14`](../benchmarks/runs/2026-12-16T0501_m9t_asi_gvisor_qps5_84ddc14/)).
+The limit that bit without anyone setting it was kube-controller-manager's 20
+requests per second, which held plain Jobs at 3.3 tasks per second.
 
 ## 2. "Firecracker will beat Kubernetes on creation per node; gVisor will cost more on file-heavy tasks"
 
-**Half tested.** The comparison the prediction names, Firecracker against
-Kubernetes at scale, still needs the AWS run (blocker B3). What was measured
-is Firecracker against rootless Podman on the same PACE nodes (arm 4, 2
-sandbox nodes, 8 cores each, 3,000 replayed episodes):
+**The creation half held, with a caveat about hardware.** Restoring a
+Firecracker VM from a snapshot took 27-52 ms at the median on PACE, and booting
+one about 0.75 s. Starting a gVisor pod on EC2 took about 1.1 s on lightly
+loaded nodes and about 5.4 s under the benchmark's sustained load (kubelet pod
+start time). The two ran on different CPUs, node sizes and workloads, so this
+shows an order of magnitude, not a ratio. The file-heavy half was not tested.
+What was measured under equal conditions is Firecracker against rootless Podman
+on the same PACE nodes (arm 4, 2 sandbox nodes, 8 cores each, 3,000 replayed
+episodes):
 
 | Arm | Podman per hour | Firecracker per hour | Difference |
 |---|---|---|---|
@@ -181,8 +198,7 @@ first. Overcommit pays exactly to the extent that sandboxes wait on the model.
 ## Bottlenecks that were not predicted
 
 These were found by runs that looked wrong, and each is now fixed. All are in
-coordination code rather than in sandboxes, which is the main lesson of the
-PACE half.
+coordination code or cluster settings rather than in sandboxes.
 
 | Bottleneck | Effect | Fix |
 |---|---|---|
@@ -191,6 +207,10 @@ PACE half.
 | Reuse reservations not counted toward the pool target | One node reached 139 warm sandboxes with a target of 8 | Count them (`d00d4b9`), plus a hard cap `--max-total` |
 | Every task stored its 42 KB episode inline | A 50,000-task run spent its first 76 s (15% of wall time) in one 2 GB submit transaction | Store each distinct spec once (`f034561`): 40 s to 5 s on the laptop |
 | Pool manager heartbeat sent from its control loop | On a machine 24x slower to create sandboxes, the agent was declared dead while alive; 3 tasks retried | Heartbeat on its own goroutine (`7542a59`); same machine, next run: nothing lost |
+| Reused pod addresses with stale neighbour entries (EC2) | A third of episodes stalled 11-13 s; 3.8 tasks/s per node | A /21 per node and `gc_thresh1=0` (`5ac028a`): 6.5 per node |
+| kube-controller-manager's 20 requests/s | Plain Jobs flat: 3.0 tasks/s on one node, 3.3 on three | Raise it (`scripts/aws/tune.sh`): 15-17 tasks/s |
+| Our Agent Sandbox adapter read pending claims every 25 ms | About 197 API reads per task | Back off between reads (`84ddc14`): about 9 |
+| Pods on an unreachable node stay for 300 s | Tasks hung about 355 s after a node loss | Leave after 5 s (`fa949b1`) |
 
 **The control plane at scale.** The headline session ran 50,000 replayed
 trajectories on 11 sandbox nodes (264 slots on 132 cores) at 0.2× latency
@@ -211,9 +231,11 @@ against 0.29-0.61 s through the remote sandbox
 The local sandbox shares the GPU node's 16 CPUs with the trainer. Contention
 there is a plausible cause but has not been measured.
 
-## Still to do
+## Not measured
 
-- **AWS (B3):** predictions 1 and 2 on Kubernetes at scale, including the
-  client-go rate limit, measured at its default first and then raised.
-- **Firecracker against Kubernetes:** the other half of prediction 2 needs
-  the Kubernetes backend at scale (B3).
+- **Firecracker and Kubernetes on the same hardware.** Firecracker ran only on
+  PACE and the Kubernetes benchmark only on EC2.
+- **File-heavy tasks under gVisor.** The replayed episodes are short programs.
+  On them gVisor cost 25% of throughput against runc.
+- **Claim contention.** Pool managers race for the same warm pods (about 16
+  rejected claims per task). It was not the limit here and was not fixed.

@@ -43,3 +43,17 @@ D4 held Firecracker back until PACE support said microVMs inside `embers` jobs a
 **What this means in practice.** The facts that made it seem low-risk: `/dev/kvm` is readable and writable by every user on the CPU nodes, Firecracker runs as the user with no root, setuid binary or node change, and each VM stays inside the job's CPUs and memory (the pool manager refuses VMs past the job's memory minus 4 GiB). What was not known: whether PACE intends `/dev/kvm` to be used this way. So the footprint stays small (a few nodes, sessions of under an hour), every VM has no network device, and everything lives under `/tmp` of the job and is removed when it ends.
 
 **If PACE later says no,** stop the Firecracker sessions; rootless Podman (D4) remains the PACE backend, and every Firecracker result stays recorded with this decision next to it.
+
+## D8. The cloud benchmark runs k3s on EC2, not EKS (2026-12-15)
+
+The plan and blocker B3 spoke of EKS, Amazon's managed Kubernetes. The benchmark used k3s (a small, complete Kubernetes distribution) on plain EC2 instances: one on-demand control node and three spot workers. Three reasons:
+
+1. *Permissions.* EKS needs rights to create IAM roles. k3s needs only EC2, so the credentials could be much narrower.
+2. *Time and cost.* An EKS control plane takes about 10 to 15 minutes to create and is billed by the hour. A k3s node joins about a minute after boot.
+3. *Control over settings.* Two findings depended on changing kube-controller-manager and node settings (the Job controller's request limit and the size of each node's address range). EKS does not expose the first.
+
+**The cost** is that nothing here measures EKS itself. Its control plane is tuned differently and its network plugin gives pods addresses from the VPC, so the stale-neighbour finding may not apply there.
+
+## D9. Report Kubernetes at stock limits and at raised limits (2026-12-16)
+
+After two rounds plain Jobs ran at 3.3 tasks per second against 18.9 for this system, a factor of 5.7. The flat rate looked like a limit, not a cost, and it was: kube-controller-manager sends at most 20 requests per second by default. Reporting 5.7 times as the value of a warm pool would have been wrong, because one flag removes most of it. The third round was replaced by two rounds with the limits raised for every arm. Both sets are published; claims rest on the raised limits.

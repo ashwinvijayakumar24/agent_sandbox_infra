@@ -18,12 +18,8 @@ Things that need the repository owner. Each entry says what is needed, why, and 
 - **What continues meanwhile:** everything that does not need the trainer to use the remote sandbox. The RL repo's own sandbox tests and sandbox benchmark already run against `RemoteSandbox` without any RL change. The short GRPO run through the remote sandbox waits for this.
 - **Update 2026-12-14: no longer blocking.** `scripts/pace/rl_grpo_remote.py` swaps `RemoteSandbox` into the trainer from outside, and the 20-step GRPO run passed that way (`benchmarks/runs/2026-12-14T0947_m6_grpo_remote_20steps_c1a90b2`). The RL-repo option would only make it built in; it stays optional and still needs the owner's yes before any commit.
 
-### B3. AWS credentials for the M9 cloud run
-
-- **What is needed:** an AWS account or credentials the project may use, and a spending limit.
-- **Why:** M9 runs the Kubernetes backend on EKS. Creating cloud resources spends money and needs the owner's account.
-- **What continues meanwhile:** the Kubernetes backend is built and tested on kind (M8, done).
-
 ## Resolved
 
-(none yet)
+### B3. AWS credentials for the M9 cloud run (resolved 2026-12-15)
+
+The owner created an IAM user limited to EC2 and the benchmark ran on 2026-12-15 and 16 (UTC). It used k3s on EC2 instances instead of EKS (`docs/DECISIONS.md` D8). Results: README section C1 to C4 and `benchmarks/FINDINGS.md`. The access key should be deleted now that the run is over.

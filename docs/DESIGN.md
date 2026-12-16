@@ -17,7 +17,7 @@ Postgres is the single source of truth. Every process around it is stateless and
 
 Every SQL statement of the protocol lives in one package, `internal/store`, so the scheduler, workers, API and pool managers cannot disagree about it. The schema is in `internal/store/migrations/001_init.sql` to `003_sessions.sql`.
 
-**Backends.** A backend only creates, lists and destroys sandboxes (`internal/backend/backend.go`, interface `Backend`). Five are built: plain processes for a laptop (`process.go`), Docker and rootless Podman (`container.go`, type `Container`), Kubernetes (`internal/backend/kube/kube.go`), and Firecracker microVMs (`firecracker.go`).
+**Backends.** A backend only creates, lists and destroys sandboxes (`internal/backend/backend.go`, interface `Backend`). Six are built: plain processes for a laptop (`process.go`), Docker and rootless Podman (`container.go`, type `Container`), Kubernetes (`internal/backend/kube/kube.go`), Agent Sandbox (`agentsandbox.go`, the same package), and Firecracker microVMs (`firecracker.go`).
 
 > **Differs from the plan.** The plan's PACE backend was Firecracker microVMs. On PACE the system first ran **rootless Podman** instead (decision D4), because Firecracker waited on PACE's acceptable-use answer. On 2026-12-14 the owner chose to run Firecracker without waiting (D7), so both now exist: the `Firecracker` backend (`internal/backend/firecracker.go`, section 3.7) and Podman. Every Checkpoint A arm except arm 4 used Podman. The comment in `images/sandbox/Dockerfile` refers to `scripts/template/build_rootfs.sh`; the script that exists is `scripts/pace/fc_rootfs.sh`.
 
@@ -176,7 +176,11 @@ Decision D6 in `docs/DECISIONS.md` describes this design. In short:
 
 > **Differs from the plan.** The plan had the controller insert the `sandboxes` row when a pod became ready, and delete unrowed pods after a grace period. In the build, the controller never touches Postgres. The pool manager inserts the row after claiming a pod, and orphans are handled in two places: the pool manager's reconcile destroys its own labelled pods that have no row, and the controller deletes pods of vanished agents. D6 records the cost: two buffers (the pool manager's `--target` and the pool's `replicas`).
 
-This backend has run only on kind (Kubernetes in Docker) on a laptop, not on a cloud cluster (`docs/BLOCKERS.md`, B3). There, the same 300 replayed tasks produced identical outputs on Docker and on Kubernetes with gVisor, and gVisor roughly tripled a short program's run time (p50 0.20 s against 0.075 s under runc) ([gVisor](../benchmarks/runs/2026-12-13T2238_m8_replay_k8s_gvisor_ab164d5/), [Docker](../benchmarks/runs/2026-12-13T2239_m8_replay_docker_ab164d5/)).
+**On node loss,** a sandbox pod leaves an unreachable or not-ready node after 5 s (`nodeLossSeconds` in `podspec.go`) instead of Kubernetes' default 300. Until the pod is evicted the pool manager still lists its sandbox as alive, so a task in it hangs.
+
+**A second Kubernetes backend** (`internal/backend/kube/agentsandbox.go`) claims sandboxes from the upstream Agent Sandbox project's warm pool through `SandboxClaim` objects. It exists for comparison (README C1).
+
+Both ran on EC2 with gVisor (README C1 to C4). On kind (Kubernetes in Docker) on a laptop, the same 300 replayed tasks produced identical outputs on Docker and on Kubernetes with gVisor, and gVisor roughly tripled a short program's run time (p50 0.20 s against 0.075 s under runc) ([gVisor](../benchmarks/runs/2026-12-13T2238_m8_replay_k8s_gvisor_ab164d5/), [Docker](../benchmarks/runs/2026-12-13T2239_m8_replay_docker_ab164d5/)).
 
 ## 4. Scheduling policy
 
@@ -216,7 +220,7 @@ Every sandbox reports a **capability set**: a list of the protections it actuall
 
 The table marks each boundary as **enforced**, **not enforced** or **not run**. The Podman column rests on the capability set that PACE sandboxes reported (`clean_env`, `cpu_limit`, `file_size_limit`, `fresh_workdir`, `memory_limit`, `no_network`, `output_cap`, `wall_timeout`, recorded in [`…0038_m6_remote_sandbox_44e7ec6`](../benchmarks/runs/2026-12-14T0038_m6_remote_sandbox_44e7ec6/) `raw/bench_reuse0.log`) and on the RL repo's sandbox suite, which passed 30 and skipped 4 ([`…0012_m6_remote_sandbox_pytest_55ca3ce`](../benchmarks/runs/2026-12-14T0012_m6_remote_sandbox_pytest_55ca3ce/)). The gVisor column rests on the Go conformance suite run against sandbox pods on kind ([`2026-12-13T2240_m8_conformance_k8s_55e0e8c`](../benchmarks/runs/2026-12-13T2240_m8_conformance_k8s_55e0e8c/)).
 
-| Boundary | Podman on PACE | gVisor on Kubernetes (kind) | Firecracker on PACE |
+| Boundary | Podman on PACE | gVisor on Kubernetes (kind, EC2) | Firecracker on PACE |
 |---|---|---|---|
 | Sandbox → host kernel | Not enforced: shared kernel, namespaces only | Enforced: gVisor user-space kernel | Enforced: own guest kernel under KVM |
 | Outbound network | Enforced: `--network none` | Enforced: deny-all egress policy | Enforced: no network device, vsock only |
