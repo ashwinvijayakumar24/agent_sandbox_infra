@@ -27,7 +27,7 @@ jobs:
       - name: lint
         uses: golangci/golangci-lint-action@v8
         with:
-          version: latest
+          version: v2.16.0
       - name: envtest binaries (kube-apiserver and etcd for the controller tests)
         run: echo "KUBEBUILDER_ASSETS=$(go run sigs.k8s.io/controller-runtime/tools/setup-envtest@release-0.25 use -p path)" >> "$GITHUB_ENV"
       - name: test
@@ -51,5 +51,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install pytest pytest-asyncio
+      - run: pip install pytest==9.2.0 pytest-asyncio==1.5.0
+      # These need no sandbox service; tests that do are skipped.
       - run: cd clients/python && python -m pytest -q tests

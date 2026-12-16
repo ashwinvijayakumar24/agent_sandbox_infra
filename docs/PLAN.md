@@ -883,7 +883,7 @@ A few of these need more than a table cell:
 - **Cross-node and GPU-to-CPU job networking on PACE.** It is very likely to work but is untested.
 - **How often `embers` jobs get preempted, and how long the queue waits are** for multi-node CPU jobs.
 - **Whether rootless Podman works in PACE jobs**, which arm 4 and the fallback plan depend on. It needs `/etc/subuid` entries for the user.
-- **Agent Sandbox's current claim path and performance.** Read in M8 (section 2.7) and measured in M9 (README C1).
+- **Agent Sandbox's current claim path and performance.** Read in M8 (section 2.7) and measured in M9 ([C1](RESULTS.md#c1-c2-kubernetes-on-ec2)).
 - **NetworkPolicy enforcement in kindnet** for the kind version used. Check in M8; the fallback is Calico.
 - **gVisor in kind on Apple Silicon.** Plausible, unverified; budget one day.
 - **Throughput expectations in section 3.4 are estimates.** They are hypotheses, not commitments.
@@ -895,7 +895,7 @@ A few of these need more than a table cell:
 - Kubernetes Agent Sandbox: [GitHub](https://github.com/kubernetes-sigs/agent-sandbox), [docs](https://agent-sandbox.sigs.k8s.io/docs/), [Kubernetes blog, March 2026](https://kubernetes.io/blog/2026/03/20/running-agents-on-kubernetes-with-agent-sandbox), [Google Open Source blog](https://opensource.googleblog.com/2025/11/unleashing-autonomous-ai-agents-why-kubernetes-needs-a-new-standard-for-agent-execution.html)
 - E2B and Firecracker: [E2B infra README](https://raw.githubusercontent.com/e2b-dev/infra/main/README.md), [E2B architecture doc](https://raw.githubusercontent.com/e2b-dev/infra/main/docs/ARCHITECTURE.md), [LogRocket comparison of E2B, Modal, and Daytona](https://blog.logrocket.com/comparing-ai-agent-sandbox-platforms-e2b-modal-daytona-and-more/), [What is Firecracker (Vercel)](https://vercel.com/i/what-is-firecracker)
 - Modal: [memory snapshots](https://modal.com/blog/mem-snapshots), [Modal and gVisor](https://modal.com/blog/modal-gvisor-maintainer), [sandbox memory snapshots docs](https://modal.com/docs/guide/sandbox-memory-snapshots)
-- Daytona: [architecture](https://www.mintlify.com/daytonaio/daytona/concepts/architecture), [Northflank vs Daytona](https://northflank.com/blog/northflank-vs-daytona), [Daytona vs microsandbox benchmark](https://pixeljets.com/blog/ai-sandboxes-daytona-vs-microsandbox/)
+- Daytona: [Northflank vs Daytona](https://northflank.com/blog/northflank-vs-daytona), [Daytona vs microsandbox benchmark](https://pixeljets.com/blog/ai-sandboxes-daytona-vs-microsandbox/)
 - OpenHands: [runtime architecture](https://docs.openhands.dev/usage/architecture/runtime), [sandboxes overview](https://docs.openhands.dev/openhands/usage/sandboxes/overview.md), [action execution server (DeepWiki)](https://deepwiki.com/All-Hands-AI/OpenHands/4.2-action-execution-server)
 - SWE-bench: [harness reference](https://www.swebench.com/SWE-bench/reference/harness/), [evaluation guide](https://swebench.com/SWE-bench/guides/evaluation/), [Epoch AI image registry](https://epoch.ai/latest/swebench-docker)
 - gVisor: [containerd quick start](https://gvisor.dev/docs/user_guide/containerd/quick_start), [Arm install guide (systrap)](https://learn.arm.com/install-guides/gvisor/), [gVisor in kind on Docker Desktop](https://coproduct-opensource.github.io/nucleus/quickstart/agent-sandbox.html), [gVisor in Docker Desktop](https://dev.to/rimelek/using-gvisors-container-runtime-in-docker-desktop-374m)
