@@ -21,6 +21,8 @@ def load(d):
         if "verdict" in t:  # asi-k8s-jobs: the slot is held from create to done
             v = t["verdict"]
             rows.append((t["submitted"], v["start"], v["end"], t["done"]))
+        elif "LastStarted" not in t:
+            continue  # a job still unfinished when the run hit its time limit
         else:
             s, e = at(t["LastStarted"]), at(t["ResultAt"])
             rows.append((min(at(t["FirstAssigned"]), s), s, e, e))
