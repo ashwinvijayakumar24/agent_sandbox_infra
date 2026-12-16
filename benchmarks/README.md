@@ -216,4 +216,14 @@ These are the runs behind the published comparison.
 
 ## Commit IDs
 
-A folder name ends with the commit that was running.
+A run folder's name ends with the ID of the commit that was running, and `env.json` and the notes cite commits too.
+
+The git history was rewritten on 2026-12-16, which gave every commit a new ID. The rewrite removed an automatic co-author line from the commit messages. It also removed two kinds of file from old versions: the `dsn` files, which held connection strings for temporary databases that no longer exist, and a draft email. No code, result, date or commit order changed.
+
+Files and folder names keep the original IDs, because they record what was really run. To find one in today's history, look it up in [COMMIT_MAP.tsv](COMMIT_MAP.tsv), which lists the old and new ID of every commit cited in this repo. For example:
+
+```bash
+grep ^7542a59 benchmarks/COMMIT_MAP.tsv
+```
+
+IDs inside commit messages were updated by the rewrite. A few IDs in the notes belong to the [RL project](https://github.com/ashwinvijayakumar24/rl-post-training-systems) and are not in the map.
