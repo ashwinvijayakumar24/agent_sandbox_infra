@@ -8,7 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd); . "$HERE/env.sh"
 NAME=$1 BACKEND=$2 RT=$3 DELAY=${4:-45}
 C=$(ips control)
 # </dev/null and setsid: the arm outlives this ssh session.
-on "$C" "cd asi; SLOTS=96 POOL=96 TARGET=24 TASKS=3000 NOTE='one worker terminated with ec2 terminate-instances during the run' setsid nohup bash arm.sh $NAME $BACKEND $RT --timeout 20m </dev/null >~/fault.log 2>&1 &"
+on "$C" "cd asi; SLOTS=96 POOL=96 TARGET=24 TASKS=${TASKS:-3000} NOTE='one worker terminated with ec2 terminate-instances during the run' setsid nohup bash arm.sh $NAME $BACKEND $RT --timeout 20m </dev/null >~/fault.log 2>&1 &"
 proc=$([ "$BACKEND" = jobs ] && echo asi-k8s-jobs || echo asi-bench)
 until on "$C" "pgrep -x $proc >/dev/null"; do sleep 2; done
 sleep "$DELAY"

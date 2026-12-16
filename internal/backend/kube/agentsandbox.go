@@ -66,6 +66,10 @@ func (b *AgentSandbox) Create(ctx context.Context, id string) (string, error) {
 	return ep, nil
 }
 
+// maxPoll caps the growing delay between reads of a pending claim. A fixed
+// 25 ms poll made about 200 reads per claim when the warm pool ran dry.
+const maxPoll = 500 * time.Millisecond
+
 func (b *AgentSandbox) wait(ctx context.Context, id string) (string, error) {
 	poll := b.Poll
 	if poll <= 0 {
@@ -75,7 +79,7 @@ func (b *AgentSandbox) wait(ctx context.Context, id string) (string, error) {
 	if port <= 0 {
 		port = 7000
 	}
-	for {
+	for ; ; poll = min(poll*3/2, maxPoll) {
 		select {
 		case <-ctx.Done():
 			return "", fmt.Errorf("claim %s: %w: %v", id, ErrNoWarmPod, ctx.Err())
