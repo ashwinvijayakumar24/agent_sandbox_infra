@@ -24,7 +24,7 @@ import (
 
 func main() {
 	dsn := flag.String("dsn", cli.Env("ASI_DSN", ""), "Postgres DSN")
-	kind := flag.String("backend", "process", "process | docker | podman | firecracker | kubernetes")
+	kind := flag.String("backend", "process", "process | docker | podman | firecracker | kubernetes | agent-sandbox")
 	pool := flag.String("pool", "default", "pool name")
 	target := flag.Int("target", 16, "warm sandboxes to keep (the starting value with --auto)")
 	auto := flag.Bool("auto", false, "adapt the target to demand: claim rate x p90 create time x 1.5, growing while tasks wait")
@@ -46,6 +46,8 @@ func main() {
 	k8sPool := flag.String("k8s-pool", "", "SandboxPool to claim pods from (kubernetes; default: --pool)")
 	k8sAgentPod := flag.String("k8s-agent-pod", cli.Env("POD_NAME", ""), "this agent's pod name, recorded on claimed pods so the controller can reclaim them if the pod vanishes (kubernetes)")
 	k8sPort := flag.Int("k8s-port", 7000, "sandboxd port in sandbox pods (kubernetes)")
+	kubeQPS := flag.Float64("kube-qps", 0, "client-side limit on Kubernetes API requests per second (0: controller-runtime's default, no limit; client-go's own default is 5)")
+	kubeBurst := flag.Int("kube-burst", 0, "burst for --kube-qps (0: twice the rate)")
 	fcBin := flag.String("fc-bin", "firecracker", "firecracker binary (firecracker)")
 	fcKernel := flag.String("fc-kernel", "", "guest kernel, uncompressed vmlinux (firecracker)")
 	fcRootfs := flag.String("fc-rootfs", "", "guest ext4 root filesystem, attached read-only (firecracker)")
@@ -86,12 +88,13 @@ func main() {
 		}
 		b = &backend.Firecracker{Bin: *fcBin, Kernel: *fcKernel, Rootfs: *fcRootfs, Dir: filepath.Join(*baseDir, *id),
 			Advertise: *advertise, VCPUs: *fcVCPUs, MemoryMB: *fcMemMB, MemBudgetMB: *fcBudgetMB, Snapshot: *fcSnapshot}
-	case "kubernetes":
+	case "kubernetes", "agent-sandbox":
 		cfg, err := ctrl.GetConfig()
 		if err != nil {
 			log.Error("kubernetes config", "err", err)
 			os.Exit(1)
 		}
+		kube.SetRateLimit(cfg, *kubeQPS, *kubeBurst)
 		c, err := kube.NewClient(cfg)
 		if err != nil {
 			log.Error("kubernetes client", "err", err)
@@ -99,6 +102,10 @@ func main() {
 		}
 		if *k8sPool == "" {
 			*k8sPool = *pool
+		}
+		if *kind == "agent-sandbox" {
+			b = &kube.AgentSandbox{Client: c, Namespace: *k8sNS, WarmPool: *k8sPool, Agent: *id, Port: *k8sPort}
+			break
 		}
 		b = &kube.Backend{Client: c, Namespace: *k8sNS, Pool: *k8sPool, Agent: *id, AgentPod: *k8sAgentPod, Port: *k8sPort}
 	default:

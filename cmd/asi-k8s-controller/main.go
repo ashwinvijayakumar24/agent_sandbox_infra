@@ -18,6 +18,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 
 	v1 "github.com/ashwinvijayakumar24/agent_sandbox_infra/api/k8s/v1alpha1"
+	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/backend/kube"
 	"github.com/ashwinvijayakumar24/agent_sandbox_infra/internal/k8s/poolctl"
 )
 
@@ -28,6 +29,8 @@ func main() {
 	namespace := flag.String("namespace", "", "watch only this namespace (default: all)")
 	resync := flag.Duration("resync", 30*time.Second, "reconcile every pool at least this often")
 	maxCreate := flag.Int("max-create", 32, "pod creations per reconcile pass")
+	kubeQPS := flag.Float64("kube-qps", 0, "client-side limit on Kubernetes API requests per second (0: controller-runtime's default, no limit; client-go's own default is 5)")
+	kubeBurst := flag.Int("kube-burst", 0, "burst for --kube-qps (0: twice the rate)")
 	opts := zap.Options{}
 	opts.BindFlags(flag.CommandLine)
 	flag.Parse()
@@ -41,7 +44,9 @@ func main() {
 	if *namespace != "" {
 		cacheOpts.DefaultNamespaces = map[string]cache.Config{*namespace: {}}
 	}
-	mgr, err := ctrl.NewManager(ctrl.GetConfigOrDie(), ctrl.Options{
+	kcfg := ctrl.GetConfigOrDie()
+	kube.SetRateLimit(kcfg, *kubeQPS, *kubeBurst)
+	mgr, err := ctrl.NewManager(kcfg, ctrl.Options{
 		Scheme:                        poolctl.NewScheme(),
 		Cache:                         cacheOpts,
 		Metrics:                       metricsserver.Options{BindAddress: *metricsAddr},

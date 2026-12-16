@@ -1,0 +1,4 @@
+# Base for deploy/aws; scripts/kind applies the files directly.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: [controller.yaml, controlplane.yaml]

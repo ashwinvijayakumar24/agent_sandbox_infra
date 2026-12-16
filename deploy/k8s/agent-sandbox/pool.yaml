@@ -1,0 +1,64 @@
+# The upstream Agent Sandbox comparison (PLAN.md arm 10): a template and a
+# warm pool whose pods match internal/k8s/poolctl's BuildPod, so the two
+# arms differ in the pool controller and the claim path only. Install the
+# upstream release (sandbox-with-extensions.yaml) first.
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxTemplate
+metadata: {name: asi-default, namespace: asi}
+spec:
+  networkPolicyManagement: Managed
+  networkPolicy:
+    ingress:
+      - from:
+          - podSelector:
+              matchExpressions: [{key: app, operator: In, values: [asi-worker, asi-poolmgr]}]
+        ports: [{protocol: TCP, port: 7000}]
+    egress: []
+  podTemplate:
+    spec:
+      runtimeClassName: gvisor
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      terminationGracePeriodSeconds: 1
+      shareProcessNamespace: true
+      securityContext: {runAsNonRoot: true, runAsUser: 1000, runAsGroup: 1000, fsGroup: 1000, seccompProfile: {type: RuntimeDefault}}
+      containers:
+        - name: sandboxd
+          image: asi-sandbox:dev
+          imagePullPolicy: Never
+          command: [/usr/local/bin/sandboxd]
+          args: [--listen, "tcp://0.0.0.0:7000", --session-dir, /work, --run-base, /tmp/asi-runs, --user, "",
+                 --cgroup-root, "off", --external-capabilities, "no_network,fs_write_isolation", --pod-pid-namespace]
+          ports: [{name: sandboxd, containerPort: 7000}]
+          resources:
+            requests: {cpu: 50m, memory: 64Mi, ephemeral-storage: 64Mi}
+            limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 1Gi}
+          readinessProbe: {tcpSocket: {port: 7000}, periodSeconds: 1, failureThreshold: 3}
+          securityContext: {runAsNonRoot: true, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, privileged: false, capabilities: {drop: [ALL]}}
+          volumeMounts: [{name: work, mountPath: /work}, {name: tmp, mountPath: /tmp}]
+      volumes:
+        - {name: work, emptyDir: {sizeLimit: 256Mi}}
+        - {name: tmp, emptyDir: {sizeLimit: 256Mi}}
+---
+apiVersion: extensions.agents.x-k8s.io/v1beta1
+kind: SandboxWarmPool
+metadata: {name: asi-default, namespace: asi}
+spec:
+  replicas: 8
+  sandboxTemplateRef: {name: asi-default}
+---
+# The pool managers make claims instead of labelling pods.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: asi-poolmgr-claims, namespace: asi}
+rules:
+  - apiGroups: [extensions.agents.x-k8s.io]
+    resources: [sandboxclaims]
+    verbs: [get, list, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: asi-poolmgr-claims, namespace: asi}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: asi-poolmgr-claims}
+subjects: [{kind: ServiceAccount, name: asi-poolmgr, namespace: asi}]
