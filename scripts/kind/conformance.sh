@@ -11,7 +11,9 @@
 #
 #   scripts/kind/conformance.sh gvisor out.jsonl     # or: runc out.jsonl
 set -euo pipefail
-CTX=kind-${CLUSTER:-asi}
+#
+# Another cluster: set KUBECONFIG, CTX (its context) and NODE_ARCH (amd64).
+CTX=${CTX:-kind-${CLUSTER:-asi}}
 RC=${1:-gvisor}
 OUT=${2:-/dev/stdout}
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -20,7 +22,7 @@ NAME=conformance-$RC
 K="kubectl --context $CTX -n asi"
 cd "$ROOT"
 
-arch=$(docker exec "$(kind get nodes --name "${CLUSTER:-asi}" | head -1)" uname -m)
+[ -n "${NODE_ARCH:-}" ] && arch=$NODE_ARCH || arch=$(docker exec "$(kind get nodes --name "${CLUSTER:-asi}" | head -1)" uname -m)
 [ "$arch" = aarch64 ] && goarch=arm64 || goarch=amd64
 CGO_ENABLED=0 GOOS=linux GOARCH=$goarch go test -c -o bin/linux_$goarch/conformance.test ./internal/conformance
 

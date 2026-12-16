@@ -14,7 +14,7 @@ if [ "${1:-}" != --no-build ]; then
   rm -rf bin/episodes && go run ./cmd/asi-k8s-jobs split "${TRACES:?}" bin/episodes
   cp "$TRACES" "$OUT/traces.jsonl.gz"
   B="docker build -q --platform linux/amd64"
-  $B -t asi-sandbox:amd64 -f images/sandbox/Dockerfile . ; $B -t asi-control:amd64 -f images/control/Dockerfile .
+  $B --build-arg PYTHON=3.12 -t asi-sandbox:amd64 -f images/sandbox/Dockerfile . ; $B -t asi-control:amd64 -f images/control/Dockerfile .
   $B --build-arg BASE=asi-sandbox:amd64 -t asi-job:amd64 -f images/job/Dockerfile .
   docker save asi-sandbox:amd64 asi-control:amd64 asi-job:amd64 | gzip -1 > "$OUT/images.tar.gz"
   git rev-parse HEAD | tr -d '\n' > "$OUT/GIT_SHA"; git diff --quiet HEAD -- . ':!benchmarks' || printf ' dirty' >> "$OUT/GIT_SHA"
@@ -27,10 +27,12 @@ rsync -az -e "ssh ${SSH_OPTS[*]}" "$OUT/" deploy/k8s deploy/aws scripts/aws/arm.
 rsync -az -e "ssh ${SSH_OPTS[*]}" "$STATE/agent-sandbox.yaml" "ubuntu@$C:asi/"
 # Nodes fetch the images from the control node over the private network.
 cip=$(on "$C" "hostname -I | awk '{print \$1}'")
-on "$C" "pgrep -f 'http.server 8099' >/dev/null || (cd asi && setsid nohup python3 -m http.server 8099 --bind $cip >/dev/null 2>&1 &)"
-load="curl -fsS http://$cip:8099/images.tar.gz | gunzip > /tmp/i.tar && sudo k3s ctr images import /tmp/i.tar >/dev/null && for i in sandbox control job; do sudo k3s ctr images tag --force docker.io/library/asi-\$i:amd64 docker.io/library/asi-\$i:dev; done; rm /tmp/i.tar"
+on "$C" "systemctl is-active -q asi-files || sudo systemd-run -q --unit=asi-files --uid=ubuntu --working-directory=/home/ubuntu/asi python3 -m http.server 8099 --bind $cip"
+load="set -eo pipefail; curl -fsS --retry 5 --retry-connrefused http://$cip:8099/images.tar.gz | gunzip > /tmp/i.tar && sudo k3s ctr images import /tmp/i.tar >/dev/null && for i in sandbox control job; do sudo k3s ctr images tag --force docker.io/library/asi-\$i:amd64 docker.io/library/asi-\$i:dev; done; rm /tmp/i.tar"
 sleep 1
-for h in $C $W; do on "$h" "$load" & done; wait
+pids=()
+for h in $C $W; do on "$h" "$load" & pids+=($!); done
+for p in "${pids[@]}"; do wait "$p"; done
 on "$C" 'bash -s' <<'REMOTE'
 set -euo pipefail
 cd ~/asi; export KUBECONFIG=/etc/rancher/k3s/k3s.yaml

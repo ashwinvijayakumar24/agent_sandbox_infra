@@ -3,7 +3,10 @@
 # root filesystem for Firecracker (scripts/template/build_rootfs.sh).
 # sandboxd is cross-compiled first (make sandboxd-linux), so the image build
 # needs no Go toolchain.
-FROM python:3.11-slim
+# Replays of the recorded RL traces need PYTHON=3.12, the recorder's version:
+# 3.11 reports one more audit event for some programs, which is a mismatch.
+ARG PYTHON=3.11
+FROM python:${PYTHON}-slim
 ARG TARGETARCH
 RUN pip install --no-cache-dir pytest==8.3.3 \
  && useradd --uid 1000 --create-home --shell /bin/sh sandbox \

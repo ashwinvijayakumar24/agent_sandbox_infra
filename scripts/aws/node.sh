@@ -3,7 +3,7 @@
 # values. The shutdown comes first, so a node that fails later still ends;
 # instances are launched with shutdown behavior "terminate".
 shutdown -h +@MAX_MINUTES@
-set -euxo pipefail
+set -euo pipefail # no -x: the trace would log the join token and password
 ROLE=@ROLE@ TOKEN=@TOKEN@ CONTROL_IP=@CONTROL_IP@
 export DEBIAN_FRONTEND=noninteractive
 sysctl -w fs.inotify.max_user_instances=8192 fs.inotify.max_user_watches=524288
@@ -12,7 +12,14 @@ apt-get update -q && apt-get install -yq sysstat bzip2 jq $([ $ROLE = control ] 
 systemd-run --unit=asi-vmstat --collect bash -c 'exec vmstat -n -t -w 5 > /var/log/asi-vmstat.log'
 
 mkdir -p /etc/rancher/k3s /var/lib/rancher/k3s/agent/etc/containerd
-KUBELET=(--kubelet-arg=max-pods=250 --kubelet-arg=pod-pids-limit=512)
+# The pid limit exists only in the kubelet's config file, not as a flag.
+mkdir -p /var/lib/rancher/k3s/agent/etc/kubelet.conf.d
+cat > /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-asi.conf <<'CONF'
+apiVersion: kubelet.config.k8s.io/v1beta1
+kind: KubeletConfiguration
+podPidsLimit: 512
+CONF
+KUBELET=(--kubelet-arg=max-pods=250)
 if [ $ROLE = control ]; then
   ip=$(hostname -I | awk '{print $1}')
   curl -sfL https://get.k3s.io | INSTALL_K3S_VERSION=@K3S_VERSION@ K3S_TOKEN=$TOKEN sh -s - server \
