@@ -7,3 +7,4 @@ GIT_SHA
 
 # Per-job Postgres connection string (has the job's throwaway password).
 benchmarks/runs/**/dsn
+__pycache__/
